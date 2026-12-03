@@ -35,6 +35,14 @@
     "plugins": [
       "expo-secure-store",
       [
+        "expo-build-properties",
+        {
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow My Trade Portal to attach photos from your library to jobs and quote requests."
