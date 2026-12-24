@@ -1,0 +1,167 @@
+{
+  "identifier": "com.mytradeportal.launch.storekit",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {},
+  "subscriptionGroups": [
+    {
+      "id": "com.mytradeportal.launch.subscriptions",
+      "localizations": [],
+      "name": "My Trade Portal",
+      "referenceName": "My Trade Portal Launch",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "44.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "1000000001",
+          "introductoryOffer": {
+            "displayPrice": "0",
+            "internalID": "1000000101",
+            "paymentMode": "free",
+            "period": { "unit": "day", "value": 14 }
+          },
+          "localizations": [
+            {
+              "locale": "en_GB",
+              "displayName": "Sole Monthly",
+              "description": "My Trade Portal Sole plan, billed monthly."
+            }
+          ],
+          "period": { "unit": "month", "value": 1 },
+          "productID": "com.mytradeportal.launch.sole_monthly",
+          "recurring": true,
+          "referenceName": "Sole Monthly"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "449.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "1000000002",
+          "introductoryOffer": {
+            "displayPrice": "0",
+            "internalID": "1000000102",
+            "paymentMode": "free",
+            "period": { "unit": "day", "value": 14 }
+          },
+          "localizations": [
+            {
+              "locale": "en_GB",
+              "displayName": "Sole Annual",
+              "description": "My Trade Portal Sole plan, billed annually."
+            }
+          ],
+          "period": { "unit": "year", "value": 1 },
+          "productID": "com.mytradeportal.launch.sole_annual",
+          "recurring": true,
+          "referenceName": "Sole Annual"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "69.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "1000000003",
+          "introductoryOffer": {
+            "displayPrice": "0",
+            "internalID": "1000000103",
+            "paymentMode": "free",
+            "period": { "unit": "day", "value": 14 }
+          },
+          "localizations": [
+            {
+              "locale": "en_GB",
+              "displayName": "Pro Monthly",
+              "description": "My Trade Portal Pro plan, billed monthly."
+            }
+          ],
+          "period": { "unit": "month", "value": 1 },
+          "productID": "com.mytradeportal.launch.pro_monthly",
+          "recurring": true,
+          "referenceName": "Pro Monthly"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "699.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "1000000004",
+          "introductoryOffer": {
+            "displayPrice": "0",
+            "internalID": "1000000104",
+            "paymentMode": "free",
+            "period": { "unit": "day", "value": 14 }
+          },
+          "localizations": [
+            {
+              "locale": "en_GB",
+              "displayName": "Pro Annual",
+              "description": "My Trade Portal Pro plan, billed annually."
+            }
+          ],
+          "period": { "unit": "year", "value": 1 },
+          "productID": "com.mytradeportal.launch.pro_annual",
+          "recurring": true,
+          "referenceName": "Pro Annual"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "139.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "1000000005",
+          "introductoryOffer": {
+            "displayPrice": "0",
+            "internalID": "1000000105",
+            "paymentMode": "free",
+            "period": { "unit": "day", "value": 14 }
+          },
+          "localizations": [
+            {
+              "locale": "en_GB",
+              "displayName": "Team Monthly",
+              "description": "My Trade Portal Team plan, billed monthly."
+            }
+          ],
+          "period": { "unit": "month", "value": 1 },
+          "productID": "com.mytradeportal.launch.team_monthly",
+          "recurring": true,
+          "referenceName": "Team Monthly"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "1399.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "1000000006",
+          "introductoryOffer": {
+            "displayPrice": "0",
+            "internalID": "1000000106",
+            "paymentMode": "free",
+            "period": { "unit": "day", "value": 14 }
+          },
+          "localizations": [
+            {
+              "locale": "en_GB",
+              "displayName": "Team Annual",
+              "description": "My Trade Portal Team plan, billed annually."
+            }
+          ],
+          "period": { "unit": "year", "value": 1 },
+          "productID": "com.mytradeportal.launch.team_annual",
+          "recurring": true,
+          "referenceName": "Team Annual"
+        }
+      ]
+    }
+  ],
+  "version": { "major": 4, "minor": 0 }
+}

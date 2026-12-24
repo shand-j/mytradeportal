@@ -40,6 +40,7 @@ KNOWN_FLAGS: dict[str, bool] = {
     "demand_forecasting": False,
     "external_integrations": False,
     "paddle_billing": False,
+    "uk_external_purchase_steering": False,
 }
 
 _SIGNALS_QUERY = """

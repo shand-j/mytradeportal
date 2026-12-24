@@ -3,14 +3,17 @@ import { api } from "../lib/apiClient";
 
 type FeatureFlagsResponse = {
   paddleBilling?: boolean;
+  ukExternalPurchaseSteering?: boolean;
 };
 
 type FeatureFlags = {
   paddleBilling: boolean;
+  ukExternalPurchaseSteering: boolean;
 };
 
 const DEFAULT_FLAGS: FeatureFlags = {
   paddleBilling: false,
+  ukExternalPurchaseSteering: false,
 };
 
 export async function getFeatureFlags(): Promise<FeatureFlags> {

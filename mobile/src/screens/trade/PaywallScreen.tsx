@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
@@ -9,53 +9,50 @@ import {
   isSubscriptionActive,
   PLAN_DISPLAY_NAMES,
   resolvePlanKey,
-  useBillingPlans,
   useSubscription,
 } from "../../api/billing";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusiness } from "../../theme/ThemeProvider";
 import { usePaywallStore } from "../../stores/paywallStore";
-import { FALLBACK_PLANS } from "../onboarding/steps/PlanPaymentStep";
 import { useFeatureFlags } from "../../api/featureFlags";
+import { useSubscriptionStore } from "../../store/subscriptionStore";
+import { useSteeringFlag } from "../../hooks/useSteeringFlag";
+import { config } from "../../lib/config";
+import { openInAppBrowser } from "../../lib/inAppBrowser";
 
-/**
- * Shown when the backend answers 402 subscription_required: the tenant has no
- * active subscription. App Store Guideline 3.1.1 — the app carries no purchase
- * flow, so this screen explains the gate, shows read-only plan pricing and
- * points to the website as plain text (never a link). useSubscription polls
- * while incomplete, so a web subscription releases the paywall automatically.
- */
 export function PaywallScreen() {
   const router = useRouter();
   const setRequired = usePaywallStore((s) => s.setRequired);
   const { logout } = useAuth();
   const { setBusiness } = useBusiness();
-  // Poll while inactive so a web checkout (webhook → status flip) releases
-  // the paywall automatically — including a lapsed trial, which still reads
-  // "trialing" server-side.
   const { data: subscription } = useSubscription({ pollWhileInactive: true });
-  const plansQuery = useBillingPlans();
   const { data: featureFlags } = useFeatureFlags();
   const paddleBillingEnabled = featureFlags?.paddleBilling === true;
+  const { allowExternalPurchase } = useSteeringFlag();
+  const products = useSubscriptionStore((state) => state.products);
+  const activeEntitlement = useSubscriptionStore((state) => state.activeEntitlement);
+  const loading = useSubscriptionStore((state) => state.loading);
+  const error = useSubscriptionStore((state) => state.error);
+  const loadProducts = useSubscriptionStore((state) => state.loadProducts);
+  const purchase = useSubscriptionStore((state) => state.purchase);
+  const restorePurchases = useSubscriptionStore((state) => state.restorePurchases);
+  const manageSubscriptions = useSubscriptionStore((state) => state.manageSubscriptions);
 
-  // The server returns tier keys directly for new subscriptions and legacy
-  // keys for beta ones; resolvePlanKey normalises both onto the tier catalog.
-  const planKey = subscription?.planKey ?? "pro";
-  const tierKey = subscription ? resolvePlanKey(planKey) : undefined;
-  const catalog = plansQuery.data ?? FALLBACK_PLANS;
-  const tier = tierKey ? catalog.find((p) => p.key === tierKey) : undefined;
-  const planName = tier?.name ?? (tierKey ? PLAN_DISPLAY_NAMES[tierKey] : undefined);
-
-  // Mirrors the server gate (is_subscription_active): a "trialing" row whose
-  // trial_ends_at has passed is NOT active. Releasing on a lapsed trial is
-  // the paywall↔dashboard loop — the next gated call 402s and the global gate
-  // routes straight back here.
-  const active = isSubscriptionActive(subscription);
+  const effectiveSubscription = subscription ?? activeEntitlement;
+  const planKey = effectiveSubscription?.planKey ?? "pro";
+  const tierKey = effectiveSubscription ? resolvePlanKey(planKey) : undefined;
+  const planName = tierKey ? PLAN_DISPLAY_NAMES[tierKey] : undefined;
+  const active = isSubscriptionActive(effectiveSubscription);
   const trialExpired =
-    subscription?.status === "trial_expired" ||
-    (subscription?.status === "trialing" &&
-      subscription.trialEndsAt != null &&
-      new Date(subscription.trialEndsAt).getTime() <= Date.now());
+    effectiveSubscription?.status === "trial_expired" ||
+    (effectiveSubscription?.status === "trialing" &&
+      effectiveSubscription.trialEndsAt != null &&
+      new Date(effectiveSubscription.trialEndsAt).getTime() <= Date.now());
+
+  useEffect(() => {
+    void loadProducts();
+  }, [loadProducts]);
+
   useEffect(() => {
     if (!paddleBillingEnabled) {
       setRequired(false);
@@ -76,32 +73,130 @@ export function PaywallScreen() {
 
   return (
     <Screen>
-      <View className="flex-1 items-center justify-center gap-4">
-        <View className="h-16 w-16 items-center justify-center rounded-full bg-accent-50">
-          <Icon name="shield" size={28} color="#0F1E26" />
+      <ScrollView className="flex-1" contentContainerClassName="gap-4 pb-8">
+        <View className="items-center gap-3 pt-4">
+          <View className="h-16 w-16 items-center justify-center rounded-full bg-accent-50">
+            <Icon name="shield" size={28} color="#0F1E26" />
+          </View>
+          <Text variant="title" weight="bold" align="center">
+            {trialExpired ? "Your free trial has ended" : "Choose your plan"}
+          </Text>
+          <Text variant="body" color="secondary" align="center">
+            {effectiveSubscription
+              ? `Your ${planName ?? "current"} plan is not active. Subscribe with your Apple account to keep using My Trade Portal.`
+              : "Unlock quotes, jobs, invoicing, and your customer portal with a My Trade Portal subscription."}
+          </Text>
         </View>
-        <Text variant="title" weight="bold" align="center">
-          {trialExpired ? "Your free trial has ended" : "Subscription required"}
-        </Text>
-        <Text variant="body" color="secondary" align="center">
-          {trialExpired
-            ? `Subscribe to the ${planName ?? "current"} plan to keep using My Trade Portal — this screen clears itself as soon as your plan activates.`
-            : `This feature needs an active My Trade Portal subscription${subscription ? ` — your ${planName ?? "current"} plan isn't active yet` : ""}. Subscribe on our website and this screen clears itself as soon as your plan activates.`}
-        </Text>
-        {tier && (
-          <Text variant="caption" color="secondary" align="center">
-            {tier.name}: £{tier.monthlyPriceGbp}/month or £{tier.annualPriceGbp}/year —{" "}
-            {tier.trialDays}-day free trial included.
+
+        <View testID="paywall-products" className="gap-3">
+          {products.map((product) => (
+            <View
+              key={product.productId}
+              testID={`paywall-product-${product.planKey}-${product.interval}`}
+              className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+            >
+              <View className="flex-row items-center justify-between">
+                <View>
+                  <Text variant="body" weight="bold">
+                    {product.name}
+                  </Text>
+                  <Text variant="caption" color="secondary">
+                    {product.interval === "month" ? "Monthly subscription" : "Annual subscription"}
+                  </Text>
+                </View>
+                <View className="items-end">
+                  <Text variant="title" weight="bold" color="primary">
+                    {product.displayPrice}
+                  </Text>
+                  <Text variant="caption" color="secondary">
+                    {product.periodLabel}
+                  </Text>
+                </View>
+              </View>
+              <Text testID={`paywall-trial-${product.planKey}-${product.interval}`} variant="caption" color="secondary">
+                {product.trialDays > 0
+                  ? `${product.trialDays}-day free trial for eligible new subscribers, then ${product.displayPrice} ${product.periodLabel}.`
+                  : `${product.displayPrice} ${product.periodLabel}.`}
+              </Text>
+              <Button
+                testID={`paywall-purchase-${product.planKey}-${product.interval}`}
+                title={loading ? "Please wait…" : `Subscribe to ${product.name}`}
+                disabled={loading}
+                onPress={() => void purchase(product.productId)}
+              />
+            </View>
+          ))}
+        </View>
+
+        {loading && products.length === 0 && (
+          <Text variant="body" color="secondary" align="center">
+            Loading App Store plans…
           </Text>
         )}
-        <Text variant="body" weight="semibold" align="center">
-          Subscribe at mytradeportal.co.uk
-        </Text>
-        <Button testID="paywall-sign-in" title="Sign in" onPress={signInAgain} />
+        {error ? (
+          <Text testID="paywall-error" variant="caption" color="warning" align="center">
+            {error}
+          </Text>
+        ) : null}
+
+        <Button
+          testID="paywall-restore"
+          title="Restore Purchases"
+          variant="outline"
+          disabled={loading}
+          onPress={() => void restorePurchases()}
+        />
+        {Platform.OS === "ios" && (
+          <Button
+            testID="paywall-manage-subscriptions"
+            title="Manage Subscriptions"
+            variant="ghost"
+            disabled={loading}
+            onPress={() => void manageSubscriptions()}
+          />
+        )}
+        {allowExternalPurchase && (
+          <Button
+            testID="paywall-external-purchase"
+            title="Purchase on mytradeportal.co.uk"
+            variant="outline"
+            onPress={() => void openInAppBrowser(config.subscribeUrl)}
+          />
+        )}
+
+        <View className="gap-2 rounded-2xl bg-slate-100 p-4">
+          <Text variant="caption" weight="semibold">
+            Subscription and trial terms
+          </Text>
+          <Text testID="paywall-auto-renewal-disclosure" variant="caption" color="secondary">
+            Payment is charged to your Apple account at confirmation of purchase. Subscriptions automatically renew at the displayed price and period unless cancelled at least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours before the period ends.
+          </Text>
+          <Text variant="caption" color="secondary">
+            Manage or cancel in your App Store account settings. Cancellation takes effect at the end of the current paid period.
+          </Text>
+          <Text testID="paywall-trial-extension-disclosure" variant="caption" color="secondary">
+            Eligible new subscribers receive a 14-day free trial. Send 3 AI quotes during your trial to extend your app access to 30 days. Apple introductory-offer eligibility and billing are governed by the App Store terms shown at purchase.
+          </Text>
+        </View>
+
+        <View className="flex-row justify-center gap-4">
+          <Pressable testID="paywall-terms" onPress={() => void openInAppBrowser(config.termsUrl)}>
+            <Text variant="caption" color="primary" weight="semibold">
+              Terms of Service
+            </Text>
+          </Pressable>
+          <Pressable testID="paywall-privacy" onPress={() => void openInAppBrowser(config.privacyUrl)}>
+            <Text variant="caption" color="primary" weight="semibold">
+              Privacy notice
+            </Text>
+          </Pressable>
+        </View>
+
+        <Button testID="paywall-sign-in" title="Sign in" variant="ghost" onPress={signInAgain} />
         <Text variant="caption" color="secondary" align="center">
           Already subscribed with a different account? Sign in again to switch.
         </Text>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }

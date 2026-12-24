@@ -15,15 +15,13 @@ import { openInAppBrowser } from "../../lib/inAppBrowser";
 import { PortalQrSheet } from "../../components/trade/PortalQrSheet";
 import { SubscriptionCard } from "../../components/trade/SubscriptionCard";
 import { useFeatureFlags } from "../../api/featureFlags";
+import { useSteeringFlag } from "../../hooks/useSteeringFlag";
 
-/**
- * Read-only subscription status (App Store Guideline 3.1.1): plans are bought
- * and managed on the website, so this section only reports state. The website
- * mentions below are plain text on purpose; they must never become links.
- */
 function SubscriptionSection() {
+  const router = useRouter();
   const { data, isLoading } = useSubscription();
   const { data: featureFlags } = useFeatureFlags();
+  const { allowExternalPurchase } = useSteeringFlag();
   const paddleBillingEnabled = featureFlags?.paddleBilling === true;
 
   if (isLoading) {
@@ -41,11 +39,28 @@ function SubscriptionSection() {
             ? "You don't have an active plan yet. Start a 14-day free trial to unlock everything."
             : "Your account is in the free beta cohort, so all features stay unlocked."}
         </Text>
-        <Text variant="caption" color="secondary">
-          {paddleBillingEnabled
-            ? "Subscribe at mytradeportal.co.uk — your plan shows up here automatically."
-            : "No subscription setup is required during beta."}
-        </Text>
+        {paddleBillingEnabled ? (
+          <>
+            <Button
+              testID="settings-view-plans"
+              title="View subscription plans"
+              variant="outline"
+              onPress={() => router.push("/paywall")}
+            />
+            {allowExternalPurchase && (
+              <Button
+                testID="settings-external-purchase"
+                title="Purchase on mytradeportal.co.uk"
+                variant="outline"
+                onPress={() => void openInAppBrowser(config.subscribeUrl)}
+              />
+            )}
+          </>
+        ) : (
+          <Text variant="caption" color="secondary">
+            No subscription setup is required during beta.
+          </Text>
+        )}
       </View>
     );
   }
@@ -60,6 +75,7 @@ export function SettingsScreen() {
   const [calendarLinkLoading, setCalendarLinkLoading] = useState(false);
   const [calendarLinkError, setCalendarLinkError] = useState<string | null>(null);
   const [showQrSheet, setShowQrSheet] = useState(false);
+  const { allowExternalPurchase } = useSteeringFlag();
 
   const handleCalendarSubscription = async () => {
     setCalendarLinkError(null);
@@ -69,7 +85,9 @@ export function SettingsScreen() {
     } catch (error) {
       setCalendarLinkError(
         error instanceof ApiError && error.status === 402
-          ? "An active subscription is required for calendar sync — subscribe at mytradeportal.co.uk."
+          ? allowExternalPurchase
+            ? "An active subscription is required for calendar sync — subscribe at mytradeportal.co.uk."
+            : "An active subscription is required for calendar sync. View your subscription plans above."
           : "Could not load your calendar link. Please try again."
       );
     } finally {

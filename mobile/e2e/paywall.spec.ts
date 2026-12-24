@@ -5,6 +5,7 @@ import {
   expect,
   fill,
   gotoEntryRole,
+  loginAsTradeOwner,
   tap,
   Tenant,
   waitText,
@@ -75,5 +76,117 @@ test.describe("Paywall — billing enforcement (DEFECT-013/014)", () => {
     expect(body).not.toContain("Subscription required");
     expect(body).not.toContain("Subscribe at mytradeportal.co.uk");
     expect(body).not.toContain("undefined");
+  });
+});
+
+
+const STOREKIT_SUBSCRIPTION = {
+  ...CANCELED_SUBSCRIPTION,
+  status: "active",
+  provider: "storekit",
+  storekit_product_id: "com.mytradeportal.launch.pro_monthly",
+  storekit_auto_renew_status: true,
+  current_period_start: "2026-12-01T00:00:00Z",
+  current_period_end: "2027-01-01T00:00:00Z",
+  canceled_at: null,
+};
+
+test.describe("Paywall — mocked StoreKit and region steering", () => {
+  let tenant: Tenant;
+
+  test.beforeAll(async () => {
+    test.setTimeout(300_000);
+    tenant = await createTestTenant("storekit-paywall");
+  });
+
+  async function openPaywall(
+    page: import("@playwright/test").Page,
+    country: string,
+    ukExternalPurchaseSteering = false
+  ) {
+    await page.addInitScript((storefront) => {
+      localStorage.setItem("mtp.storefrontCountry", storefront);
+    }, country);
+    await page.route(
+      "**/feature-flags",
+      json(200, {
+        paddle_billing: true,
+        uk_external_purchase_steering: ukExternalPurchaseSteering,
+      })
+    );
+    await page.route("**/billing/subscription", json(200, CANCELED_SUBSCRIPTION));
+    await loginAsTradeOwner(page, tenant);
+    await page.goto("/paywall");
+    await page.getByTestId("paywall-products").waitFor({ state: "visible" });
+    await page.getByTestId("paywall-product-pro-month").waitFor({ state: "visible" });
+  }
+
+  test("renders six products, disclosures, and restore without UK web steering", async ({
+    page,
+  }, testInfo) => {
+    await openPaywall(page, "GB");
+
+    for (const plan of ["sole_trader", "pro", "team"]) {
+      for (const interval of ["month", "year"]) {
+        await expect(page.getByTestId(`paywall-product-${plan}-${interval}`)).toBeVisible();
+        await expect(page.getByTestId(`paywall-trial-${plan}-${interval}`)).toContainText(
+          "14-day free trial"
+        );
+      }
+    }
+    await expect(page.getByTestId("paywall-auto-renewal-disclosure")).toContainText(
+      "automatically renew"
+    );
+    await expect(page.getByTestId("paywall-trial-extension-disclosure")).toContainText(
+      "Send 3 AI quotes"
+    );
+    await expect(page.getByTestId("paywall-terms")).toBeVisible();
+    await expect(page.getByTestId("paywall-privacy")).toBeVisible();
+    await expect(page.getByTestId("paywall-restore")).toBeVisible();
+    await expect(page.getByTestId("paywall-external-purchase")).toHaveCount(0);
+    expect(await bodyText(page)).not.toContain("Purchase on mytradeportal.co.uk");
+
+    const screenshot = await page.screenshot({ fullPage: true });
+    await testInfo.attach("paywall-uk", { body: screenshot, contentType: "image/png" });
+  });
+
+  test("shows external purchase only for a US storefront", async ({ page }) => {
+    await openPaywall(page, "USA");
+    await expect(page.getByTestId("paywall-external-purchase")).toBeVisible();
+  });
+
+  test("allows the remote CMA flag to override UK steering", async ({ page }) => {
+    await openPaywall(page, "GBR", true);
+    await expect(page.getByTestId("paywall-external-purchase")).toBeVisible();
+  });
+
+  test("restores through the mocked store and acknowledges the signed transaction", async ({
+    page,
+  }) => {
+    let subscription: Record<string, unknown> = CANCELED_SUBSCRIPTION;
+    const acknowledgedPayloads: Array<{ signed_transaction?: string }> = [];
+    await openPaywall(page, "GB");
+    await page.route("**/billing/subscription", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(subscription),
+      })
+    );
+    await page.route("**/billing/entitlement/acknowledge", async (route) => {
+      acknowledgedPayloads.push(route.request().postDataJSON());
+      subscription = STOREKIT_SUBSCRIPTION;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(STOREKIT_SUBSCRIPTION),
+      });
+    });
+
+    await tap(page, "paywall-restore");
+    await page.waitForURL(/dashboard/, { timeout: 60000 });
+    expect(acknowledgedPayloads[0]?.signed_transaction).toBe(
+      "e2e-signed-transaction-not-a-real-purchase"
+    );
   });
 });

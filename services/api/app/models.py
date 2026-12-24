@@ -699,12 +699,11 @@ class Payment(Base, TimestampMixin):
 
 
 class Subscription(Base, TimestampMixin):
-    """A tenant's Paddle-billed subscription to the MTP platform.
+    """A tenant's Paddle- or StoreKit-billed subscription to the MTP platform.
 
-    Mirrors just enough of the Paddle subscription state to gate access and
-    render the billing screen without round-tripping the Paddle API. Webhooks
-    are the source of truth — the row is UPSERT-ed on ``paddle_subscription_id``
-    so at-least-once delivery is naturally idempotent.
+    Mirrors provider state needed to gate access and render billing controls.
+    Paddle webhooks and verified StoreKit transactions/notifications are the
+    source of truth; provider transaction identifiers make updates idempotent.
     """
 
     __tablename__ = "subscriptions"
@@ -729,6 +728,13 @@ class Subscription(Base, TimestampMixin):
     paddle_transaction_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     paddle_price_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     paddle_product_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    storekit_original_transaction_id: Mapped[str | None] = mapped_column(
+        String(255), nullable=True, unique=True, index=True
+    )
+    storekit_transaction_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    storekit_product_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    storekit_environment: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    storekit_auto_renew_status: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     current_period_start: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

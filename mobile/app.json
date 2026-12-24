@@ -59,6 +59,7 @@
       "expo-router",
       "expo-image",
       "expo-web-browser",
+      "expo-iap",
       [
         "expo-speech-recognition",
         {
@@ -77,7 +78,20 @@
     "extra": {
       "eas": {
         "projectId": "9a36899b-76df-4faa-9067-8d6e3e8a5e76"
-      }
+      },
+      "storeKit": {
+        "configurationFile": "./MyTradePortal.storekit",
+        "subscriptionGroupId": "com.mytradeportal.launch.subscriptions",
+        "productIds": [
+          "com.mytradeportal.launch.sole_monthly",
+          "com.mytradeportal.launch.sole_annual",
+          "com.mytradeportal.launch.pro_monthly",
+          "com.mytradeportal.launch.pro_annual",
+          "com.mytradeportal.launch.team_monthly",
+          "com.mytradeportal.launch.team_annual"
+        ]
+      },
+      "storefrontCountryOverride": ""
     },
     "runtimeVersion": {
       "policy": "appVersion"

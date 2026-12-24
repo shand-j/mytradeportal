@@ -45,6 +45,7 @@ export default defineConfig({
       // No white-label slug here: each test group creates its own tenant and
       // the helpers navigate to it via the generic marketplace entry.
       EXPO_PUBLIC_SETUP_TOKEN: process.env.E2E_SETUP_TOKEN ?? "",
+      EXPO_PUBLIC_STOREKIT_MOCK: "true",
     },
   },
 });

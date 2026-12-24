@@ -64,6 +64,13 @@ class Settings(BaseSettings):
     # discount id. Used during beta to make plans effectively free.
     paddle_beta_discount_id: str = Field(default="")
 
+    # StoreKit 2 server-side signed-payload verification. APPLE_APPLE_ID is the
+    # numeric App Store app identifier required for production verification.
+    apple_bundle_id: str = Field(default="com.mytradeportal.mobile")
+    apple_app_apple_id: int | None = Field(default=None)
+    apple_environment: str = Field(default="Sandbox")
+    apple_subscription_group_id: str = Field(default="")
+
     # AI / RAG Quote Engine
     openai_api_key: str = Field(default="")
     embedding_model: str = Field(default="text-embedding-3-large")

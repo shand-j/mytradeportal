@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Stack } from "expo-router";
 import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -8,9 +9,15 @@ import { ThemeProvider } from "../src/theme/ThemeProvider";
 import { queryClient } from "../src/lib/queryClient";
 import { AnalyticsLifecycle } from "../src/components/AnalyticsLifecycle";
 import { AnalyticsErrorBoundary } from "../src/components/AnalyticsErrorBoundary";
+import { useSubscriptionStore } from "../src/store/subscriptionStore";
 import "../global.css";
 
 export default function RootLayout() {
+  const initializeSubscriptions = useSubscriptionStore((state) => state.initialize);
+  useEffect(() => {
+    initializeSubscriptions();
+  }, [initializeSubscriptions]);
+
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>

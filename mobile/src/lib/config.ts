@@ -28,4 +28,5 @@ export const config = {
   termsUrl: "https://www.mytradeportal.co.uk/terms",
   privacyUrl: "https://www.mytradeportal.co.uk/privacy",
   fairUseUrl: "https://www.mytradeportal.co.uk/fair-use",
+  subscribeUrl: "https://www.mytradeportal.co.uk/subscribe",
 };
