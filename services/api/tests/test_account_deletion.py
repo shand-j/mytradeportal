@@ -1,0 +1,312 @@
+"""In-app admin account deletion and retention tests."""
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from unittest.mock import AsyncMock
+from uuid import UUID, uuid4
+
+import pytest
+from app.models import (
+    Contact,
+    Customer,
+    CustomerPortalToken,
+    Invoice,
+    StripeAccount,
+    Subscription,
+    SubscriptionEntitlement,
+    Tenant,
+    User,
+)
+from app.rls import set_tenant_in_session
+from app.security import get_password_hash
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+pytestmark = pytest.mark.asyncio
+
+DELETE_URL = "/users/me/delete"
+PASSWORD = "admin-password-123"
+
+
+def _tenant_id(client: AsyncClient) -> UUID:
+    return UUID(client.headers["X-Tenant-ID"])
+
+
+def _payload(tenant: Tenant, password: str = PASSWORD) -> dict[str, str]:
+    return {"password": password, "confirm_slug": tenant.slug, "reason": "Closing the business"}
+
+
+async def _seed_customer_and_invoice(db: AsyncSession, tenant: Tenant) -> dict[str, UUID]:
+    contact = Contact(
+        tenant_id=tenant.id,
+        name="Deletion Customer",
+        email="customer@example.com",
+        phone="07123456789",
+        postcode="SW1A 1AA",
+        notes="Private note",
+    )
+    db.add(contact)
+    await db.flush()
+    customer = Customer(
+        tenant_id=tenant.id,
+        contact_id=contact.id,
+        email="customer@example.com",
+        full_name="Deletion Customer",
+        password_hash=get_password_hash("customer-password-123"),
+        is_active=True,
+    )
+    db.add(customer)
+    await db.flush()
+    invoice = Invoice(
+        tenant_id=tenant.id,
+        contact_id=contact.id,
+        invoice_number=f"INV-{uuid4().hex[:8]}",
+        status="sent",
+        issue_date=datetime.utcnow(),
+        due_date=datetime.utcnow() + timedelta(days=14),
+        subtotal=Decimal("100.00"),
+        vat_rate=Decimal("0.20"),
+        vat_amount=Decimal("20.00"),
+        total=Decimal("120.00"),
+    )
+    db.add(invoice)
+    await db.flush()
+    db.add(
+        CustomerPortalToken(
+            customer_id=customer.id,
+            tenant_id=tenant.id,
+            token_hash=uuid4().hex * 2,
+            expires_at=datetime.now(UTC) + timedelta(days=7),
+        )
+    )
+    await db.commit()
+    return {"contact": contact.id, "customer": customer.id, "invoice": invoice.id}
+
+
+async def test_account_deletion_requires_auth(client: AsyncClient) -> None:
+    response = await client.post(
+        DELETE_URL, json={"password": "anything", "confirm_slug": "anything"}
+    )
+    assert response.status_code == 401
+
+
+async def test_account_deletion_requires_admin_role(client: AsyncClient, db: AsyncSession) -> None:
+    tenant = Tenant(slug=f"delete-engineer-{uuid4().hex[:8]}", name="Engineer Co")
+    db.add(tenant)
+    await db.flush()
+    await set_tenant_in_session(db, tenant.id)
+    engineer = User(
+        tenant_id=tenant.id,
+        email="engineer@example.com",
+        full_name="Engineer",
+        role="engineer",
+        password_hash=get_password_hash("engineer-password-123"),
+        is_active=True,
+    )
+    db.add(engineer)
+    await db.commit()
+    login = await client.post(
+        "/auth/login",
+        headers={"host": f"{tenant.slug}.localhost"},
+        json={"email": engineer.email, "password": "engineer-password-123"},
+    )
+    assert login.status_code == 200
+    client.headers["X-Tenant-ID"] = str(tenant.id)
+
+    response = await client.post(DELETE_URL, json=_payload(tenant, "engineer-password-123"))
+
+    assert response.status_code == 403
+    assert tenant.is_active is True
+
+
+async def test_account_deletion_requires_current_password(
+    admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant = await db.get(Tenant, _tenant_id(admin_client))
+    assert tenant is not None
+
+    response = await admin_client.post(DELETE_URL, json=_payload(tenant, "wrong-password"))
+
+    assert response.status_code == 401
+    assert tenant.is_active is True
+    user = await db.scalar(select(User).where(User.tenant_id == tenant.id))
+    assert user is not None and user.is_active is True
+
+
+async def test_account_deletion_requires_matching_tenant_slug(
+    admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant = await db.get(Tenant, _tenant_id(admin_client))
+    assert tenant is not None
+    payload = _payload(tenant)
+    payload["confirm_slug"] = "not-the-tenant"
+
+    response = await admin_client.post(DELETE_URL, json=payload)
+
+    assert response.status_code == 400
+    assert tenant.is_active is True
+
+
+async def test_paddle_account_deletion_anonymises_and_retains_financial_records(
+    admin_client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant = await db.get(Tenant, _tenant_id(admin_client))
+    assert tenant is not None
+    ids = await _seed_customer_and_invoice(db, tenant)
+    db.add(
+        Subscription(
+            tenant_id=tenant.id,
+            plan_key="pro",
+            status="active",
+            paddle_subscription_id="sub_delete_paddle",
+        )
+    )
+    db.add(
+        SubscriptionEntitlement(
+            tenant_id=tenant.id,
+            channel="paddle",
+            product_id="pro_mtp_pro",
+            plan_key="pro",
+            subscription_id="sub_delete_paddle",
+            status="active",
+            expires_at=datetime.utcnow() + timedelta(days=30),
+            event_id=str(uuid4()),
+            raw_event_json={},
+        )
+    )
+    db.add(
+        StripeAccount(
+            tenant_id=tenant.id,
+            stripe_account_id=f"acct_{uuid4().hex[:12]}",
+        )
+    )
+    await db.commit()
+    cancel = AsyncMock()
+    stripe_delete = AsyncMock()
+    email = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.routers.users.paddle_client.cancel_subscription", cancel)
+    monkeypatch.setattr("app.routers.users.stripe_client.delete_connected_account", stripe_delete)
+    monkeypatch.setattr("app.routers.users.send_event_email", email)
+
+    response = await admin_client.post(DELETE_URL, json=_payload(tenant))
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "offboarded"
+    assert body["users_deactivated"] == 1
+    assert body["customers_deactivated"] == 1
+    assert body["contacts_anonymised"] == 1
+    assert body["paddle_subscription_cancelled"] is True
+    assert body["app_store_revocation_required"] is False
+    assert body["stripe_account_detached"] is True
+    assert body["confirmation_email_sent"] is True
+    cancel.assert_awaited_once_with("sub_delete_paddle")
+    stripe_delete.assert_awaited_once()
+    assert email.call_args.kwargs["to_email"] == "admin@test.local"
+    assert "six years" in email.call_args.kwargs["text_body"]
+
+    await db.refresh(tenant)
+    assert tenant.is_active is False
+    assert tenant.status == "offboarded"
+    user = await db.scalar(select(User).where(User.tenant_id == tenant.id))
+    assert user is not None
+    assert user.is_active is False
+    assert user.email.endswith("@offboarded.invalid")
+    assert user.password_hash is None
+    contact = await db.get(Contact, ids["contact"])
+    assert contact is not None
+    assert contact.name == "Former customer"
+    assert contact.email is None
+    customer = await db.get(Customer, ids["customer"])
+    assert customer is not None
+    assert customer.is_active is False
+    assert customer.email.endswith("@offboarded.invalid")
+    invoice = await db.get(Invoice, ids["invoice"])
+    assert invoice is not None
+    assert invoice.total == Decimal("120.00")
+    portal_token = await db.scalar(
+        select(CustomerPortalToken).where(CustomerPortalToken.tenant_id == tenant.id)
+    )
+    assert portal_token is not None and portal_token.revoked_at is not None
+    entitlement = await db.scalar(
+        select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant.id)
+    )
+    assert entitlement is not None and entitlement.status == "canceled"
+    assert (
+        await db.scalar(select(StripeAccount).where(StripeAccount.tenant_id == tenant.id)) is None
+    )
+
+
+async def test_app_store_account_deletion_requires_separate_storekit_cancellation(
+    admin_client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant = await db.get(Tenant, _tenant_id(admin_client))
+    assert tenant is not None
+    db.add(
+        SubscriptionEntitlement(
+            tenant_id=tenant.id,
+            channel="app_store",
+            product_id="uk.co.mytradeportal.pro",
+            plan_key="pro",
+            subscription_id="1000000000000001",
+            status="active",
+            expires_at=datetime.utcnow() + timedelta(days=30),
+            event_id=str(uuid4()),
+            raw_event_json={},
+        )
+    )
+    await db.commit()
+    cancel = AsyncMock()
+    email = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.routers.users.paddle_client.cancel_subscription", cancel)
+    monkeypatch.setattr("app.routers.users.send_event_email", email)
+
+    response = await admin_client.post(DELETE_URL, json=_payload(tenant))
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["app_store_revocation_required"] is True
+    assert "StoreKit" in body["app_store_note"]
+    assert "no Apple production API was called" in body["app_store_note"]
+    cancel.assert_not_awaited()
+    assert "StoreKit" in email.call_args.kwargs["text_body"]
+    entitlement = await db.scalar(
+        select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant.id)
+    )
+    assert entitlement is not None and entitlement.status == "canceled"
+
+
+async def test_account_deletion_continues_when_paddle_and_email_fail(
+    admin_client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant = await db.get(Tenant, _tenant_id(admin_client))
+    assert tenant is not None
+    db.add(
+        Subscription(
+            tenant_id=tenant.id,
+            plan_key="pro",
+            status="active",
+            paddle_subscription_id="sub_delete_provider_outage",
+        )
+    )
+    await db.commit()
+    cancel = AsyncMock(side_effect=RuntimeError("Paddle unavailable"))
+    monkeypatch.setattr("app.routers.users.paddle_client.cancel_subscription", cancel)
+    monkeypatch.setattr("app.routers.users.send_event_email", AsyncMock(return_value=False))
+
+    response = await admin_client.post(DELETE_URL, json=_payload(tenant))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["paddle_subscription_cancelled"] is False
+    assert response.json()["confirmation_email_sent"] is False
+    await db.refresh(tenant)
+    assert tenant.is_active is False
+    user = await db.scalar(select(User).where(User.tenant_id == tenant.id))
+    assert user is not None and user.is_active is False
