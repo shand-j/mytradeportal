@@ -125,7 +125,7 @@ export default function Pricing() {
                         {shown}
                       </span>
                       <span className={`pb-1.5 text-[13px] font-medium ${tier.featured ? 'text-[var(--paper-on-dark-muted)]' : 'text-[var(--muted)]'}`}>
-                        future /{frequency === 'year' ? 'yr' : 'mo'}
+                        future /{frequency === 'year' ? 'yr' : 'mo'} · ex VAT
                       </span>
                     </>
                   )}
@@ -202,8 +202,9 @@ export default function Pricing() {
           <p className="font-display text-[13px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]">
             Beta access is free — no card or paid subscription.
           </p>
-          <p className="mt-1 text-[13.5px] leading-[1.6] text-[var(--muted)] md:mt-0 md:text-right">
-            Future launch pricing is not available to purchase during beta.
+          <p className="mt-1 max-w-[58ch] text-[13.5px] leading-[1.6] text-[var(--muted)] md:mt-0 md:text-right">
+            At launch: 14-day free trial, no card required. Send 3 AI-drafted quotes during the
+            trial to extend it to 30 days in total. Future pricing is not available to buy in beta.
           </p>
         </div>
 

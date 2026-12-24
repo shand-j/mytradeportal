@@ -4,7 +4,9 @@ test('help content describes the free beta without paid-trial claims', async ({ 
   await page.goto('/help/getting-started')
   await expect(page.getByText(/free beta access/i).first()).toBeVisible()
   await expect(page.getByText(/Paddle billing is paused/i)).toBeVisible()
-  await expect(page.getByText(/14-day free trial/i)).toHaveCount(0)
+  await expect(page.getByText(/14-day free trial/i)).toHaveCount(1)
+  await expect(page.getByText(/£39\/month or £390\/year/i)).toBeVisible()
+  await expect(page.getByText(/extend it to 30 days in total/i)).toBeVisible()
   await expect(page.getByText(/billed by Paddle/i)).toHaveCount(0)
 
   await page.goto('/help/faq')

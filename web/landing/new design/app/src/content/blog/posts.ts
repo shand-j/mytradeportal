@@ -49,7 +49,7 @@ export const posts: BlogPost[] = [
       },
       {
         type: 'p',
-        text: '**Customer comms.** Polite chasing messages, “running 20 minutes late” texts, follow-ups after a quote goes quiet. AI drafts these in your tone from a one-line instruction, and they’re almost always fine to send as-is. The value isn’t the writing — it’s that the message actually goes out, instead of sitting in your head while you’re up a ladder.',
+        text: '**Customer comms.** Polite chasing messages, “running 20 minutes late” texts, follow-ups after a quote goes quiet. AI can draft these in your tone from a one-line instruction, ready for you to check before sending. The value is a quicker first draft — not removing the human review.',
       },
       {
         type: 'ul',
@@ -102,13 +102,13 @@ export const posts: BlogPost[] = [
     date: '2026-09-09',
     readMinutes: 5,
     excerpt:
-      'We work through a real Tuesday-evening admin session, line by line, and put a number on it. Spoiler: it’s measured in hours per week, not minutes.',
+      'We work through an illustrative Tuesday-evening admin session, line by line, to show where time might be saved. This is an example, not measured customer performance.',
     description:
       'A worked example of an evening of trade admin — quote writing, chasing, invoicing — and how much of it AI can realistically take off your plate.',
     blocks: [
       {
         type: 'p',
-        text: '“Saves you time” is the dullest claim in software marketing, because nobody ever says how much. So let’s do it properly. Below is a realistic Tuesday evening of admin for a sole-trader electrician, based on the pattern we hear from UK tradespeople again and again. We’ll go task by task, and be deliberately conservative.',
+        text: '“Saves you time” is a dull claim without a worked example. Below is an illustrative Tuesday evening of admin for a sole-trader electrician, using estimated task times rather than measured customer results. Your work, tools and experience will change the outcome. We’ll go task by task so you can compare the example with your own routine.',
       },
       {
         type: 'p',
@@ -165,7 +165,7 @@ export const posts: BlogPost[] = [
       },
       {
         type: 'p',
-        text: 'Add that up conservatively and you land at **four to six hours a week**. That’s most of a working evening, back — every single week. It’s not a magic wand: you still review everything, and the first few uses take longer while you calibrate. But the tradespeople we talk to consistently describe the same shift: admin stops being the thing that eats the evening, and becomes the thing that takes twenty minutes after tea.',
+        text: 'In this illustrative example, the estimated saving adds up to **four to six hours a week**. It is not a promised result or an internal benchmark: you still review everything, and the first few uses may take longer while you learn the workflow. Use the stopwatch test below to see what changes in your own business.',
       },
       {
         type: 'quote',
@@ -189,7 +189,7 @@ export const posts: BlogPost[] = [
     blocks: [
       {
         type: 'p',
-        text: 'Ask a room of UK tradespeople what they’d change about running their business and the answer is almost always the same: less paperwork, fewer evenings at the kitchen table. The admin isn’t the job — but it’s the part that follows you home. Here’s how to shrink it, in the order that actually works.',
+        text: 'For many tradespeople, the admin is the part that follows them home: less paperwork and fewer evenings at the kitchen table would make a difference. Here’s a practical process to shrink it, in the order that actually works.',
       },
       {
         type: 'h2',
@@ -321,6 +321,10 @@ export const posts: BlogPost[] = [
       {
         type: 'p',
         text: 'We built My Trade Portal for one trade first — UK electricians — and for the jobs that dominate a sole trader’s week: quoting, customer comms and invoicing, from an iPhone. The AI quote engine drafts guide-priced, ex-VAT line items from a plain-English job description, grounded in a UK parts catalogue, and every line is yours to edit before it goes out. Chasing and invoicing sit right there with it.',
+      },
+      {
+        type: 'p',
+        text: 'Future launch prices are **£39/month or £390/year for Sole Trader (1 user), £59/month or £590/year for Pro (up to 5 users), and £119/month or £1,190/year for Team (up to 15 users), all ex VAT**. At launch, the 14-day free trial needs no card and extends to 30 days in total after you send 3 AI-drafted quotes. No paid subscription starts automatically.',
       },
       {
         type: 'p',

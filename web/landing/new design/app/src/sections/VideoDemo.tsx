@@ -6,7 +6,7 @@ const SIDES = [
     video: '/assets/customer.mp4',
     label: 'Recording 01 — customer side',
     title: 'They request. In two minutes.',
-    body: 'Your customer enters your code, describes the job, picks a day — and it lands in your leads with photos, not a vague text. Track quotes and appointments without a single phone call.',
+    body: 'Your customer opens your portal link, describes the job and picks a day — and it lands in your leads with photos, not a vague text. Track quotes and appointments without a single phone call.',
     points: ['Property profile & photos up front', 'Picks from your real availability', 'Tracks quotes and bookings in one place'],
   },
   {
@@ -43,10 +43,10 @@ export default function VideoDemo() {
       <div className="mx-auto max-w-[1400px] px-5 py-[var(--space-3xl)] md:px-10 md:py-[var(--space-4xl)]">
         <div className="mb-[var(--space-3xl)] max-w-[46ch]">
           <h2 className="reveal font-display text-[clamp(2rem,4.4vw,4rem)] leading-[0.98] font-extrabold tracking-[-0.02em]">
-            One job, both sides of the app.
+            One job, both sides of the service.
           </h2>
           <p className="reveal mt-[var(--space-md)] text-[15.5px] leading-[1.75] text-[var(--paper-on-dark-muted)]" style={{ ['--i' as string]: 1 }}>
-            Real screen recordings from the native iOS app, start to finish. No actors, no mock-ups.
+            Product walkthroughs from the current iOS beta. Features and wording may change before launch.
           </p>
         </div>
 

@@ -4,9 +4,7 @@ export type HelpBlock =
   | { type: 'ul'; items: string[] }
   | { type: 'ol'; items: string[] }
   /**
-   * Placeholder for a product screenshot. Rendered as a dashed frame; real
-   * shots are captured later via scripts/capture-screenshots.mjs and swapped
-   * in — keep labels stable so the capture script can match them.
+   * A textual pointer to the relevant product screen within a guide.
    */
   | { type: 'shot'; label: string }
 
@@ -41,7 +39,7 @@ export const articles: HelpArticle[] = [
     audience: 'electricians',
     title: 'Getting started: install, set up your business and join the beta',
     summary:
-      'From download to a fully set-up business in about fifteen minutes — onboarding, bank details, card payments and free beta access.',
+      'From download to a fully set-up business in about 15 minutes — onboarding, bank details, card payments and free beta access.',
     blocks: [
       {
         type: 'p',
@@ -80,14 +78,14 @@ export const articles: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          '**Sole Trader — future launch plan:** just you, 1 seat.',
-          '**Pro — future launch plan:** growing businesses, up to 5 seats.',
-          '**Team — future launch plan:** multi-engineer teams, up to 15 seats.',
+          '**Sole Trader — future launch plan:** £39/month or £390/year, ex VAT; 1 user.',
+          '**Pro — future launch plan:** £59/month or £590/year, ex VAT; up to 5 users.',
+          '**Team — future launch plan:** £119/month or £1,190/year, ex VAT; up to 15 users.',
         ],
       },
       {
         type: 'p',
-        text: 'If you are invited to the beta, you do not need to subscribe or enter card details. Future paid-plan details will be announced before billing starts; this help page does not create a paid trial or charge.',
+        text: 'If you are invited to the beta, you do not need to subscribe or enter card details. At launch, every plan starts with a 14-day free trial with no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days in total. No paid subscription starts automatically: you choose a plan and complete checkout on the website when you are ready.',
       },
     ],
   },
@@ -105,7 +103,7 @@ export const articles: HelpArticle[] = [
       { type: 'shot', label: 'Quote intake screen with job description' },
       {
         type: 'p',
-        text: 'Tap generate and the AI drafts the quote: labour and materials as guide-priced, ex-VAT line items, matched against a UK parts catalogue. It’s a first draft, not gospel — **every line is editable** before anything reaches the customer.',
+        text: 'Tap generate and the AI drafts the quote: labour and materials as guide-priced, ex-VAT line items, matched against a UK parts catalogue. AI can make mistakes. **Check the scope, measurements, parts, prices, VAT and assumptions against the job and your merchant.** Every line is editable, and you must review and approve the quote before anything reaches the customer.',
       },
       {
         type: 'h2',
@@ -123,7 +121,7 @@ export const articles: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          'AI prices are **guide prices** — sense-check them against your merchant before sending.',
+          'AI prices are **guide prices**, not verified quotes — check them against your merchant and the actual job before approving and sending.',
           'The AI can’t make technical judgement calls. Design, testing and certification decisions stay with you.',
           'Sent quotes lock against editing, so what your customer sees never changes under them.',
         ],
@@ -149,7 +147,7 @@ export const articles: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          '**Your 6-digit customer code** — share it (Settings has a share button) and customers can find your business in the app and send you a quote request.',
+          '**Your portal link or 6-digit customer code** — share them from Settings and customers can find your business on the web portal and send you a quote request.',
           '**Your customer portal** — every business gets a branded portal page where homeowners can request a quote and track their documents.',
           '**Add manually** — met someone on site? Add the lead yourself in a few taps.',
         ],
@@ -235,7 +233,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Card payments go into your own Stripe account and pay out to your bank automatically on Stripe’s normal schedule (typically a few working days). We don’t take a cut of your invoices. Under our current Stripe destination-charge setup, Stripe processing/dispute fees are debited from the platform balance first, and refund/dispute amounts are recovered from the connected Stripe account where possible.',
+        text: 'Card payments go into your own Stripe account and pay out to your bank automatically on Stripe’s normal schedule (typically a few working days). MyTradePortal’s invoice-payment fee is 0%: we do not add a per-invoice charge. Stripe processing and dispute fees are separate and vary by card and transaction; check the current rates at stripe.com/pricing and in your Stripe account. Under our current Stripe destination-charge setup, Stripe processing/dispute fees are debited from the platform balance first, and refund/dispute amounts are recovered from the connected Stripe account where possible.',
       },
       {
         type: 'p',
@@ -365,7 +363,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'No. Bank transfer works from day one with the details from onboarding. Card payments via Stripe are optional — turn them on any time from **Settings → Payments**.',
+        text: 'No. Bank transfer works from day one with the details from onboarding. Card payments via Stripe are optional — turn them on any time from **Settings → Payments**. MyTradePortal adds a 0% invoice-payment fee; Stripe’s separate processing and dispute fees vary by card and transaction, so check stripe.com/pricing and your Stripe account for current rates.',
       },
       {
         type: 'h2',
@@ -373,7 +371,23 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Yes — everything. Lines, prices, descriptions, the lot, before anything is sent. Once a quote is sent it locks, so the customer always sees exactly what you sent.',
+        text: 'Yes — everything. AI can make mistakes, so check the scope, measurements, parts, prices, VAT and assumptions against the job and your merchant. Every line is editable, and you must review and approve the quote before it is sent. Once sent, it locks so the customer always sees exactly what you approved.',
+      },
+      {
+        type: 'h2',
+        text: 'What will plans cost after the beta?',
+      },
+      {
+        type: 'p',
+        text: 'Sole Trader is £39/month or £390/year for 1 user; Pro is £59/month or £590/year for up to 5 users; Team is £119/month or £1,190/year for up to 15 users. Prices are per business and exclude VAT. Paid checkout is paused during the free beta.',
+      },
+      {
+        type: 'h2',
+        text: 'How does the launch trial work?',
+      },
+      {
+        type: 'p',
+        text: 'Every plan starts with a 14-day free trial and no card is required. Send 3 AI-drafted quotes during the trial to extend it to 30 days in total. No paid subscription starts automatically; choose a plan and complete checkout on the website when you are ready.',
       },
       {
         type: 'h2',
@@ -420,7 +434,7 @@ export const articles: HelpArticle[] = [
     blocks: [
       {
         type: 'p',
-        text: 'You can request a quote from your electrician’s own portal page (they’ll share the link or a QR code), or in the My Trade Portal app using the **6-digit code** they give you. You don’t need to create an account first.',
+        text: 'You can request a quote from your electrician’s own web portal page (they’ll share the link or a QR code), or enter the **6-digit code** they give you on the web portal. You don’t need to install an app or create an account first.',
       },
       { type: 'shot', label: 'Quote request form, job type step' },
       {
@@ -574,7 +588,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'You can also tell your electrician how you prefer to be contacted — phone, email, text or in-app chat — and update your details any time from your profile in the app.',
+        text: 'You can also tell your electrician how you prefer to be contacted — phone, email, text or portal messages — and ask them to update your contact details when they change.',
       },
     ],
   },

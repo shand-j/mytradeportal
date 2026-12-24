@@ -13,6 +13,12 @@
 > not a meter: no per-seat charges, no seat quantities in Paddle, and AI
 > remains unmetered on every tier. Everything else in this ADR stands.
 
+> **Amendment (2026-12-24, issue #459):** launch prices are now **£39 / £59 /
+> £119 per business per month**, or **£390 / £590 / £1,190 per year**, all ex
+> VAT. Annual billing is ten times the monthly price. The 14-day full-feature
+> trial requires no card and extends to 30 days in total after 3 sent
+> AI-drafted quotes. Paid checkout remains gated during the free beta.
+
 ## Context
 
 We needed a pricing model that survives flat-rate AI costs. The research report
@@ -34,9 +40,8 @@ attacking, not copying.
   expensive/advanced features; they never buy "more of the same".
 - **Fair-use guardrails protect the cost tail** — anti-abuse framing, generous
   threshold, human review before any restriction, invisible to normal users.
-- Provisional prices: **£25 / £39 / £69** per business per month until the
-  Phase 3.3 evidence review (p50/p95 per-org AI cost, Van Westendorp
-  interviews, competitor anchor) sets final numbers.
+- Launch prices are set by the 2026-12-24 amendment above; future changes require
+  a new amendment and a coordinated update to the site and billing catalogue.
 
 ## Consequences
 
