@@ -108,6 +108,26 @@ describe('Settings', () => {
     });
   });
 
+  it('links current legal documents from the legal tab', () => {
+    mockUseSettings.mockReturnValue({ data: mockTenant, isLoading: false, error: null });
+    renderWithProviders(<Settings />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Legal' }));
+
+    expect(screen.getByRole('link', { name: 'Business Subscription Terms' })).toHaveAttribute(
+      'href',
+      'https://www.mytradeportal.co.uk/terms',
+    );
+    expect(screen.getByRole('link', { name: 'Data Processing Agreement' })).toHaveAttribute(
+      'href',
+      'https://www.mytradeportal.co.uk/dpa',
+    );
+    expect(screen.getByRole('link', { name: 'Privacy & Cookie Notice' })).toHaveAttribute(
+      'href',
+      'https://www.mytradeportal.co.uk/privacy',
+    );
+  });
+
   it('switches to the branding tab', () => {
     mockUseSettings.mockReturnValue({ data: mockTenant, isLoading: false, error: null });
     renderWithProviders(<Settings />);
