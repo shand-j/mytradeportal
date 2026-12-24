@@ -1,26 +1,24 @@
-"""Tests for flat-plan tiers: catalog, capability gates and fair-use guardrails.
+"""Cross-channel entitlement ingestion, verification, and read-model tests."""
 
-The hybrid quota/allowance model (block/metered, overage billing, usage
-counters) was replaced by flat tiers with unlimited users and unmetered AI.
-What remains to test:
+import hashlib
+import hmac
+import json
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid4
 
-- The flat catalog itself (prices, capabilities, legacy key mapping).
-- ``require_tier_feature`` — the only customer-visible enforcement (403 with
-  an upgrade hint when a capability is not in the tenant's tier).
-- ``fair_use_guard`` — the invisible cost guardrails: per-hour burst 429 and
-  the monthly threshold that flips ``ai_cheap_route`` and fires exactly one
-  staff alert per org per month.
-- ``GET /billing/plans`` — no AI-usage numbers anywhere in the payload.
-"""
-
-from datetime import datetime, timedelta
-from uuid import uuid4
-
+import jwt
 import pytest
 import pytest_asyncio
 from app import config as app_config
+from app.database import engine
 from app.dependencies import fair_use_guard, require_tier_feature
-from app.models import AiAlertState, AiCallEvent, Subscription, Tenant
+from app.entitlements import (
+    app_store_entitlement_status,
+    entitlement_is_active,
+    paddle_entitlement_status,
+)
+from app.models import AiAlertState, AiCallEvent, Subscription, SubscriptionEntitlement, Tenant
 from app.plans import (
     PLAN_CATALOG,
     current_period,
@@ -29,12 +27,456 @@ from app.plans import (
     resolve_plan_key,
 )
 from app.rls import set_tenant_in_session
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import HTTPException
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 pytestmark = pytest.mark.asyncio
+
+
+async def _create_tenant(*, paddle_subscription: bool = False) -> UUID:
+    async with AsyncSession(engine) as session:
+        tenant = Tenant(slug=f"ent-{uuid4().hex[:10]}", name="Entitlement Test Co")
+        session.add(tenant)
+        await session.flush()
+        if paddle_subscription:
+            session.add(
+                Subscription(
+                    tenant_id=tenant.id,
+                    plan_key="pro",
+                    status="incomplete",
+                )
+            )
+        tenant_id = tenant.id
+        await session.commit()
+        return tenant_id
+
+
+async def _fetch_entitlement(tenant_id: UUID) -> SubscriptionEntitlement:
+    async with AsyncSession(engine) as session:
+        await set_tenant_in_session(session, tenant_id)
+        row = await session.scalar(
+            select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant_id)
+        )
+        assert row is not None
+        session.expunge(row)
+        return row
+
+
+def _paddle_signature(body: bytes, secret: str) -> str:
+    digest = hmac.new(secret.encode(), b"1234567890:" + body, hashlib.sha256).hexdigest()
+    return f"ts=1234567890;h1={digest}"
+
+
+def _paddle_event(
+    tenant_id: UUID,
+    *,
+    event_type: str = "subscription.activated",
+    event_id: str | None = None,
+    status: str = "active",
+    occurred_at: str = "2026-12-24T12:00:00Z",
+    subscription_id: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "event_id": event_id or f"evt_{uuid4().hex}",
+        "event_type": event_type,
+        "occurred_at": occurred_at,
+        "data": {
+            "id": subscription_id or f"sub_{uuid4().hex}",
+            "status": status,
+            "custom_data": {"tenant_id": str(tenant_id), "plan_key": "pro"},
+            "items": [
+                {
+                    "price": {"id": "pri_pro_month", "product_id": "pro_mtp_pro"},
+                    "product": {"id": "pro_mtp_pro"},
+                }
+            ],
+            "started_at": "2026-12-01T00:00:00Z",
+            "current_billing_period": {
+                "starts_at": "2026-12-01T00:00:00Z",
+                "ends_at": "2027-01-01T00:00:00Z",
+            },
+        },
+    }
+
+
+async def _post_paddle(
+    client: AsyncClient, payload: dict[str, Any], secret: str = "whsec_entitlement_test"
+) -> Any:
+    body = json.dumps(payload).encode()
+    return await client.post(
+        "/webhooks/paddle",
+        content=body,
+        headers={
+            "Paddle-Signature": _paddle_signature(body, secret),
+            "Content-Type": "application/json",
+        },
+    )
+
+
+@pytest.fixture
+def apple_signing(monkeypatch: pytest.MonkeyPatch) -> ec.EllipticCurvePrivateKey:
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    public_pem = (
+        private_key.public_key()
+        .public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode()
+    )
+    monkeypatch.setattr("app.app_store.APP_STORE_NOTIFICATION_PUBLIC_KEY", public_pem)
+    monkeypatch.setattr("app.app_store.APP_STORE_BUNDLE_ID", "uk.co.mytradeportal.app")
+    monkeypatch.setattr("app.app_store.APP_STORE_ENVIRONMENT", "Sandbox")
+    monkeypatch.setattr(
+        "app.entitlements.APP_STORE_PRODUCT_PLAN_MAP",
+        json.dumps({"uk.co.mytradeportal.pro": "pro"}),
+    )
+    return private_key
+
+
+def _signed_app_store_notification(
+    private_key: ec.EllipticCurvePrivateKey,
+    tenant_id: UUID | None,
+    *,
+    notification_type: str = "SUBSCRIBED",
+    subtype: str | None = None,
+    event_id: str | None = None,
+    signed_date: int = 1_800_000_000_000,
+    auto_renew_status: bool = True,
+    subscription_id: str = "1000000000000001",
+) -> str:
+    transaction = {
+        "originalTransactionId": subscription_id,
+        "productId": "uk.co.mytradeportal.pro",
+        "purchaseDate": signed_date - 1000,
+        "originalPurchaseDate": signed_date - 1000,
+        "expiresDate": signed_date + 2_592_000_000,
+    }
+    if tenant_id is not None:
+        transaction["appAccountToken"] = str(tenant_id)
+    renewal = {
+        "originalTransactionId": subscription_id,
+        "autoRenewStatus": auto_renew_status,
+    }
+    if notification_type == "DID_FAIL_TO_RENEW" and subtype == "GRACE_PERIOD":
+        renewal["gracePeriodExpiresDate"] = signed_date + 5_184_000_000
+    notification: dict[str, Any] = {
+        "notificationType": notification_type,
+        "notificationUUID": event_id or str(uuid4()),
+        "signedDate": signed_date,
+        "data": {
+            "bundleId": "uk.co.mytradeportal.app",
+            "environment": "Sandbox",
+            "signedTransactionInfo": jwt.encode(transaction, private_key, algorithm="ES256"),
+            "signedRenewalInfo": jwt.encode(renewal, private_key, algorithm="ES256"),
+        },
+    }
+    if subtype:
+        notification["subtype"] = subtype
+    return jwt.encode(notification, private_key, algorithm="ES256")
+
+
+@pytest.mark.parametrize(
+    ("event_type", "provider_status", "expected"),
+    [
+        ("subscription.activated", "active", "active"),
+        ("subscription.activated", "trialing", "active"),
+        ("subscription.updated", "past_due", "billing_retry"),
+        ("subscription.canceled", "canceled", "canceled"),
+        ("subscription.updated", "paused", "canceled"),
+        ("subscription.updated", "future_unknown_status", "expired"),
+        ("subscription.updated", None, "expired"),
+    ],
+)
+async def test_paddle_status_mapper_is_defensive(
+    event_type: str, provider_status: str | None, expected: str
+) -> None:
+    assert paddle_entitlement_status(event_type, provider_status) == expected
+
+
+@pytest.mark.parametrize(
+    ("notification_type", "subtype", "auto_renew", "expected"),
+    [
+        ("SUBSCRIBED", "INITIAL_BUY", True, "active"),
+        ("DID_RENEW", None, True, "active"),
+        ("DID_FAIL_TO_RENEW", "GRACE_PERIOD", False, "grace"),
+        ("DID_FAIL_TO_RENEW", None, False, "billing_retry"),
+        ("EXPIRED", None, False, "expired"),
+        ("GRACE_PERIOD_EXPIRED", None, False, "expired"),
+        ("REFUND", None, False, "refunded"),
+        ("REVOKE", None, False, "refunded"),
+        ("DID_CHANGE_RENEWAL_STATUS", "AUTO_RENEW_DISABLED", False, "canceled"),
+    ],
+)
+async def test_app_store_status_mapper(
+    notification_type: str, subtype: str | None, auto_renew: bool, expected: str
+) -> None:
+    assert app_store_entitlement_status(notification_type, subtype, auto_renew) == expected
+
+
+async def test_paddle_activated_creates_entitlement(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id = await _create_tenant(paddle_subscription=True)
+    monkeypatch.setattr(
+        "app.paddle_client.settings.paddle_webhook_secret", "whsec_entitlement_test"
+    )
+    event = _paddle_event(tenant_id)
+
+    response = await _post_paddle(client, event)
+
+    assert response.status_code == 200, response.text
+    row = await _fetch_entitlement(tenant_id)
+    assert row.channel == "paddle"
+    assert row.plan_key == "pro"
+    assert row.status == "active"
+    assert row.event_id == event["event_id"]
+    assert row.expires_at == datetime(2027, 1, 1)
+    assert row.raw_event_json["id"] == event["data"]["id"]
+    assert entitlement_is_active(row)
+
+
+async def test_paddle_replay_and_out_of_order_events_do_not_regress_state(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id = await _create_tenant(paddle_subscription=True)
+    monkeypatch.setattr(
+        "app.paddle_client.settings.paddle_webhook_secret", "whsec_entitlement_test"
+    )
+    subscription_id = f"sub_{uuid4().hex}"
+    current = _paddle_event(
+        tenant_id,
+        event_type="subscription.updated",
+        occurred_at="2026-12-24T12:00:00Z",
+        subscription_id=subscription_id,
+    )
+    stale = _paddle_event(
+        tenant_id,
+        event_type="subscription.past_due",
+        status="past_due",
+        occurred_at="2026-12-24T11:00:00Z",
+        subscription_id=subscription_id,
+    )
+
+    first = await _post_paddle(client, current)
+    stale_response = await _post_paddle(client, stale)
+    replay = await _post_paddle(client, current)
+
+    assert first.status_code == 200
+    assert stale_response.status_code == 200
+    assert replay.json()["status"] == "duplicate"
+    row = await _fetch_entitlement(tenant_id)
+    assert row.event_id == current["event_id"]
+    assert row.status == "active"
+
+
+async def test_paddle_canceled_revokes_entitlement(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id = await _create_tenant(paddle_subscription=True)
+    monkeypatch.setattr(
+        "app.paddle_client.settings.paddle_webhook_secret", "whsec_entitlement_test"
+    )
+    subscription_id = f"sub_{uuid4().hex}"
+    activated = _paddle_event(tenant_id, subscription_id=subscription_id)
+    canceled = _paddle_event(
+        tenant_id,
+        event_type="subscription.canceled",
+        status="canceled",
+        occurred_at="2026-12-24T13:00:00Z",
+        subscription_id=subscription_id,
+    )
+    canceled["data"]["canceled_at"] = "2026-12-24T13:00:00Z"
+
+    await _post_paddle(client, activated)
+    response = await _post_paddle(client, canceled)
+
+    assert response.status_code == 200
+    row = await _fetch_entitlement(tenant_id)
+    assert row.status == "canceled"
+    assert row.canceled_at == datetime(2026, 12, 24, 13, 0)
+    assert not entitlement_is_active(row)
+
+
+async def test_app_store_subscribed_creates_entitlement_and_replay_is_idempotent(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    signed_payload = _signed_app_store_notification(apple_signing, tenant_id)
+
+    first = await client.post("/webhooks/app-store", json={"signedPayload": signed_payload})
+    replay = await client.post("/webhooks/app-store", json={"signedPayload": signed_payload})
+
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "applied"
+    assert replay.json()["status"] == "duplicate"
+    row = await _fetch_entitlement(tenant_id)
+    assert row.channel == "app_store"
+    assert row.plan_key == "pro"
+    assert row.status == "active"
+    assert row.raw_event_json["transaction"]["appAccountToken"] == str(tenant_id)
+
+
+async def test_app_store_out_of_order_renewal_is_stale(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    current_event_id = str(uuid4())
+    current = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        event_id=current_event_id,
+        signed_date=1_800_000_100_000,
+    )
+    stale = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="DID_RENEW",
+        signed_date=1_800_000_000_000,
+    )
+
+    await client.post("/webhooks/app-store", json={"signedPayload": current})
+    response = await client.post("/webhooks/app-store", json={"signedPayload": stale})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "stale"
+    row = await _fetch_entitlement(tenant_id)
+    assert row.event_id == current_event_id
+    assert row.event_occurred_at == datetime.fromtimestamp(1_800_000_100, UTC).replace(tzinfo=None)
+    assert row.status == "active"
+
+
+async def test_app_store_refund_revokes_access(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    subscribed = _signed_app_store_notification(apple_signing, tenant_id)
+    refund = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="REFUND",
+        signed_date=1_800_000_100_000,
+    )
+
+    await client.post("/webhooks/app-store", json={"signedPayload": subscribed})
+    response = await client.post("/webhooks/app-store", json={"signedPayload": refund})
+
+    assert response.status_code == 200
+    row = await _fetch_entitlement(tenant_id)
+    assert row.status == "refunded"
+    assert row.canceled_at is not None
+    assert not entitlement_is_active(row)
+
+
+async def test_app_store_grace_then_billing_retry(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    grace = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="DID_FAIL_TO_RENEW",
+        subtype="GRACE_PERIOD",
+        auto_renew_status=False,
+    )
+    retry = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="DID_FAIL_TO_RENEW",
+        signed_date=1_800_000_100_000,
+        auto_renew_status=False,
+    )
+
+    await client.post("/webhooks/app-store", json={"signedPayload": grace})
+    grace_row = await _fetch_entitlement(tenant_id)
+    assert grace_row.status == "grace"
+    expected_grace_expiry = datetime.fromtimestamp(
+        (1_800_000_000_000 + 5_184_000_000) // 1000, UTC
+    ).replace(tzinfo=None)
+    assert grace_row.expires_at == expected_grace_expiry
+    await client.post("/webhooks/app-store", json={"signedPayload": retry})
+    assert (await _fetch_entitlement(tenant_id)).status == "billing_retry"
+
+
+async def test_app_store_rejects_invalid_signature(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    other_key = ec.generate_private_key(ec.SECP256R1())
+    forged = _signed_app_store_notification(other_key, tenant_id)
+
+    response = await client.post("/webhooks/app-store", json={"signedPayload": forged})
+
+    assert response.status_code == 401
+
+
+async def test_app_store_unmatched_account_token_changes_no_entitlement(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    signed_payload = _signed_app_store_notification(apple_signing, uuid4())
+
+    response = await client.post("/webhooks/app-store", json={"signedPayload": signed_payload})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "unmatched"
+
+
+async def test_entitlement_requires_authentication(client: AsyncClient) -> None:
+    response = await client.get("/billing/entitlement")
+    assert response.status_code == 401
+
+
+async def test_entitlement_read_returns_current_plan(
+    admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant_id = UUID(admin_client.headers["X-Tenant-ID"])
+    db.add(
+        SubscriptionEntitlement(
+            tenant_id=tenant_id,
+            channel="app_store",
+            product_id="uk.co.mytradeportal.pro",
+            plan_key="pro",
+            subscription_id="1000000000000001",
+            status="active",
+            expires_at=datetime.utcnow() + timedelta(days=30),
+            started_at=datetime.utcnow(),
+            event_id=str(uuid4()),
+            event_occurred_at=datetime.utcnow(),
+            raw_event_json={"fixture": True},
+        )
+    )
+    await db.commit()
+
+    response = await admin_client.get("/billing/entitlement")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["plan"] == "pro"
+    assert body["channel"] == "app_store"
+    assert body["status"] == "active"
+    assert body["is_active"] is True
+    assert body["expires_at"] is not None
+
+
+async def test_entitlement_read_returns_null_before_first_purchase(
+    admin_client: AsyncClient,
+) -> None:
+    response = await admin_client.get("/billing/entitlement")
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+# --- Flat-plan catalog and capability gates (existing coverage) --------------
 
 
 @pytest_asyncio.fixture(loop_scope="function")
@@ -56,9 +498,6 @@ async def _seed_ai_events(
     await db.flush()
 
 
-# --- Plan catalog ---------------------------------------------------------
-
-
 def test_plan_catalog_matches_flat_pricing() -> None:
     by_key = {plan.key: plan for plan in PLAN_CATALOG}
     assert set(by_key) == {"sole_trader", "pro", "team"}
@@ -71,7 +510,6 @@ def test_plan_catalog_matches_flat_pricing() -> None:
     assert (by_key["team"].monthly_price_gbp, by_key["team"].annual_price_gbp) == (119, 1190)
     assert by_key["pro"].featured is True
 
-    # Env var NAMES are referenced, never actual Paddle IDs.
     for plan in PLAN_CATALOG:
         assert plan.monthly_price_env.startswith("PADDLE_PRICE_ID_")
         assert plan.annual_price_env.startswith("PADDLE_PRICE_ID_")
@@ -109,7 +547,6 @@ def test_plan_catalog_tiers_differ_by_capability_only() -> None:
         | {"multi_user_scheduling", "roles_permissions", "shared_portal", "team_reporting"}
     )
 
-    # No quota artifacts anywhere on the dataclass.
     for plan in PLAN_CATALOG:
         assert not hasattr(plan, "ai_allowance_monthly")
         assert not hasattr(plan, "overage_behavior")
@@ -132,9 +569,6 @@ def test_lowest_plan_with_feature_powers_upgrade_hints() -> None:
     assert lowest_plan_with_feature("drawing_analysis").key == "pro"  # type: ignore[union-attr]
     assert lowest_plan_with_feature("roles_permissions").key == "team"  # type: ignore[union-attr]
     assert lowest_plan_with_feature("not_a_feature") is None
-
-
-# --- Tier feature gate ------------------------------------------------------
 
 
 async def test_tier_feature_gate_allows_pro_capability_on_pro(
@@ -176,7 +610,6 @@ async def test_tier_feature_gate_defaults_to_sole_trader_without_subscription(
     assert isinstance(detail, dict)
     assert "Team" in detail["upgrade_hint"]
 
-    # Base capabilities pass without any subscription row.
     base_gate = require_tier_feature("ai_quote_draft")
     assert await base_gate(tenant, db) is tenant
 
@@ -184,15 +617,11 @@ async def test_tier_feature_gate_defaults_to_sole_trader_without_subscription(
 async def test_tier_feature_gate_resolves_legacy_plan_keys(
     db: AsyncSession, tenant: Tenant
 ) -> None:
-    """A legacy ``business`` subscription inherits the team capability set."""
     db.add(Subscription(tenant_id=tenant.id, plan_key="business", status="active"))
     await db.flush()
 
     gate = require_tier_feature("team_reporting")
     assert await gate(tenant, db) is tenant
-
-
-# --- Fair-use guardrail -----------------------------------------------------
 
 
 async def test_fair_use_burst_limit_returns_429_with_retry_after(
@@ -209,12 +638,11 @@ async def test_fair_use_burst_limit_returns_429_with_retry_after(
     retry_after = int(headers["Retry-After"])
     assert 0 < retry_after <= 3600
 
-    # Under the limit: passes.
     other = Tenant(slug=f"ent-{uuid4().hex[:8]}", name="Other")
     db.add(other)
     await db.flush()
     await _seed_ai_events(db, other, 2)
-    await fair_use_guard(other, db)  # passes: no exception raised
+    await fair_use_guard(other, db)
 
 
 async def test_fair_use_burst_limit_ignores_last_hours_events(
@@ -223,14 +651,13 @@ async def test_fair_use_burst_limit_ignores_last_hours_events(
     monkeypatch.setattr(app_config, "AI_BURST_LIMIT_PER_HOUR", 2)
     await _seed_ai_events(db, tenant, 5, at=datetime.utcnow() - timedelta(hours=2))
 
-    await fair_use_guard(tenant, db)  # passes: no exception raised
+    await fair_use_guard(tenant, db)
 
 
 async def test_fair_use_threshold_sets_cheap_route_and_alerts_once(
     db: AsyncSession, tenant: Tenant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(app_config, "AI_FAIR_USE_MONTHLY_THRESHOLD", 5)
-    # Keep the burst limit out of the way — this test is about the monthly path.
     monkeypatch.setattr(app_config, "AI_BURST_LIMIT_PER_HOUR", 10_000)
     await _seed_ai_events(db, tenant, 5)
 
@@ -247,7 +674,6 @@ async def test_fair_use_threshold_sets_cheap_route_and_alerts_once(
     assert len(alerts) == 1
     assert tenant.slug in alerts[0][0]
 
-    # The dedupe row landed, keyed per org per month.
     rows = (
         (
             await db.execute(
@@ -262,7 +688,6 @@ async def test_fair_use_threshold_sets_cheap_route_and_alerts_once(
     )
     assert len(rows) == 1
 
-    # Second crossing in the same month: flag stays set, no second alert.
     await _seed_ai_events(db, tenant, 5)
     await fair_use_guard(tenant, db)
     assert len(alerts) == 1
@@ -284,9 +709,6 @@ async def test_fair_use_below_threshold_is_quiet(
     assert "ai_cheap_route" not in tenant.settings
 
 
-# --- Plans endpoint ---------------------------------------------------------
-
-
 async def test_plans_endpoint_returns_flat_tier_catalog(client: AsyncClient) -> None:
     response = await client.get("/billing/plans")
     assert response.status_code == 200, response.text
@@ -300,7 +722,6 @@ async def test_plans_endpoint_returns_flat_tier_catalog(client: AsyncClient) -> 
         assert plan["trial_extension_days"] == 30
         assert plan["trial_extension_sent_ai_quotes"] == 3
         assert isinstance(plan["features"], list) and plan["features"]
-        # No AI-usage/quota numbers anywhere in the API response.
         for key in plan:
             assert "allowance" not in key
             assert "overage" not in key

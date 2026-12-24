@@ -743,6 +743,40 @@ class Subscription(Base, TimestampMixin):
     provider_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
+class SubscriptionEntitlement(Base, TimestampMixin):
+    """The latest cross-channel subscription entitlement for one business."""
+
+    __tablename__ = "subscription_entitlements"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", name="uq_subscription_entitlements_tenant"),
+        UniqueConstraint(
+            "channel",
+            "subscription_id",
+            "event_id",
+            name="uq_subscription_entitlements_event",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)
+    product_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    plan_key: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    subscription_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    canceled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    event_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    event_occurred_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    raw_event_json: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+
+
 class ProcessedWebhook(Base, TimestampMixin):
     """Ledger of Paddle event IDs already applied.
 
