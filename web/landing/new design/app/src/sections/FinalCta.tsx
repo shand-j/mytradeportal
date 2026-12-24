@@ -11,8 +11,8 @@ export default function FinalCta() {
               Quote it. Do it. Get paid.
             </h2>
             <p className="reveal mt-[var(--space-lg)] max-w-[46ch] text-[15.5px] leading-[1.75] text-[var(--paper-on-dark-muted)]" style={{ ['--i' as string]: 2 }}>
-              Win more jobs. Keep loyal customers. Collect more five-star reviews. Your customers on
-              your branded app — by Wednesday.
+              Send quotes, manage jobs, take payment and request reviews. Your customers use your
+              branded web portal — no app required.
             </p>
             <div className="reveal mt-[var(--space-xl)]" style={{ ['--i' as string]: 3 }}>
               <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className="chip chip--accent">Join the beta →</a>
@@ -32,7 +32,7 @@ export default function FinalCta() {
               />
             </figure>
             <p className="mt-[var(--space-xs)] font-mono text-[10px] uppercase tracking-[0.24em] text-[var(--paper-on-dark-muted)]">
-              Invoice from the job — sent in seconds
+              Invoice from the job record
             </p>
           </div>
         </div>

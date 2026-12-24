@@ -1,7 +1,7 @@
 const STOPS = [
   {
-    title: 'Your brand, from sign-in',
-    body: "Customers download one app and it wears your name, your logo and your colours the moment they sign in. Want your own App Store listing too? That's the add-on.",
+    title: 'Your brand, from portal sign-in',
+    body: 'Customers open your branded web portal — no app required — and see your name, logo and colours.',
     img: '/assets/mockups/app-store-entry-role-select.png',
     alt: 'App entry screen re-skinned to the business brand',
   },
@@ -46,7 +46,7 @@ export default function Showcase() {
             Take the tour.
           </h2>
           <p className="reveal mt-[var(--space-md)] text-[15.5px] leading-[1.75] text-[var(--muted)]" style={{ ['--i' as string]: 1 }}>
-            Every screen below is the live product, shown on device — real screens, no staged renders.
+            Product screens from the current iOS beta. Features and wording may change before launch.
           </p>
         </div>
 

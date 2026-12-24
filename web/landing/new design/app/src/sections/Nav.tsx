@@ -8,8 +8,15 @@ const LINKS = [
   ['The tour', '#features'],
   ['How it works', '#how'],
   ['Pricing', '#pricing'],
-  ['Reviews', '#reviews'],
+  ['AI checks', '#ai-review'],
   ['Blog', '/blog'],
+] as const
+
+const LEGAL_LINKS = [
+  ['Business terms', '/terms'],
+  ['Privacy & cookies', '/privacy'],
+  ['Data processing', '/dpa'],
+  ['Customer terms', '/consumer-terms'],
 ] as const
 
 export default function Nav() {
@@ -55,6 +62,22 @@ export default function Nav() {
                 )}
               </li>
             ))}
+            <li className="relative">
+              <details className="group">
+                <summary className="cursor-pointer list-none text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--ink)]/75 underline decoration-transparent decoration-2 underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--ink)] hover:decoration-[var(--accent)] [&::-webkit-details-marker]:hidden">
+                  Legal
+                </summary>
+                <ul className="absolute right-0 top-full z-10 mt-3 w-56 border-2 border-[var(--ink)] bg-[var(--paper)] p-2 shadow-[4px_4px_0_var(--ink)]">
+                  {LEGAL_LINKS.map(([label, href]) => (
+                    <li key={href}>
+                      <Link to={href} className="block px-3 py-2.5 text-[12px] font-semibold uppercase tracking-[0.08em] hover:bg-[var(--paper-2)]">
+                        {label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
           </ul>
         </nav>
 
@@ -98,6 +121,17 @@ export default function Nav() {
                     {label}
                   </a>
                 )}
+              </li>
+            ))}
+            {LEGAL_LINKS.map(([label, href]) => (
+              <li key={href} className="border-b border-[var(--rule)]">
+                <Link
+                  to={href}
+                  onClick={() => setOpen(false)}
+                  className="block py-3.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]"
+                >
+                  {label}
+                </Link>
               </li>
             ))}
             <li className="py-3.5">

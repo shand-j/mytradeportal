@@ -35,7 +35,7 @@ export const PricingTiers: Tier[] = [
       'Data export',
     ],
     featured: false,
-    fallbackPrice: { month: '£25', year: '£250' },
+    fallbackPrice: { month: '£39', year: '£390' },
     priceId: {
       month: import.meta.env.VITE_PADDLE_PRICE_SOLE_TRADER_MONTH ?? '',
       year: import.meta.env.VITE_PADDLE_PRICE_SOLE_TRADER_YEAR ?? '',
@@ -55,7 +55,7 @@ export const PricingTiers: Tier[] = [
       'Priority AI models',
     ],
     featured: true,
-    fallbackPrice: { month: '£39', year: '£390' },
+    fallbackPrice: { month: '£59', year: '£590' },
     priceId: {
       month: import.meta.env.VITE_PADDLE_PRICE_PRO_MONTH ?? '',
       year: import.meta.env.VITE_PADDLE_PRICE_PRO_YEAR ?? '',
@@ -76,7 +76,7 @@ export const PricingTiers: Tier[] = [
       'Team reporting',
     ],
     featured: false,
-    fallbackPrice: { month: '£69', year: '£690' },
+    fallbackPrice: { month: '£119', year: '£1,190' },
     priceId: {
       month: import.meta.env.VITE_PADDLE_PRICE_TEAM_MONTH ?? '',
       year: import.meta.env.VITE_PADDLE_PRICE_TEAM_YEAR ?? '',

@@ -570,7 +570,7 @@ function PlansView({
                     <span
                       className={`pb-1.5 text-[13px] font-medium ${featured ? 'text-[var(--paper-on-dark-muted)]' : 'text-[var(--muted)]'}`}
                     >
-                      per business /{interval === 'year' ? 'yr' : 'mo'}
+                      per business /{interval === 'year' ? 'yr' : 'mo'} · ex VAT
                     </span>
                   </p>
                   <p
@@ -622,7 +622,9 @@ function PlansView({
           </div>
 
           <p className="mt-[var(--space-md)] text-[12.5px] leading-[1.7] text-[var(--muted)]">
-            Every plan starts with a {plans[0]?.trial_days ?? 14}-day free trial — full features.
+            Every plan starts with a {plans[0]?.trial_days ?? 14}-day free trial — full features,
+            no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days
+            in total. No paid subscription starts automatically. Prices are per business, ex VAT.
             Payment is handled securely by Paddle. AI is unmetered on every plan, subject to a
             generous{' '}
             <Link to="/fair-use" className="link-arrow">
@@ -631,6 +633,8 @@ function PlansView({
             .
             {' '}
             <Link to="/terms" className="link-arrow">Terms</Link>
+            {' · '}
+            <Link to="/dpa" className="link-arrow">DPA</Link>
             {' · '}
             <Link to="/privacy" className="link-arrow">Privacy</Link>
           </p>

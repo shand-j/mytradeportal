@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, Paintbrush, Wrench, Link2, CheckCircle, XCircle, RefreshCw, Save, Plus } from 'lucide-react';
+import { Building2, Paintbrush, Wrench, Link2, CheckCircle, XCircle, RefreshCw, Save, Plus, Scale } from 'lucide-react';
 import { useSettings, useUpdateSettings, useFeatureFlags } from '@/lib/api/hooks';
 import { useUiStore } from '@/stores/uiStore';
 import { toast } from 'sonner';
@@ -10,6 +10,7 @@ const tabs = [
   { id: 'branding', label: 'Branding', icon: Paintbrush },
   { id: 'services', label: 'Services', icon: Wrench },
   { id: 'integrations', label: 'Integrations', icon: Link2 },
+  { id: 'legal', label: 'Legal', icon: Scale },
 ];
 
 const initialServices: ServiceOffering[] = [];
@@ -109,8 +110,42 @@ export function Settings() {
           {activeTab === 'integrations' && externalIntegrationsEnabled && (
             <IntegrationsTab integrations={localIntegrations} onChange={setLocalIntegrations} onSave={handleSaveIntegrations} isSubmitting={updateSettings.isPending} />
           )}
+
+          {activeTab === 'legal' && <LegalTab />}
         </div>
       </div>
+    </div>
+  );
+}
+
+function LegalTab() {
+  const documents = [
+    { label: 'Business Subscription Terms', path: '/terms' },
+    { label: 'Privacy & Cookie Notice', path: '/privacy' },
+    { label: 'Data Processing Agreement', path: '/dpa' },
+    { label: 'Customer Portal Terms', path: '/consumer-terms' },
+    { label: 'Fair-use policy', path: '/fair-use' },
+  ];
+
+  return (
+    <div className="bg-white rounded-xl border border-[#E7E5E4] p-6 shadow-sm max-w-xl">
+      <h3 className="text-sm font-semibold text-[#1C1917] uppercase tracking-[0.05em]">Legal documents</h3>
+      <p className="mt-2 text-sm text-[#57534E]">Current documents open on the My Trade Portal website.</p>
+      <ul className="mt-4 divide-y divide-[#F0EFEA]">
+        {documents.map(document => (
+          <li key={document.path}>
+            <a
+              href={`https://www.mytradeportal.co.uk${document.path}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between py-3 text-sm font-medium text-[#1C1917] hover:text-[#D4650A]"
+            >
+              {document.label}
+              <Link2 className="w-4 h-4" />
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

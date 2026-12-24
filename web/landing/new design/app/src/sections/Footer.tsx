@@ -2,6 +2,8 @@ import Logo from '../components/Logo'
 import { TESTFLIGHT_URL } from '@/lib/site'
 import { useLocation } from 'react-router'
 
+const linkClass = 'underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline'
+
 export default function Footer() {
   const { pathname } = useLocation()
   const onHome = pathname === '/'
@@ -22,29 +24,34 @@ export default function Footer() {
               </p>
             </div>
           </div>
-          <p className="text-[13.5px] text-[var(--paper-on-dark-muted)]">
-            <a href={resolveHref('#features')} className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">The tour</a>
-            <span className="mx-[var(--space-sm)] text-[var(--rule-on-dark)]" aria-hidden>·</span>
-            <a href={resolveHref('#pricing')} className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">Pricing</a>
-            <span className="mx-[var(--space-sm)] text-[var(--rule-on-dark)]" aria-hidden>·</span>
-            <a href={resolveHref('#reviews')} className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">Reviews</a>
-            <span className="mx-[var(--space-sm)] text-[var(--rule-on-dark)]" aria-hidden>·</span>
-            <a href="/blog" className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">Blog</a>
-            <span className="mx-[var(--space-sm)] text-[var(--rule-on-dark)]" aria-hidden>·</span>
-            <a href="/help" className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">Help</a>
-            <span className="mx-[var(--space-sm)] text-[var(--rule-on-dark)]" aria-hidden>·</span>
-            <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">Join the beta</a>
-            <span className="mx-[var(--space-sm)] text-[var(--rule-on-dark)]" aria-hidden>·</span>
-            <a href="/fair-use" className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">Fair use</a>
-            <span className="mx-[var(--space-sm)] text-[var(--rule-on-dark)]" aria-hidden>·</span>
-            <a href="/terms" className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">Terms</a>
-            <span className="mx-[var(--space-sm)] text-[var(--rule-on-dark)]" aria-hidden>·</span>
-            <a href="/privacy" className="underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline">Privacy</a>
-          </p>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] text-[var(--paper-on-dark-muted)]">
+            <a href={resolveHref('#features')} className={linkClass}>The tour</a>
+            <a href={resolveHref('#pricing')} className={linkClass}>Pricing</a>
+            <a href={resolveHref('#ai-review')} className={linkClass}>AI checks</a>
+            <a href="/blog" className={linkClass}>Blog</a>
+            <a href="/help" className={linkClass}>Help</a>
+            <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>Join the beta</a>
+          </nav>
         </div>
-        <div className="mt-[var(--space-xl)] flex flex-wrap items-baseline justify-between gap-[var(--space-sm)] border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12px] text-[var(--paper-on-dark-muted)]">
-          <span>© {new Date().getFullYear()} MyTradePortal Ltd · Manchester, United Kingdom</span>
-          <span className="font-mono uppercase tracking-[0.18em]">iOS · Beta for electricians · Other trades to follow</span>
+
+        <nav aria-label="Legal" className="mt-[var(--space-xl)] flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12.5px] text-[var(--paper-on-dark-muted)]">
+          <a href="/terms" className={linkClass}>Business terms</a>
+          <a href="/privacy" className={linkClass}>Privacy & cookies</a>
+          <a href="/dpa" className={linkClass}>Data processing</a>
+          <a href="/consumer-terms" className={linkClass}>Customer terms</a>
+          <a href="/fair-use" className={linkClass}>Fair use</a>
+        </nav>
+
+        <div className="mt-[var(--space-lg)] grid gap-[var(--space-sm)] border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12px] leading-[1.7] text-[var(--paper-on-dark-muted)] md:grid-cols-2">
+          <div>
+            <p>© {new Date().getFullYear()} MyTradePortal Ltd</p>
+            <p>Company number: [COMPANY_NUMBER]</p>
+            <p>VAT number: [VAT_NUMBER]</p>
+          </div>
+          <div className="md:text-right">
+            <p>Registered office: [REGISTERED_ADDRESS]</p>
+            <p className="mt-[var(--space-xs)] font-mono uppercase tracking-[0.18em]">iOS · Beta for electricians · Other trades to follow</p>
+          </div>
         </div>
       </div>
     </footer>

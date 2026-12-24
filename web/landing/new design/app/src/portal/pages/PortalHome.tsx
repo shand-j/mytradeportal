@@ -541,7 +541,7 @@ export default function PortalHome() {
                 <span>
                   <span className="spec-label block text-[var(--ink)]">About your property</span>
                   <span className="mt-1 block text-[12px] normal-case tracking-normal text-[var(--muted)]">
-                    Optional — helps us quote faster and more accurately.
+                    Optional — helps your electrician understand the job.
                   </span>
                 </span>
                 <span aria-hidden className="text-[18px] font-bold text-[var(--muted)]">
