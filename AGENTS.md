@@ -255,9 +255,23 @@ Tenant offboarding is self-service for the tenant admin:
 connected account, deactivates all staff/customer accounts, revokes
 magic-link/invite/document/reset tokens, deactivates the tenant, and anonymises
 PII in place while retaining financial records per `docs/data-retention.md`.
-Paddle cancellation is conditional on the `paddle_billing` feature flag: while
-billing is disabled for beta, no Paddle call is made and any legacy live
-subscription requires separately recorded provider cleanup.
+`POST /users/me/delete` provides the same deletion in-app with password
+re-authentication and a fail-open completion email. It cancels active Paddle
+subscriptions directly; App Store subscriptions require separate client-side
+StoreKit/iOS cancellation. Back-office Paddle cancellation remains conditional
+on the `paddle_billing` feature flag: while billing is disabled for beta, no
+Paddle call is made and any legacy live subscription requires separately
+recorded provider cleanup.
+
+Cross-channel subscription access (#453) is mirrored into the RLS-scoped
+`subscription_entitlements` table (one current row per tenant, latest event
+wins). `POST /webhooks/paddle` and `POST /webhooks/app-store` ingest Paddle and
+App Store Server Notifications V2; `GET /billing/entitlement` is the
+authenticated client read model. Apple notifications require the tenant UUID
+as StoreKit `appAccountToken`, verify outer and nested JWS payloads with PyJWT,
+and use `APP_STORE_BUNDLE_ID`, `APP_STORE_ENVIRONMENT`,
+`APP_STORE_ROOT_CA_PEM`, and `APP_STORE_PRODUCT_PLAN_MAP` in production. The
+configurable `APP_STORE_NOTIFICATION_PUBLIC_KEY` is for local/test verification.
 
 ### Reminder scheduler and tenant scheduling settings
 

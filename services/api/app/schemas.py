@@ -1298,6 +1298,19 @@ class SubscriptionRead(BaseModel):
     seats_in_use: int
 
 
+class EntitlementRead(BaseModel):
+    plan: str
+    channel: Literal["paddle", "app_store"]
+    product_id: str
+    subscription_id: str
+    status: Literal["active", "canceled", "expired", "grace", "refunded", "billing_retry"]
+    is_active: bool
+    expires_at: datetime | None
+    started_at: datetime | None
+    canceled_at: datetime | None
+    updated_at: datetime
+
+
 # ---------------------------------------------------------------------------
 # Communication
 # ---------------------------------------------------------------------------
@@ -1663,6 +1676,27 @@ class TenantOffboardRead(BaseModel):
     tokens_revoked: int
     paddle_subscription_cancelled: bool
     stripe_account_detached: bool
+
+
+class AccountDeletionRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=128)
+    confirm_slug: str = Field(..., min_length=1, max_length=63)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class AccountDeletionRead(BaseModel):
+    tenant_id: UUID
+    status: str
+    deleted_at: datetime
+    users_deactivated: int
+    customers_deactivated: int
+    contacts_anonymised: int
+    tokens_revoked: int
+    paddle_subscription_cancelled: bool
+    app_store_revocation_required: bool
+    app_store_note: str | None
+    stripe_account_detached: bool
+    confirmation_email_sent: bool
 
 
 # ---------------------------------------------------------------------------

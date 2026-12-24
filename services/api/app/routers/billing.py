@@ -24,9 +24,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import CurrentUserDep, TenantDep, seats_in_use
+from app.dependencies import ActiveUserDep, CurrentUserDep, TenantDep, seats_in_use
+from app.entitlements import entitlement_is_active
 from app.feature_flags import paddle_billing_enabled
-from app.models import Subscription, Tenant
+from app.models import Subscription, SubscriptionEntitlement, Tenant
 from app.paddle_client import (
     await_transaction_subscription_id,
     create_cardless_trial_transaction,
@@ -47,6 +48,7 @@ from app.schemas import (
     BillingCheckoutCreate,
     BillingCheckoutRead,
     BillingPlanChangeCreate,
+    EntitlementRead,
     SubscriptionRead,
 )
 
@@ -568,6 +570,39 @@ async def _subscription_read(db: AsyncSession, sub: Subscription) -> Subscriptio
             **sub.__dict__,
             "seats": plan.seats,
             "seats_in_use": await seats_in_use(db, sub.tenant_id),
+        }
+    )
+
+
+@router.get("/entitlement")
+async def get_entitlement(
+    tenant: TenantDep,
+    current_user: ActiveUserDep,
+    db: DbDep,
+) -> EntitlementRead | None:
+    if current_user.tenant_id != tenant.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User does not belong to this tenant",
+        )
+    await set_tenant_in_session(db, tenant.id)
+    entitlement = await db.scalar(
+        select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant.id)
+    )
+    if entitlement is None:
+        return None
+    return EntitlementRead.model_validate(
+        {
+            "plan": entitlement.plan_key or entitlement.product_id,
+            "channel": entitlement.channel,
+            "product_id": entitlement.product_id,
+            "subscription_id": entitlement.subscription_id,
+            "status": entitlement.status,
+            "is_active": entitlement_is_active(entitlement),
+            "expires_at": entitlement.expires_at,
+            "started_at": entitlement.started_at,
+            "canceled_at": entitlement.canceled_at,
+            "updated_at": entitlement.updated_at,
         }
     )
 
