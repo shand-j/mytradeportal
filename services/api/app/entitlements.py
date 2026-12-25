@@ -61,10 +61,18 @@ def paddle_entitlement_status(event_type: str, provider_status: str | None) -> s
     return "expired"
 
 
+def parse_auto_renew_status(value: Any) -> bool | None:
+    if value in (1, "1"):
+        return True
+    if value in (0, "0"):
+        return False
+    return None
+
+
 def app_store_entitlement_status(
     notification_type: str,
     subtype: str | None,
-    auto_renew_status: bool | None = None,
+    auto_renew_status: bool | int | str | None = None,
 ) -> str:
     if notification_type in {"SUBSCRIBED", "DID_RENEW"}:
         return "active"
@@ -75,7 +83,7 @@ def app_store_entitlement_status(
     if notification_type in {"REFUND", "REVOKE"}:
         return "refunded"
     if notification_type == "DID_CHANGE_RENEWAL_STATUS":
-        return "active" if auto_renew_status else "canceled"
+        return "active"
     logger.warning("app_store_entitlement_status_unknown", notification_type=notification_type)
     return "expired"
 
@@ -94,10 +102,31 @@ def app_store_plan_key(product_id: str) -> str | None:
     return str(plan_key) if plan_key else None
 
 
-def entitlement_is_active(entitlement: SubscriptionEntitlement) -> bool:
+def entitlement_is_active(
+    entitlement: SubscriptionEntitlement, *, now: datetime | None = None
+) -> bool:
+    if entitlement.local_access_revoked_at is not None:
+        return False
     if entitlement.status not in ACTIVE_ENTITLEMENT_STATUSES:
         return False
-    return entitlement.expires_at is None or entitlement.expires_at > datetime.utcnow()
+    current_time = now or datetime.utcnow()
+    return entitlement.expires_at is None or entitlement.expires_at > current_time
+
+
+def select_effective_entitlement(
+    entitlements: list[SubscriptionEntitlement], *, now: datetime | None = None
+) -> SubscriptionEntitlement | None:
+    if not entitlements:
+        return None
+
+    def recency(entitlement: SubscriptionEntitlement) -> tuple[datetime, str]:
+        return (
+            entitlement.event_occurred_at or entitlement.updated_at or datetime.min,
+            entitlement.channel,
+        )
+
+    active = [row for row in entitlements if entitlement_is_active(row, now=now)]
+    return max(active or entitlements, key=recency)
 
 
 async def upsert_entitlement(
@@ -115,16 +144,19 @@ async def upsert_entitlement(
     event_id: str,
     event_occurred_at: datetime | None,
     raw_event: dict[str, Any],
+    auto_renew_enabled: bool | None = None,
 ) -> tuple[SubscriptionEntitlement, str]:
     await set_tenant_in_session(db, tenant_id)
     entitlement = await db.scalar(
         select(SubscriptionEntitlement)
-        .where(SubscriptionEntitlement.tenant_id == tenant_id)
+        .where(
+            SubscriptionEntitlement.tenant_id == tenant_id,
+            SubscriptionEntitlement.channel == channel,
+        )
         .with_for_update()
     )
     if (
         entitlement is not None
-        and entitlement.channel == channel
         and entitlement.subscription_id == subscription_id
         and entitlement.event_id == event_id
     ):
@@ -146,9 +178,14 @@ async def upsert_entitlement(
     entitlement.plan_key = plan_key
     entitlement.subscription_id = subscription_id
     entitlement.status = status
+    if auto_renew_enabled is not None:
+        entitlement.auto_renew_enabled = auto_renew_enabled
     entitlement.expires_at = expires_at
     entitlement.started_at = started_at or entitlement.started_at
     entitlement.canceled_at = canceled_at
+    if status in {"canceled", "expired", "refunded"}:
+        entitlement.cancellation_pending_at = None
+        entitlement.provider_error = None
     entitlement.event_id = event_id
     entitlement.event_occurred_at = event_occurred_at
     entitlement.raw_event_json = raw_event

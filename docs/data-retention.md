@@ -11,7 +11,10 @@ Offboarding is self-service for the tenant's admin (`role=admin`) and requires
 an explicit `confirm_slug` body matching the tenant's slug. The back-office
 uses `POST /tenants/me/offboard`; in-app deletion uses `POST /users/me/delete`
 and additionally requires the admin's current password as recent
-re-authentication. Tenants are expected to export their data first via
+re-authentication plus the acknowledgements returned by
+`GET /users/me/deletion-disclosure`. That disclosure distinguishes immediate local
+access revocation, financial-record retention, Paddle cancellation and separate App
+Store cancellation. Tenants are expected to export their data first via
 `GET /export/my-data` (the "no lock-in" export); the deletion response does
 not include an export. In-app deletion sends a fail-open completion email.
 
@@ -25,9 +28,12 @@ One transaction performs, in order:
    legacy live provider subscription requires separately recorded provider
    cleanup. In-app account deletion attempts immediate Paddle cancellation for
    every active Paddle subscription regardless of that beta flag. For an App
-   Store entitlement it logs and returns a clear instruction that cancellation/
-   revocation must be completed by the client through StoreKit or iOS Settings;
-   the server never calls Apple's production API. The Stripe Connect Express
+   Store entitlement it keeps the provider status unchanged, records local access
+   revocation separately, and returns a clear instruction that cancellation/revocation
+   must be completed by the client through StoreKit or iOS Settings; the server never
+   calls Apple's production API. A failed Paddle cancellation likewise leaves provider
+   status unchanged and stores a durable pending timestamp and provider-error code on
+   the subscription and channel entitlement. The Stripe Connect Express
    account is deleted via the Stripe API (`app/stripe_client.py::delete_connected_account`) and
    the local `stripe_accounts` row is removed regardless, so an offboarded
    tenant can never take another card payment through the platform. Provider
@@ -102,8 +108,12 @@ estate after sign-off.
 
 ## Data subject requests (homeowners)
 
-A homeowner's data is controlled by the tenant (the trade business). Erasure
-requests from homeowners are handled by the tenant against their own records;
-the platform-level equivalent for a whole business is the tenant offboarding
-above. The export endpoint doubles as the access-request (DSAR) mechanism for
-tenants.
+A homeowner can delete their own login through `POST /customer/me/delete` after reading
+`GET /customer/me/deletion-disclosure`, confirming their account email and password
+(when one is set), and acknowledging financial-record retention. This deactivates the
+customer JWT, revokes outstanding portal tokens, anonymises the customer account,
+linked CRM contact and properties, and sends a fail-open completion email. The tenant
+and its invoices, accepted quotes and payment records remain active/retained as
+described above. The platform-level equivalent for a whole business is the tenant
+offboarding above. The export endpoint doubles as the access-request (DSAR) mechanism
+for tenants.

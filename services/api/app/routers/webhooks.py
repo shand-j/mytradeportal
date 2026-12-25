@@ -207,6 +207,9 @@ async def _upsert_subscription_in_session(
     sub.scheduled_change_at = _parse_dt(scheduled_change.get("effective_at"))
     if event_type == "subscription.canceled":
         sub.canceled_at = _parse_dt(event_data.get("canceled_at")) or datetime.utcnow()
+    if sub.status in {"canceled", "paused", "incomplete_expired"}:
+        sub.cancellation_pending_at = None
+        sub.provider_error = None
     sub.provider_payload = event_data
     session.add(sub)
     logger.info(

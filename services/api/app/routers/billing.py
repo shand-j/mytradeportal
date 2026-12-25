@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.dependencies import ActiveUserDep, CurrentUserDep, TenantDep, seats_in_use
-from app.entitlements import entitlement_is_active
+from app.entitlements import entitlement_is_active, select_effective_entitlement
 from app.feature_flags import paddle_billing_enabled
 from app.models import Subscription, SubscriptionEntitlement, Tenant
 from app.paddle_client import (
@@ -48,6 +48,7 @@ from app.schemas import (
     BillingCheckoutCreate,
     BillingCheckoutRead,
     BillingPlanChangeCreate,
+    EntitlementChannelRead,
     EntitlementRead,
     SubscriptionRead,
 )
@@ -574,6 +575,27 @@ async def _subscription_read(db: AsyncSession, sub: Subscription) -> Subscriptio
     )
 
 
+def _entitlement_channel_read(entitlement: SubscriptionEntitlement) -> EntitlementChannelRead:
+    return EntitlementChannelRead.model_validate(
+        {
+            "plan": entitlement.plan_key or entitlement.product_id,
+            "channel": entitlement.channel,
+            "product_id": entitlement.product_id,
+            "subscription_id": entitlement.subscription_id,
+            "status": entitlement.status,
+            "is_active": entitlement_is_active(entitlement),
+            "auto_renew_enabled": entitlement.auto_renew_enabled,
+            "expires_at": entitlement.expires_at,
+            "started_at": entitlement.started_at,
+            "canceled_at": entitlement.canceled_at,
+            "local_access_revoked_at": entitlement.local_access_revoked_at,
+            "cancellation_pending_at": entitlement.cancellation_pending_at,
+            "provider_error": entitlement.provider_error,
+            "updated_at": entitlement.updated_at,
+        }
+    )
+
+
 @router.get("/entitlement")
 async def get_entitlement(
     tenant: TenantDep,
@@ -586,23 +608,24 @@ async def get_entitlement(
             detail="User does not belong to this tenant",
         )
     await set_tenant_in_session(db, tenant.id)
-    entitlement = await db.scalar(
-        select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant.id)
+    entitlements = list(
+        (
+            await db.scalars(
+                select(SubscriptionEntitlement).where(
+                    SubscriptionEntitlement.tenant_id == tenant.id
+                )
+            )
+        ).all()
     )
-    if entitlement is None:
+    effective = select_effective_entitlement(entitlements)
+    if effective is None:
         return None
+    channels = [_entitlement_channel_read(row) for row in entitlements]
     return EntitlementRead.model_validate(
         {
-            "plan": entitlement.plan_key or entitlement.product_id,
-            "channel": entitlement.channel,
-            "product_id": entitlement.product_id,
-            "subscription_id": entitlement.subscription_id,
-            "status": entitlement.status,
-            "is_active": entitlement_is_active(entitlement),
-            "expires_at": entitlement.expires_at,
-            "started_at": entitlement.started_at,
-            "canceled_at": entitlement.canceled_at,
-            "updated_at": entitlement.updated_at,
+            **_entitlement_channel_read(effective).model_dump(),
+            "is_active": any(channel.is_active for channel in channels),
+            "channels": channels,
         }
     )
 
@@ -688,6 +711,8 @@ def is_subscription_active(subscription: Subscription | None) -> bool:
     currently enforced anywhere because beta = track only.
     """
     if subscription is None:
+        return False
+    if subscription.local_access_revoked_at is not None:
         return False
     if subscription.status not in ACTIVE_STATUSES:
         return False

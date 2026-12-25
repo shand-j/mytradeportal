@@ -19,7 +19,7 @@ from uuid import UUID
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -27,7 +27,7 @@ from app import stripe_client
 from app.analytics import track
 from app.database import get_db
 from app.dependencies import CurrentCustomerDep, _extract_tenant_slug
-from app.email import send_customer_email
+from app.email import send_customer_email, send_event_email
 from app.email_templates import account_created as account_created_template
 from app.limiter import limiter
 from app.models import (
@@ -39,6 +39,7 @@ from app.models import (
     DocumentAccessToken,
     Invoice,
     MediaAsset,
+    Property,
     Quote,
     QuoteRequest,
     Tenant,
@@ -57,6 +58,9 @@ from app.schemas import (
     AppointmentCreate,
     AppointmentRead,
     CustomerAccountClaim,
+    CustomerDeletionDisclosureRead,
+    CustomerDeletionRead,
+    CustomerDeletionRequest,
     CustomerLogin,
     CustomerMagicLinkCustomer,
     CustomerMagicLinkExchange,
@@ -748,6 +752,125 @@ async def claim_account(
 async def get_me(customer: CurrentCustomerDep) -> Customer:
     """Return the authenticated customer."""
     return customer
+
+
+@router.get("/me/deletion-disclosure", response_model=CustomerDeletionDisclosureRead)
+async def get_customer_deletion_disclosure(
+    customer: CurrentCustomerDep,
+) -> CustomerDeletionDisclosureRead:
+    return CustomerDeletionDisclosureRead(
+        required_acknowledgements=["financial_record_retention"],
+        access_disclosure=(
+            "Your customer login is deactivated immediately and your personal account details "
+            "are anonymised. The trade business keeps its financial records."
+        ),
+        retention_disclosure=(
+            "Invoices, accepted quotes and payment records are retained for six years as "
+            "required by UK tax law."
+        ),
+    )
+
+
+@router.post("/me/delete", response_model=CustomerDeletionRead)
+async def delete_current_customer(
+    data: CustomerDeletionRequest,
+    customer: CurrentCustomerDep,
+    db: DbDep,
+) -> CustomerDeletionRead:
+    if data.confirm_email.strip().lower() != customer.email.lower():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="confirm_email does not match the customer account email",
+        )
+    if customer.password_hash and (
+        not data.password or not verify_password(data.password, customer.password_hash)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Password confirmation is required to delete this account",
+        )
+    if "financial_record_retention" not in data.acknowledgements:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "missing_deletion_acknowledgements",
+                "missing": ["financial_record_retention"],
+                "disclosure_path": "/customer/me/deletion-disclosure",
+            },
+        )
+
+    recipient_email = customer.email
+    deleted_at = datetime.utcnow()
+    token_result = await db.execute(
+        update(CustomerPortalToken)
+        .where(
+            CustomerPortalToken.customer_id == customer.id,
+            CustomerPortalToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=datetime.now(UTC))
+    )
+    tokens_revoked = token_result.rowcount or 0  # type: ignore[attr-defined]
+
+    if customer.contact_id is not None:
+        contact = await db.get(Contact, customer.contact_id)
+        if contact is not None and contact.tenant_id == customer.tenant_id:
+            contact.name = "Former customer"
+            contact.email = None
+            contact.phone = None
+            contact.address = None
+            contact.postcode = None
+            contact.notes = None
+            contact.parking_notes = None
+            contact.access_notes = None
+    properties = await db.scalars(select(Property).where(Property.customer_id == customer.id))
+    for prop in properties:
+        prop.address = "Removed"
+        prop.postcode = "REMOVED"
+        prop.lat = None
+        prop.lng = None
+        prop.notes = None
+        prop.is_active = False
+
+    customer.email = f"deleted-{customer.id}@deleted.invalid"
+    customer.full_name = "Former customer"
+    customer.phone = None
+    customer.address = None
+    customer.postcode = None
+    customer.property_profile = {}
+    customer.parking_notes = None
+    customer.access_notes = None
+    customer.password_hash = None
+    customer.magic_link_token = None
+    customer.magic_link_expires_at = None
+    customer.marketing_consent = False
+    customer.is_active = False
+    customer_id = customer.id
+    tenant_id = customer.tenant_id
+    await db.commit()
+
+    confirmation_email_sent = await send_event_email(
+        to_email=recipient_email,
+        subject="Your customer account has been deleted",
+        html_body=(
+            "<p>Your customer login and personal account details have been deleted.</p>"
+            "<p>Financial records are retained for six years as required by UK tax law.</p>"
+        ),
+        text_body=(
+            "Your customer login and personal account details have been deleted. "
+            "Financial records are retained for six years as required by UK tax law."
+        ),
+        event="customer_account_deleted",
+        template="customer_account_deleted",
+        context={"tenant_id": str(tenant_id)},
+    )
+    return CustomerDeletionRead(
+        customer_id=customer_id,
+        tenant_id=tenant_id,
+        status="deleted",
+        deleted_at=deleted_at,
+        tokens_revoked=tokens_revoked,
+        confirmation_email_sent=confirmation_email_sent,
+    )
 
 
 @router.get("/quote-requests", response_model=list[QuoteRequestRead])

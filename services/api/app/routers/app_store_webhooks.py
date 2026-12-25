@@ -17,6 +17,7 @@ from app.database import engine
 from app.entitlements import (
     app_store_entitlement_status,
     app_store_plan_key,
+    parse_auto_renew_status,
     parse_event_datetime,
     upsert_entitlement,
 )
@@ -98,10 +99,11 @@ async def app_store_webhook(data: AppStoreNotificationRequest) -> dict[str, str]
             )
             return {"status": "unmatched"}
         auto_renew_status = renewal.get("autoRenewStatus")
+        auto_renew_enabled = parse_auto_renew_status(auto_renew_status)
         entitlement_status = app_store_entitlement_status(
             notification_type,
             notification.get("subtype"),
-            auto_renew_status if isinstance(auto_renew_status, bool) else None,
+            auto_renew_status,
         )
         canceled_at = occurred_at if entitlement_status in {"canceled", "refunded"} else None
         _, result = await upsert_entitlement(
@@ -122,6 +124,7 @@ async def app_store_webhook(data: AppStoreNotificationRequest) -> dict[str, str]
             event_id=event_id,
             event_occurred_at=occurred_at,
             raw_event=raw_event,
+            auto_renew_enabled=auto_renew_enabled,
         )
         await session.commit()
     return {"status": result}

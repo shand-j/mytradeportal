@@ -256,22 +256,27 @@ connected account, deactivates all staff/customer accounts, revokes
 magic-link/invite/document/reset tokens, deactivates the tenant, and anonymises
 PII in place while retaining financial records per `docs/data-retention.md`.
 `POST /users/me/delete` provides the same deletion in-app with password
-re-authentication and a fail-open completion email. It cancels active Paddle
-subscriptions directly; App Store subscriptions require separate client-side
-StoreKit/iOS cancellation. Back-office Paddle cancellation remains conditional
-on the `paddle_billing` feature flag: while billing is disabled for beta, no
-Paddle call is made and any legacy live subscription requires separately
-recorded provider cleanup.
+re-authentication, the channel-specific acknowledgements disclosed by
+`GET /users/me/deletion-disclosure`, and a fail-open completion email. It requests
+cancellation for active Paddle subscriptions; failures leave truthful provider state
+plus durable cancellation-pending/provider-error fields while local access is revoked.
+App Store subscriptions keep their provider state and require separate client-side
+StoreKit/iOS cancellation. `POST /customer/me/delete` provides authenticated customer
+self-service deletion with email/password confirmation and retention acknowledgement.
+Back-office Paddle cancellation remains conditional on the `paddle_billing` feature
+flag: while billing is disabled for beta, no Paddle call is made and any legacy live
+subscription requires separately recorded provider cleanup.
 
 Cross-channel subscription access (#453) is mirrored into the RLS-scoped
-`subscription_entitlements` table (one current row per tenant, latest event
-wins). `POST /webhooks/paddle` and `POST /webhooks/app-store` ingest Paddle and
-App Store Server Notifications V2; `GET /billing/entitlement` is the
-authenticated client read model. Apple notifications require the tenant UUID
-as StoreKit `appAccountToken`, verify outer and nested JWS payloads with PyJWT,
-and use `APP_STORE_BUNDLE_ID`, `APP_STORE_ENVIRONMENT`,
-`APP_STORE_ROOT_CA_PEM`, and `APP_STORE_PRODUCT_PLAN_MAP` in production. The
-configurable `APP_STORE_NOTIFICATION_PUBLIC_KEY` is for local/test verification.
+`subscription_entitlements` table (one current row per tenant and channel, latest event
+per channel wins). `POST /webhooks/paddle` and `POST /webhooks/app-store` ingest Paddle
+and App Store Server Notifications V2; `GET /billing/entitlement` derives effective
+access from all channel rows and returns each channel's state. Auto-renew OFF remains
+active through the Apple expiry date. Apple notifications require the tenant UUID as
+StoreKit `appAccountToken`, verify the outer and each nested JWS against its own x5c
+chain with PyJWT, and use `APP_STORE_BUNDLE_ID`, `APP_STORE_ENVIRONMENT`,
+`APP_STORE_ROOT_CA_PEM`, and `APP_STORE_PRODUCT_PLAN_MAP` in production. The configurable
+`APP_STORE_NOTIFICATION_PUBLIC_KEY` is for local/test verification.
 
 ### Reminder scheduler and tenant scheduling settings
 

@@ -111,7 +111,9 @@ def decode_app_store_notification(
     transaction: dict[str, Any] = {}
     renewal: dict[str, Any] = {}
     if data.get("signedTransactionInfo"):
-        transaction = _decode_jws(str(data["signedTransactionInfo"]), key)
+        signed_transaction = str(data["signedTransactionInfo"])
+        transaction = _decode_jws(signed_transaction, _verification_key(signed_transaction))
     if data.get("signedRenewalInfo"):
-        renewal = _decode_jws(str(data["signedRenewalInfo"]), key)
+        signed_renewal = str(data["signedRenewalInfo"])
+        renewal = _decode_jws(signed_renewal, _verification_key(signed_renewal))
     return notification, transaction, renewal

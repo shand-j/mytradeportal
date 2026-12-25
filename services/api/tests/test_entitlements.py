@@ -17,6 +17,7 @@ from app.entitlements import (
     app_store_entitlement_status,
     entitlement_is_active,
     paddle_entitlement_status,
+    select_effective_entitlement,
 )
 from app.models import AiAlertState, AiCallEvent, Subscription, SubscriptionEntitlement, Tenant
 from app.plans import (
@@ -35,6 +36,21 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 pytestmark = pytest.mark.asyncio
+_created_tenant_ids: set[UUID] = set()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _cleanup_webhook_tenants() -> Any:
+    yield
+    if not _created_tenant_ids:
+        return
+    async with AsyncSession(engine) as session:
+        for tenant_id in _created_tenant_ids:
+            tenant = await session.get(Tenant, tenant_id)
+            if tenant is not None:
+                await session.delete(tenant)
+        await session.commit()
+    _created_tenant_ids.clear()
 
 
 async def _create_tenant(*, paddle_subscription: bool = False) -> UUID:
@@ -52,18 +68,35 @@ async def _create_tenant(*, paddle_subscription: bool = False) -> UUID:
             )
         tenant_id = tenant.id
         await session.commit()
+        _created_tenant_ids.add(tenant_id)
         return tenant_id
 
 
-async def _fetch_entitlement(tenant_id: UUID) -> SubscriptionEntitlement:
+async def _fetch_entitlements(tenant_id: UUID) -> list[SubscriptionEntitlement]:
     async with AsyncSession(engine) as session:
         await set_tenant_in_session(session, tenant_id)
-        row = await session.scalar(
-            select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant_id)
+        rows = list(
+            (
+                await session.scalars(
+                    select(SubscriptionEntitlement).where(
+                        SubscriptionEntitlement.tenant_id == tenant_id
+                    )
+                )
+            ).all()
         )
-        assert row is not None
-        session.expunge(row)
-        return row
+        for row in rows:
+            session.expunge(row)
+        return rows
+
+
+async def _fetch_entitlement(
+    tenant_id: UUID, channel: str | None = None
+) -> SubscriptionEntitlement:
+    rows = await _fetch_entitlements(tenant_id)
+    if channel is not None:
+        rows = [row for row in rows if row.channel == channel]
+    assert len(rows) == 1
+    return rows[0]
 
 
 def _paddle_signature(body: bytes, secret: str) -> str:
@@ -146,7 +179,7 @@ def _signed_app_store_notification(
     subtype: str | None = None,
     event_id: str | None = None,
     signed_date: int = 1_800_000_000_000,
-    auto_renew_status: bool = True,
+    auto_renew_status: int | str = 1,
     subscription_id: str = "1000000000000001",
 ) -> str:
     transaction = {
@@ -201,19 +234,20 @@ async def test_paddle_status_mapper_is_defensive(
 @pytest.mark.parametrize(
     ("notification_type", "subtype", "auto_renew", "expected"),
     [
-        ("SUBSCRIBED", "INITIAL_BUY", True, "active"),
-        ("DID_RENEW", None, True, "active"),
-        ("DID_FAIL_TO_RENEW", "GRACE_PERIOD", False, "grace"),
-        ("DID_FAIL_TO_RENEW", None, False, "billing_retry"),
-        ("EXPIRED", None, False, "expired"),
-        ("GRACE_PERIOD_EXPIRED", None, False, "expired"),
-        ("REFUND", None, False, "refunded"),
-        ("REVOKE", None, False, "refunded"),
-        ("DID_CHANGE_RENEWAL_STATUS", "AUTO_RENEW_DISABLED", False, "canceled"),
+        ("SUBSCRIBED", "INITIAL_BUY", 1, "active"),
+        ("DID_RENEW", None, "1", "active"),
+        ("DID_FAIL_TO_RENEW", "GRACE_PERIOD", 0, "grace"),
+        ("DID_FAIL_TO_RENEW", None, "0", "billing_retry"),
+        ("EXPIRED", None, 0, "expired"),
+        ("GRACE_PERIOD_EXPIRED", None, 0, "expired"),
+        ("REFUND", None, 0, "refunded"),
+        ("REVOKE", None, 0, "refunded"),
+        ("DID_CHANGE_RENEWAL_STATUS", "AUTO_RENEW_DISABLED", 0, "active"),
+        ("DID_CHANGE_RENEWAL_STATUS", "AUTO_RENEW_ENABLED", "1", "active"),
     ],
 )
 async def test_app_store_status_mapper(
-    notification_type: str, subtype: str | None, auto_renew: bool, expected: str
+    notification_type: str, subtype: str | None, auto_renew: int | str, expected: str
 ) -> None:
     assert app_store_entitlement_status(notification_type, subtype, auto_renew) == expected
 
@@ -274,6 +308,73 @@ async def test_paddle_replay_and_out_of_order_events_do_not_regress_state(
     assert row.status == "active"
 
 
+async def test_paddle_pending_cancellation_clears_only_on_terminal_provider_state(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id = await _create_tenant(paddle_subscription=True)
+    monkeypatch.setattr(
+        "app.paddle_client.settings.paddle_webhook_secret", "whsec_entitlement_test"
+    )
+    subscription_id = f"sub_{uuid4().hex}"
+    activated = _paddle_event(tenant_id, subscription_id=subscription_id)
+    await _post_paddle(client, activated)
+    pending_at = datetime(2026, 12, 24, 12, 30)
+    async with AsyncSession(engine) as session:
+        await set_tenant_in_session(session, tenant_id)
+        entitlement = await session.scalar(
+            select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant_id)
+        )
+        subscription = await session.scalar(
+            select(Subscription).where(Subscription.tenant_id == tenant_id)
+        )
+        assert entitlement is not None and subscription is not None
+        for row in (entitlement, subscription):
+            row.cancellation_pending_at = pending_at
+            row.provider_error = "cancellation_failed"
+        await session.commit()
+
+    updated = _paddle_event(
+        tenant_id,
+        event_type="subscription.updated",
+        occurred_at="2026-12-24T13:00:00Z",
+        subscription_id=subscription_id,
+    )
+    await _post_paddle(client, updated)
+    async with AsyncSession(engine) as session:
+        await set_tenant_in_session(session, tenant_id)
+        entitlement = await session.scalar(
+            select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant_id)
+        )
+        subscription = await session.scalar(
+            select(Subscription).where(Subscription.tenant_id == tenant_id)
+        )
+        assert entitlement is not None and subscription is not None
+        assert entitlement.cancellation_pending_at == pending_at
+        assert entitlement.provider_error == "cancellation_failed"
+        assert subscription.cancellation_pending_at == pending_at
+        assert subscription.provider_error == "cancellation_failed"
+
+    canceled = _paddle_event(
+        tenant_id,
+        event_type="subscription.canceled",
+        status="canceled",
+        occurred_at="2026-12-24T14:00:00Z",
+        subscription_id=subscription_id,
+    )
+    await _post_paddle(client, canceled)
+    row = await _fetch_entitlement(tenant_id)
+    assert row.status == "canceled"
+    assert row.cancellation_pending_at is None
+    assert row.provider_error is None
+    async with AsyncSession(engine) as session:
+        subscription = await session.scalar(
+            select(Subscription).where(Subscription.tenant_id == tenant_id)
+        )
+        assert subscription is not None
+        assert subscription.cancellation_pending_at is None
+        assert subscription.provider_error is None
+
+
 async def test_paddle_canceled_revokes_entitlement(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -320,6 +421,74 @@ async def test_app_store_subscribed_creates_entitlement_and_replay_is_idempotent
     assert row.plan_key == "pro"
     assert row.status == "active"
     assert row.raw_event_json["transaction"]["appAccountToken"] == str(tenant_id)
+
+
+async def test_app_store_auto_renew_off_keeps_access_until_expiry(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    subscribed = _signed_app_store_notification(apple_signing, tenant_id)
+    disabled = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="DID_CHANGE_RENEWAL_STATUS",
+        subtype="AUTO_RENEW_DISABLED",
+        signed_date=1_800_000_100_000,
+        auto_renew_status=0,
+    )
+
+    await client.post("/webhooks/app-store", json={"signedPayload": subscribed})
+    response = await client.post("/webhooks/app-store", json={"signedPayload": disabled})
+
+    assert response.status_code == 200, response.text
+    row = await _fetch_entitlement(tenant_id)
+    assert row.status == "active"
+    assert row.auto_renew_enabled is False
+    assert row.canceled_at is None
+    assert row.expires_at == datetime.fromtimestamp(1_802_592_100, UTC).replace(tzinfo=None)
+    assert entitlement_is_active(row)
+
+
+async def test_app_store_auto_renew_on_accepts_string_flag(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    enabled = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="DID_CHANGE_RENEWAL_STATUS",
+        subtype="AUTO_RENEW_ENABLED",
+        auto_renew_status="1",
+    )
+
+    response = await client.post("/webhooks/app-store", json={"signedPayload": enabled})
+
+    assert response.status_code == 200, response.text
+    row = await _fetch_entitlement(tenant_id)
+    assert row.status == "active"
+    assert row.auto_renew_enabled is True
+
+
+async def test_app_store_expiry_revokes_access(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    expired = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="EXPIRED",
+        auto_renew_status=0,
+    )
+
+    response = await client.post("/webhooks/app-store", json={"signedPayload": expired})
+
+    assert response.status_code == 200, response.text
+    row = await _fetch_entitlement(tenant_id)
+    assert row.status == "expired"
+    assert not entitlement_is_active(row)
 
 
 async def test_app_store_out_of_order_renewal_is_stale(
@@ -375,6 +544,69 @@ async def test_app_store_refund_revokes_access(
     assert not entitlement_is_active(row)
 
 
+async def test_cross_channel_state_derives_access_without_overwrites(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = await _create_tenant(paddle_subscription=True)
+    monkeypatch.setattr(
+        "app.paddle_client.settings.paddle_webhook_secret", "whsec_entitlement_test"
+    )
+    paddle_event = _paddle_event(tenant_id)
+    apple_event = _signed_app_store_notification(apple_signing, tenant_id)
+
+    await _post_paddle(client, paddle_event)
+    await client.post("/webhooks/app-store", json={"signedPayload": apple_event})
+
+    rows = await _fetch_entitlements(tenant_id)
+    assert {row.channel for row in rows} == {"paddle", "app_store"}
+    effective = select_effective_entitlement(rows, now=datetime(2026, 12, 25))
+    assert effective is not None and effective.channel == "app_store"
+    assert entitlement_is_active(effective, now=datetime(2026, 12, 25))
+
+    refund = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="REFUND",
+        signed_date=1_800_000_100_000,
+        auto_renew_status=0,
+    )
+    await client.post("/webhooks/app-store", json={"signedPayload": refund})
+    rows = await _fetch_entitlements(tenant_id)
+    effective = select_effective_entitlement(rows, now=datetime(2026, 12, 25))
+    assert effective is not None and effective.channel == "paddle"
+    assert effective.status == "active"
+    assert {row.channel: row.status for row in rows} == {
+        "paddle": "active",
+        "app_store": "refunded",
+    }
+
+    stale = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="DID_RENEW",
+        signed_date=1_800_000_050_000,
+    )
+    stale_response = await client.post("/webhooks/app-store", json={"signedPayload": stale})
+    assert stale_response.json()["status"] == "stale"
+
+    canceled = _paddle_event(
+        tenant_id,
+        event_type="subscription.canceled",
+        status="canceled",
+        occurred_at="2026-12-24T13:00:00Z",
+        subscription_id=paddle_event["data"]["id"],
+    )
+    await _post_paddle(client, canceled)
+    rows = await _fetch_entitlements(tenant_id)
+    assert {row.channel: row.status for row in rows} == {
+        "paddle": "canceled",
+        "app_store": "refunded",
+    }
+    assert not any(entitlement_is_active(row, now=datetime(2026, 12, 25)) for row in rows)
+
+
 async def test_app_store_grace_then_billing_retry(
     client: AsyncClient,
     apple_signing: ec.EllipticCurvePrivateKey,
@@ -385,14 +617,14 @@ async def test_app_store_grace_then_billing_retry(
         tenant_id,
         notification_type="DID_FAIL_TO_RENEW",
         subtype="GRACE_PERIOD",
-        auto_renew_status=False,
+        auto_renew_status=0,
     )
     retry = _signed_app_store_notification(
         apple_signing,
         tenant_id,
         notification_type="DID_FAIL_TO_RENEW",
         signed_date=1_800_000_100_000,
-        auto_renew_status=False,
+        auto_renew_status=0,
     )
 
     await client.post("/webhooks/app-store", json={"signedPayload": grace})
@@ -404,6 +636,66 @@ async def test_app_store_grace_then_billing_retry(
     assert grace_row.expires_at == expected_grace_expiry
     await client.post("/webhooks/app-store", json={"signedPayload": retry})
     assert (await _fetch_entitlement(tenant_id)).status == "billing_retry"
+
+
+async def test_nested_app_store_jws_uses_each_tokens_own_verification_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.app_store import decode_app_store_notification
+
+    outer_key = ec.generate_private_key(ec.SECP256R1())
+    transaction_key = ec.generate_private_key(ec.SECP256R1())
+    renewal_key = ec.generate_private_key(ec.SECP256R1())
+    tenant_id = uuid4()
+    transaction_token = jwt.encode(
+        {
+            "appAccountToken": str(tenant_id),
+            "originalTransactionId": "1000000000000001",
+            "productId": "uk.co.mytradeportal.pro",
+        },
+        transaction_key,
+        algorithm="ES256",
+    )
+    renewal_token = jwt.encode(
+        {"originalTransactionId": "1000000000000001", "autoRenewStatus": 1},
+        renewal_key,
+        algorithm="ES256",
+    )
+    outer_token = jwt.encode(
+        {
+            "notificationType": "SUBSCRIBED",
+            "notificationUUID": str(uuid4()),
+            "data": {
+                "bundleId": "uk.co.mytradeportal.app",
+                "environment": "Sandbox",
+                "signedTransactionInfo": transaction_token,
+                "signedRenewalInfo": renewal_token,
+            },
+        },
+        outer_key,
+        algorithm="ES256",
+    )
+    keys = {
+        outer_token: outer_key.public_key(),
+        transaction_token: transaction_key.public_key(),
+        renewal_token: renewal_key.public_key(),
+    }
+    verified_tokens: list[str] = []
+
+    def key_for_token(token: str) -> ec.EllipticCurvePublicKey:
+        verified_tokens.append(token)
+        return keys[token]
+
+    monkeypatch.setattr("app.app_store.APP_STORE_NOTIFICATION_PUBLIC_KEY", None)
+    monkeypatch.setattr("app.app_store.APP_STORE_BUNDLE_ID", "uk.co.mytradeportal.app")
+    monkeypatch.setattr("app.app_store.APP_STORE_ENVIRONMENT", "Sandbox")
+    monkeypatch.setattr("app.app_store._x5c_public_key", key_for_token)
+
+    _, transaction, renewal = decode_app_store_notification(outer_token)
+
+    assert transaction["appAccountToken"] == str(tenant_id)
+    assert renewal["autoRenewStatus"] == 1
+    assert verified_tokens == [outer_token, transaction_token, renewal_token]
 
 
 async def test_app_store_rejects_invalid_signature(

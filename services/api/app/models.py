@@ -740,15 +740,20 @@ class Subscription(Base, TimestampMixin):
     scheduled_change_action: Mapped[str | None] = mapped_column(String(50), nullable=True)
     scheduled_change_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     canceled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    local_access_revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    cancellation_pending_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    provider_error: Mapped[str | None] = mapped_column(String(100), nullable=True)
     provider_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class SubscriptionEntitlement(Base, TimestampMixin):
-    """The latest cross-channel subscription entitlement for one business."""
+    """The latest provider state for one business and billing channel."""
 
     __tablename__ = "subscription_entitlements"
     __table_args__ = (
-        UniqueConstraint("tenant_id", name="uq_subscription_entitlements_tenant"),
+        UniqueConstraint(
+            "tenant_id", "channel", name="uq_subscription_entitlements_tenant_channel"
+        ),
         UniqueConstraint(
             "channel",
             "subscription_id",
@@ -769,9 +774,13 @@ class SubscriptionEntitlement(Base, TimestampMixin):
     plan_key: Mapped[str | None] = mapped_column(String(50), nullable=True)
     subscription_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(30), nullable=False)
+    auto_renew_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     canceled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    local_access_revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    cancellation_pending_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    provider_error: Mapped[str | None] = mapped_column(String(100), nullable=True)
     event_id: Mapped[str] = mapped_column(String(255), nullable=False)
     event_occurred_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     raw_event_json: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
