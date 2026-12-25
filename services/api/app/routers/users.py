@@ -12,21 +12,37 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config as app_config
+from app import paddle_client, stripe_client
+from app.audit import Actions, write_audit_log
 from app.dependencies import (
     ActiveUserDep,
     DbDep,
     RequireAdminDep,
     RequireManagerDep,
+    TenantDep,
     _tenant_plan,
     seats_in_use,
 )
 from app.email import send_event_email, tenant_reply_to
 from app.email_templates import staff_invite as staff_invite_template
+from app.entitlements import entitlement_is_active
 from app.limiter import limiter
-from app.models import Tenant, User, UserInviteToken
+from app.models import (
+    StripeAccount,
+    Subscription,
+    SubscriptionEntitlement,
+    Tenant,
+    User,
+    UserInviteToken,
+)
 from app.plans import Plan, next_plan_with_more_seats
 from app.rls import bypass_rls_for_transaction, set_tenant_in_session
+from app.routers.tenants import _revoke_tenant_tokens, _scrub_tenant_pii
 from app.schemas import (
+    AccountDeletionChannelDisclosure,
+    AccountDeletionDisclosureRead,
+    AccountDeletionRead,
+    AccountDeletionRequest,
     UserCreate,
     UserInviteAccept,
     UserInviteCreate,
@@ -34,7 +50,7 @@ from app.schemas import (
     UserRead,
     UserUpdate,
 )
-from app.security import get_password_hash
+from app.security import get_password_hash, verify_password
 
 router = APIRouter(prefix="/users", tags=["Users"])
 logger = structlog.get_logger("api.users")
@@ -93,6 +109,330 @@ async def create_user(
     await db.commit()
     await db.refresh(user)
     return UserRead.model_validate(user)
+
+
+LOCAL_ACCESS_ACKNOWLEDGEMENT = "local_access_revocation"
+RETENTION_ACKNOWLEDGEMENT = "financial_record_retention"
+PADDLE_ACKNOWLEDGEMENT = "paddle_cancellation"
+APP_STORE_ACKNOWLEDGEMENT = "app_store_self_cancellation"
+RETENTION_NOTE = (
+    "Financial invoices and payment records are retained for six years as required by UK tax law."
+)
+LOCAL_ACCESS_DISCLOSURE = (
+    "My Trade Portal access is revoked immediately for every staff and customer account. "
+    "This local revocation is separate from the billing provider's subscription state."
+)
+
+
+async def _account_billing_state(
+    db: AsyncSession, tenant_id: UUID
+) -> tuple[Subscription | None, list[SubscriptionEntitlement]]:
+    subscription = await db.scalar(select(Subscription).where(Subscription.tenant_id == tenant_id))
+    entitlements = list(
+        (
+            await db.scalars(
+                select(SubscriptionEntitlement).where(
+                    SubscriptionEntitlement.tenant_id == tenant_id
+                )
+            )
+        ).all()
+    )
+    return subscription, entitlements
+
+
+def _deletion_disclosure(
+    tenant: Tenant,
+    subscription: Subscription | None,
+    entitlements: list[SubscriptionEntitlement],
+) -> AccountDeletionDisclosureRead:
+    channels: list[AccountDeletionChannelDisclosure] = []
+    paddle = next((row for row in entitlements if row.channel == "paddle"), None)
+    paddle_is_active = paddle is not None and entitlement_is_active(paddle)
+    paddle_subscription_id: str | None = None
+    paddle_status = ""
+    paddle_expires_at: datetime | None = None
+    if paddle_is_active:
+        assert paddle is not None
+        paddle_subscription_id = paddle.subscription_id
+        paddle_status = paddle.status
+        paddle_expires_at = paddle.expires_at
+    elif (
+        subscription is not None
+        and subscription.status in {"active", "trialing", "past_due"}
+        and subscription.paddle_subscription_id
+    ):
+        paddle_subscription_id = subscription.paddle_subscription_id
+        paddle_status = subscription.status
+        paddle_expires_at = subscription.current_period_end
+    if paddle_subscription_id is not None:
+        channels.append(
+            AccountDeletionChannelDisclosure(
+                channel="paddle",
+                subscription_id=paddle_subscription_id,
+                status=paddle_status,
+                expires_at=paddle_expires_at,
+                auto_renew_enabled=None,
+                acknowledgement=PADDLE_ACKNOWLEDGEMENT,
+                disclosure=(
+                    "The server will request immediate Paddle cancellation. If Paddle rejects "
+                    "or cannot process that request, local access is still revoked and the "
+                    "provider cancellation remains pending for reconciliation."
+                ),
+            )
+        )
+    app_store = next(
+        (row for row in entitlements if row.channel == "app_store" and entitlement_is_active(row)),
+        None,
+    )
+    if app_store is not None:
+        renewal_note = (
+            "Auto-renew is already off; paid Apple access otherwise remains until its expiry."
+            if app_store.auto_renew_enabled is False
+            else "Cancel the subscription separately in iOS Settings or StoreKit to stop Apple billing."
+        )
+        channels.append(
+            AccountDeletionChannelDisclosure(
+                channel="app_store",
+                subscription_id=app_store.subscription_id,
+                status=app_store.status,
+                expires_at=app_store.expires_at,
+                auto_renew_enabled=app_store.auto_renew_enabled,
+                acknowledgement=APP_STORE_ACKNOWLEDGEMENT,
+                disclosure=(
+                    "Deleting this account does not cancel or refund an Apple subscription. "
+                    + renewal_note
+                ),
+            )
+        )
+    required = [LOCAL_ACCESS_ACKNOWLEDGEMENT, RETENTION_ACKNOWLEDGEMENT]
+    required.extend(channel.acknowledgement for channel in channels)
+    return AccountDeletionDisclosureRead(
+        tenant_id=tenant.id,
+        required_acknowledgements=required,
+        local_access_disclosure=LOCAL_ACCESS_DISCLOSURE,
+        retention_disclosure=RETENTION_NOTE,
+        billing_channels=channels,
+    )
+
+
+@router.get("/me/deletion-disclosure", response_model=AccountDeletionDisclosureRead)
+async def get_account_deletion_disclosure(
+    tenant: TenantDep,
+    current_user: RequireAdminDep,
+    db: DbDep,
+) -> AccountDeletionDisclosureRead:
+    if current_user.tenant_id != tenant.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User does not belong to this tenant",
+        )
+    subscription, entitlements = await _account_billing_state(db, tenant.id)
+    return _deletion_disclosure(tenant, subscription, entitlements)
+
+
+@router.post("/me/delete", response_model=AccountDeletionRead)
+async def delete_current_account(
+    data: AccountDeletionRequest,
+    tenant: TenantDep,
+    current_user: RequireAdminDep,
+    db: DbDep,
+) -> AccountDeletionRead:
+    if current_user.tenant_id != tenant.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User does not belong to this tenant",
+        )
+    if data.confirm_slug != tenant.slug:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="confirm_slug does not match the tenant slug",
+        )
+    if not current_user.password_hash or not verify_password(
+        data.password, current_user.password_hash
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Password confirmation is required to delete this account",
+        )
+
+    subscription, entitlements = await _account_billing_state(db, tenant.id)
+    disclosure = _deletion_disclosure(tenant, subscription, entitlements)
+    missing_acknowledgements = set(disclosure.required_acknowledgements) - set(
+        data.acknowledgements
+    )
+    if missing_acknowledgements:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "missing_deletion_acknowledgements",
+                "missing": sorted(missing_acknowledgements),
+                "disclosure_path": "/users/me/deletion-disclosure",
+            },
+        )
+
+    recipient_email = current_user.email
+    deleted_at = datetime.utcnow()
+    paddle_ids: set[str] = set()
+    if (
+        subscription is not None
+        and subscription.paddle_subscription_id
+        and subscription.status in {"active", "trialing", "past_due"}
+    ):
+        paddle_ids.add(subscription.paddle_subscription_id)
+    paddle_ids.update(
+        row.subscription_id
+        for row in entitlements
+        if row.channel == "paddle" and entitlement_is_active(row)
+    )
+    cancelled_paddle_ids: set[str] = set()
+    failed_paddle_ids: set[str] = set()
+    for paddle_id in paddle_ids:
+        try:
+            await paddle_client.cancel_subscription(paddle_id)
+            cancelled_paddle_ids.add(paddle_id)
+        except Exception as exc:
+            failed_paddle_ids.add(paddle_id)
+            logger.warning(
+                "account_deletion_paddle_cancel_failed",
+                tenant_id=str(tenant.id),
+                error_type=type(exc).__name__,
+            )
+
+    if subscription is not None:
+        subscription.local_access_revoked_at = deleted_at
+        subscription_paddle_id = subscription.paddle_subscription_id
+        if subscription_paddle_id in cancelled_paddle_ids:
+            subscription.status = "canceled"
+            subscription.canceled_at = deleted_at
+            subscription.cancellation_pending_at = None
+            subscription.provider_error = None
+        elif subscription_paddle_id in failed_paddle_ids:
+            subscription.cancellation_pending_at = deleted_at
+            subscription.provider_error = "cancellation_failed"
+
+    active_app_store = [
+        row for row in entitlements if row.channel == "app_store" and entitlement_is_active(row)
+    ]
+    app_store_revocation_required = any(
+        row.auto_renew_enabled is not False for row in active_app_store
+    )
+    app_store_note = None
+    if active_app_store:
+        app_store_note = (
+            "Apple billing is unchanged by account deletion. Cancel any renewing App Store "
+            "subscription in iOS Settings or StoreKit; no Apple production API was called."
+        )
+        for row in active_app_store:
+            logger.warning(
+                "account_deletion_app_store_revocation_required",
+                tenant_id=str(tenant.id),
+                subscription_id=row.subscription_id,
+                auto_renew_enabled=row.auto_renew_enabled,
+                action="client_storekit_cancellation_required",
+            )
+
+    for entitlement in entitlements:
+        entitlement.local_access_revoked_at = deleted_at
+        if entitlement.channel != "paddle":
+            continue
+        if entitlement.subscription_id in cancelled_paddle_ids:
+            entitlement.status = "canceled"
+            entitlement.canceled_at = deleted_at
+            entitlement.cancellation_pending_at = None
+            entitlement.provider_error = None
+        elif entitlement.subscription_id in failed_paddle_ids:
+            entitlement.cancellation_pending_at = deleted_at
+            entitlement.provider_error = "cancellation_failed"
+
+    provider_errors = ["paddle_cancellation_failed"] if failed_paddle_ids else []
+    stripe_detached = False
+    stripe_account = await db.scalar(
+        select(StripeAccount).where(StripeAccount.tenant_id == tenant.id)
+    )
+    if stripe_account is not None:
+        try:
+            await stripe_client.delete_connected_account(stripe_account.stripe_account_id)
+            stripe_detached = True
+        except Exception as exc:
+            provider_errors.append("stripe_delete_failed")
+            logger.warning(
+                "account_deletion_stripe_delete_failed",
+                tenant_id=str(tenant.id),
+                error_type=type(exc).__name__,
+            )
+        await db.delete(stripe_account)
+
+    tokens_revoked = await _revoke_tenant_tokens(db, tenant.id)
+    counts = await _scrub_tenant_pii(db, tenant)
+    tenant.is_active = False
+    tenant.status = "offboarded"
+    await db.flush()
+    await write_audit_log(
+        db,
+        tenant_id=tenant.id,
+        actor=current_user,
+        action=Actions.TENANT_OFFBOARDED,
+        entity_type="tenant",
+        entity_id=tenant.id,
+        payload={
+            "reason": data.reason,
+            "source": "in_app_account_deletion",
+            "acknowledgements": sorted(set(data.acknowledgements)),
+            "users_deactivated": counts["users"],
+            "customers_deactivated": counts["customers"],
+            "contacts_anonymised": counts["contacts"],
+            "tokens_revoked": tokens_revoked,
+            "paddle_subscription_cancelled": not failed_paddle_ids,
+            "paddle_cancellation_pending": bool(failed_paddle_ids),
+            "app_store_revocation_required": app_store_revocation_required,
+            "stripe_account_detached": stripe_detached,
+            "provider_errors": provider_errors,
+        },
+    )
+    await db.commit()
+
+    text_body = (
+        "Your My Trade Portal account and business access have been deleted. "
+        "Staff and customer accounts have been deactivated and personal data anonymised. "
+        f"{RETENTION_NOTE}"
+    )
+    html_body = (
+        "<p>Your My Trade Portal account and business access have been deleted.</p>"
+        "<p>Staff and customer accounts have been deactivated and personal data anonymised. "
+        f"{RETENTION_NOTE}</p>"
+    )
+    if failed_paddle_ids:
+        pending_note = "Paddle cancellation could not be confirmed and remains pending provider reconciliation."
+        text_body = f"{text_body}\n\n{pending_note}"
+        html_body = f"{html_body}<p>{pending_note}</p>"
+    if app_store_note:
+        text_body = f"{text_body}\n\n{app_store_note}"
+        html_body = f"{html_body}<p>{app_store_note}</p>"
+    confirmation_email_sent = await send_event_email(
+        to_email=recipient_email,
+        subject="Your My Trade Portal account has been deleted",
+        html_body=html_body,
+        text_body=text_body,
+        event="account_deleted",
+        template="account_deleted",
+        context={"tenant_id": str(tenant.id)},
+    )
+    return AccountDeletionRead(
+        tenant_id=tenant.id,
+        status=tenant.status,
+        deleted_at=deleted_at,
+        users_deactivated=counts["users"],
+        customers_deactivated=counts["customers"],
+        contacts_anonymised=counts["contacts"],
+        tokens_revoked=tokens_revoked,
+        paddle_subscription_cancelled=not failed_paddle_ids,
+        paddle_cancellation_pending=bool(failed_paddle_ids),
+        app_store_revocation_required=app_store_revocation_required,
+        app_store_note=app_store_note,
+        stripe_account_detached=stripe_detached,
+        provider_errors=provider_errors,
+        confirmation_email_sent=confirmation_email_sent,
+    )
 
 
 @router.get("/{user_id}", response_model=UserRead)

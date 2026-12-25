@@ -13,6 +13,7 @@ from app.limiter import limiter
 from app.models import Contact, Customer, CustomerPortalToken, Invoice, Quote, Tenant
 from app.portal_links import hash_portal_token, issue_portal_token, magic_link_url, portal_url
 from app.rls import bypass_rls_in_session, set_tenant_in_session
+from app.security import get_password_hash
 from sqlalchemy import select, update
 
 if TYPE_CHECKING:
@@ -98,6 +99,58 @@ async def test_magic_token_round_trip(client: AsyncClient, db: AsyncSession) -> 
     )
     assert record is not None
     assert record.last_used_at is not None
+
+
+async def test_magic_token_replay_is_rejected_and_resend_issues_fresh_token(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    slug = f"portal-{uuid4().hex[:8]}"
+    tenant = await _create_tenant(db, slug)
+    email = f"pat-{uuid4().hex[:6]}@example.com"
+    customer = await _create_customer(db, tenant, email)
+    customer.password_hash = get_password_hash("customer-password-123")
+    raw = await issue_portal_token(db, customer)
+    await db.commit()
+    headers = {"host": f"{slug}.localhost"}
+
+    first = await _exchange(client, raw, headers=headers)
+    replay = await _exchange(client, raw, headers=headers)
+
+    assert first.status_code == 200, first.text
+    assert replay.status_code == 410, replay.text
+    assert replay.json()["detail"] == {
+        "code": "magic_link_consumed",
+        "detail": "This sign-in link has already been used. Request a new link to continue.",
+        "resend_path": "/customer/auth/magic/request",
+    }
+
+    sent: list[dict[str, Any]] = []
+
+    async def fake_send(db: Any = None, **kwargs: Any) -> bool:
+        sent.append(kwargs)
+        return True
+
+    monkeypatch.setattr("app.routers.customer_portal.send_customer_email", fake_send)
+    resent = await client.post(
+        "/customer/auth/magic/request",
+        headers=headers,
+        json={"email": email},
+    )
+    assert resent.status_code == 202, resent.text
+    match = re.search(r"token=([^&\"]+)", sent[0]["html_body"])
+    assert match
+    fresh = match.group(1)
+
+    assert (await _exchange(client, raw, headers=headers)).status_code == 410
+    fresh_login = await _exchange(client, fresh, headers=headers)
+    assert fresh_login.status_code == 200, fresh_login.text
+    assert (await _exchange(client, fresh, headers=headers)).status_code == 410
+
+    password_login = await client.post(
+        "/customer/login",
+        json={"slug": slug, "email": email, "password": "customer-password-123"},
+    )
+    assert password_login.status_code == 200, password_login.text
 
 
 async def test_magic_token_unknown_expired_uniform_401(

@@ -30,6 +30,7 @@ from app.routers import (
     accounting,
     address_lookup,
     analytics,
+    app_store_webhooks,
     appointments,
     auth,
     billing,
@@ -213,6 +214,7 @@ app.include_router(public_docs.router)
 app.include_router(public_threads.router)
 app.include_router(billing.router)
 app.include_router(webhooks.router)
+app.include_router(app_store_webhooks.router)
 app.include_router(stripe_webhooks.router)
 app.include_router(resend_webhooks.router)
 app.include_router(smsworks_webhooks.router)

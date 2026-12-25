@@ -76,6 +76,8 @@ class Actions:
     TENANT_UPDATED = "tenant.updated"
     TENANT_OFFBOARDED = "tenant.offboarded"
 
+    CUSTOMER_DELETED = "customer.deleted"
+
 
 async def write_audit_log(
     db: AsyncSession,

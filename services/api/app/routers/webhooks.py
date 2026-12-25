@@ -25,6 +25,7 @@ from app.analytics import track
 from app.config import settings
 from app.database import engine
 from app.dunning import maybe_start_dunning
+from app.entitlements import paddle_entitlement_status, parse_event_datetime, upsert_entitlement
 from app.feature_flags import paddle_billing_enabled
 from app.models import Invoice, Payment, ProcessedWebhook, Quote, Subscription
 from app.paddle_client import parse_webhook_event, verify_webhook_signature
@@ -206,6 +207,9 @@ async def _upsert_subscription_in_session(
     sub.scheduled_change_at = _parse_dt(scheduled_change.get("effective_at"))
     if event_type == "subscription.canceled":
         sub.canceled_at = _parse_dt(event_data.get("canceled_at")) or datetime.utcnow()
+    if sub.status in {"canceled", "paused", "incomplete_expired"}:
+        sub.cancellation_pending_at = None
+        sub.provider_error = None
     sub.provider_payload = event_data
     session.add(sub)
     logger.info(
@@ -224,6 +228,68 @@ async def _upsert_subscription(event_type: str, event_data: dict[str, Any]) -> N
         await session.commit()
 
 
+async def _upsert_paddle_entitlement_in_session(
+    session: AsyncSession,
+    *,
+    event_id: str,
+    event_type: str,
+    occurred_at: datetime | None,
+    event_data: dict[str, Any],
+) -> None:
+    custom_data = event_data.get("custom_data") or {}
+    tenant_id_raw = custom_data.get("tenant_id")
+    subscription_id = str(event_data.get("id") or "")
+    try:
+        tenant_id = UUID(str(tenant_id_raw)) if tenant_id_raw else None
+    except (ValueError, TypeError):
+        tenant_id = None
+    if tenant_id is None and subscription_id:
+        subscription = await session.scalar(
+            select(Subscription).where(Subscription.paddle_subscription_id == subscription_id)
+        )
+        tenant_id = subscription.tenant_id if subscription is not None else None
+    if tenant_id is None or not subscription_id:
+        logger.warning(
+            "paddle_entitlement_unmatched",
+            event_id=event_id,
+            paddle_subscription_id=subscription_id or None,
+        )
+        return
+
+    first_item = _first_item(event_data)
+    price = first_item.get("price") or {}
+    product = first_item.get("product") or {}
+    product_id = str(price.get("product_id") or product.get("id") or "")
+    if not product_id:
+        logger.warning("paddle_entitlement_missing_product", event_id=event_id)
+        return
+    period = event_data.get("current_billing_period") or {}
+    entitlement_status = paddle_entitlement_status(event_type, event_data.get("status"))
+    await upsert_entitlement(
+        session,
+        tenant_id=tenant_id,
+        channel="paddle",
+        product_id=product_id,
+        plan_key=(
+            resolve_plan_key(str(custom_data["plan_key"]))
+            if custom_data.get("plan_key")
+            else _plan_key_for_price_id(price.get("id"))
+        ),
+        subscription_id=subscription_id,
+        status=entitlement_status,
+        expires_at=_parse_dt(period.get("ends_at") or event_data.get("next_billed_at")),
+        started_at=_parse_dt(period.get("starts_at") or event_data.get("started_at")),
+        canceled_at=(
+            _parse_dt(event_data.get("canceled_at")) or occurred_at
+            if entitlement_status == "canceled"
+            else None
+        ),
+        event_id=event_id,
+        event_occurred_at=occurred_at,
+        raw_event=event_data,
+    )
+
+
 _SUBSCRIPTION_EVENTS = frozenset(
     {
         "subscription.created",
@@ -234,6 +300,15 @@ _SUBSCRIPTION_EVENTS = frozenset(
         "subscription.resumed",
         "subscription.past_due",
         "subscription.trialing",
+    }
+)
+
+_PADDLE_ENTITLEMENT_EVENTS = frozenset(
+    {
+        "subscription.activated",
+        "subscription.updated",
+        "subscription.canceled",
+        "subscription.past_due",
     }
 )
 
@@ -274,6 +349,14 @@ async def paddle_webhook(
 
         if event_type in _SUBSCRIPTION_EVENTS:
             await _upsert_subscription_in_session(session, event_type, event_data)
+        if event_id and event_type in _PADDLE_ENTITLEMENT_EVENTS:
+            await _upsert_paddle_entitlement_in_session(
+                session,
+                event_id=event_id,
+                event_type=event_type,
+                occurred_at=parse_event_datetime(event.get("occurred_at")),
+                event_data=event_data,
+            )
         elif event_type in {"transaction.completed", "transaction.paid"}:
             custom_data = event_data.get("custom_data") or {}
             invoice_id = custom_data.get("invoice_id")
