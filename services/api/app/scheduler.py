@@ -636,19 +636,22 @@ async def run_reminder_tick(
     transaction the default session factory cannot see); production callers
     get a fresh session. Returns a summary dict for logging.
     """
-    from app.trial import expire_lapsed_trials
+    from app.trial import expire_lapsed_trials, send_pending_trial_expiry_emails
 
     now = now or datetime.utcnow()
     if db is not None:
         expired = await expire_lapsed_trials(db, now)
+        trial_emails = await send_pending_trial_expiry_emails(db, now)
         summary = await _run_tick(db, now)
     else:
         async with AsyncSessionLocal() as session:
             expired = await expire_lapsed_trials(session, now)
+            trial_emails = await send_pending_trial_expiry_emails(session, now)
             await session.commit()
         async with AsyncSessionLocal() as session:
             summary = await _run_tick(session, now)
     summary["trials_expired"] = expired
+    summary.update(trial_emails)
     return summary
 
 

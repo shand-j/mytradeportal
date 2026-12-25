@@ -121,6 +121,7 @@ async def _send_via_resend(
     from_name: str | None = None,
     reply_to: str | None = None,
     tags: dict[str, str] | None = None,
+    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     """POST the message to Resend's REST API."""
     payload: dict[str, Any] = {
@@ -150,6 +151,8 @@ async def _send_via_resend(
         "Authorization": f"Bearer {settings.resend_api_key}",
         "Content-Type": "application/json",
     }
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
     async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.post(RESEND_ENDPOINT, json=payload, headers=headers)
     if response.status_code >= 400:
@@ -174,11 +177,13 @@ async def _send_via_smtp(
     from_name: str | None = None,
     reply_to: str | None = None,
     tags: dict[str, str] | None = None,
+    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     """SMTP fallback used by the local Mailpit dev stack.
 
-    ``tags`` is accepted for signature parity with the Resend transport and
-    ignored — SMTP has no webhook channel to correlate bounces through.
+    ``tags`` and ``idempotency_key`` are accepted for signature parity with
+    the Resend transport and ignored — SMTP has no webhook channel to
+    correlate bounces through.
     """
     message = EmailMessage()
     message["From"] = formataddr((from_name or settings.smtp_from_name, settings.smtp_from_email))
@@ -219,6 +224,7 @@ async def send_email(
     from_name: str | None = None,
     reply_to: str | None = None,
     tags: dict[str, str] | None = None,
+    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     """Send an email via Resend (preferred) or SMTP (dev fallback).
 
@@ -234,10 +240,26 @@ async def send_email(
     """
     if settings.resend_api_key:
         return await _send_via_resend(
-            to_email, subject, html_body, text_body, attachments, from_name, reply_to, tags
+            to_email,
+            subject,
+            html_body,
+            text_body,
+            attachments,
+            from_name,
+            reply_to,
+            tags,
+            idempotency_key,
         )
     return await _send_via_smtp(
-        to_email, subject, html_body, text_body, attachments, from_name, reply_to, tags
+        to_email,
+        subject,
+        html_body,
+        text_body,
+        attachments,
+        from_name,
+        reply_to,
+        tags,
+        idempotency_key,
     )
 
 
@@ -254,6 +276,7 @@ async def send_event_email(
     attachments: list[tuple[str, str, bytes]] | None = None,
     context: dict[str, Any] | None = None,
     tags: dict[str, str] | None = None,
+    idempotency_key: str | None = None,
     on_failure: Callable[[str], Awaitable[None]] | None = None,
 ) -> bool:
     """Send an event-triggered email with uniform logging. Never raises.
@@ -291,6 +314,7 @@ async def send_event_email(
             from_name=from_name,
             reply_to=reply_to,
             tags=tags,
+            idempotency_key=idempotency_key,
         )
     except Exception as exc:
         logger.error(

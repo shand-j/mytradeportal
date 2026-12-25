@@ -801,12 +801,12 @@ async def test_plans_payload_contains_no_quota_vocabulary_anywhere(
                 assert banned not in lowered, f"{banned!r} leaked into plans payload: {token!r}"
 
     by_key = {p["key"]: p for p in plans}
-    assert by_key["sole_trader"]["monthly_price_gbp"] == 25
-    assert by_key["sole_trader"]["annual_price_gbp"] == 250
-    assert by_key["pro"]["monthly_price_gbp"] == 39
-    assert by_key["pro"]["annual_price_gbp"] == 390
-    assert by_key["team"]["monthly_price_gbp"] == 69
-    assert by_key["team"]["annual_price_gbp"] == 690
+    assert by_key["sole_trader"]["monthly_price_gbp"] == 39
+    assert by_key["sole_trader"]["annual_price_gbp"] == 390
+    assert by_key["pro"]["monthly_price_gbp"] == 59
+    assert by_key["pro"]["annual_price_gbp"] == 590
+    assert by_key["team"]["monthly_price_gbp"] == 119
+    assert by_key["team"]["annual_price_gbp"] == 1190
 
 
 async def test_portal_session_returns_paddle_portal_url(
