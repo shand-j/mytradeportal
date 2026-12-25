@@ -6,12 +6,12 @@ import { CodeEntry } from '../components/CodeEntry'
 import { isPortalMode } from '../host'
 
 /**
- * "Business not found" — an unknown tenant subdomain. Offers the 6-digit
+ * "Business not found" - an unknown tenant subdomain. Offers the 6-digit
  * code box (which redirects to the right subdomain) plus a link back to the
  * marketing site.
  */
 export default function PortalNotFound({ slug }: { slug: string }) {
-  usePageMeta('Business not found — My Trade Portal', "We couldn't find that business.")
+  usePageMeta('Business not found - My Trade Portal', "We couldn't find that business.")
   const portal = isPortalMode()
 
   const card = (

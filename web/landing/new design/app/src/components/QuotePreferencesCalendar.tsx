@@ -7,7 +7,7 @@ import {
 
 /**
  * Availability-aware date picker for the public quote page: a calendar that
- * greys out the electrician's booked/closed days (coarse free/busy only —
+ * greys out the electrician's booked/closed days (coarse free/busy only -
  * no booking details are ever shown), lets the customer rank up to 3
  * date/time-window preferences, and falls back to a plain date input when
  * the availability fetch fails so acceptance is never blocked.
@@ -174,11 +174,11 @@ export function QuotePreferencesCalendar({
                   aria-pressed={isSelected}
                   aria-label={`${formatDay(date)}${
                     dayStatus === 'partial'
-                      ? ' — partly booked'
+                      ? ' - partly booked'
                       : dayStatus === 'busy'
-                        ? ' — fully booked'
+                        ? ' - fully booked'
                         : dayStatus === 'closed'
-                          ? ' — not a working day'
+                          ? ' - not a working day'
                           : ''
                   }${isSelected ? `, ${CHOICE_LABELS[rank]}` : ''}`}
                   onClick={() => toggle(date)}
@@ -209,7 +209,7 @@ export function QuotePreferencesCalendar({
           <p className="mt-2 text-[12px] leading-relaxed text-[var(--muted)]">
             <span aria-hidden className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500" />
             partly booked · greyed-out days are fully booked or not working days. Pick up to 3
-            dates — numbered in the order you choose them.
+            dates - numbered in the order you choose them.
           </p>
         </>
       )}
@@ -217,7 +217,7 @@ export function QuotePreferencesCalendar({
       {state === 'error' && (
         <>
           <p className="text-[12.5px] text-[var(--muted)]">
-            Couldn't load the live calendar — pick any dates that suit you and{' '}
+            Couldn't load the live calendar - pick any dates that suit you and{' '}
             your electrician will confirm.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">

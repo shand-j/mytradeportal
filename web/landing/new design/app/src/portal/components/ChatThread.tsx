@@ -12,7 +12,7 @@ interface ChatThreadProps {
   /** Send one message; resolve with the immediate reply (if any) and whether
       the thread is now closed. */
   onSend: (body: string) => Promise<{ reply?: string; closed?: boolean }>
-  /** Optional close affordance ("No more questions") — hidden once used. */
+  /** Optional close affordance ("No more questions") - hidden once used. */
   onEnd?: () => void
   endLabel?: string
   sendingLabel?: string
@@ -61,7 +61,7 @@ export function ChatThread({
       if (result.closed && onEnd) onEnd()
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'That message did not send — please try again.',
+        err instanceof Error ? err.message : 'That message did not send - please try again.',
       )
     } finally {
       setSending(false)
