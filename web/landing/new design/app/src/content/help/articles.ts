@@ -85,7 +85,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'If you are invited to the beta, you do not need to subscribe or enter card details. At launch, every plan starts with a 14-day free trial with no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days in total. No paid subscription starts automatically: you choose a plan and complete checkout on the website when you are ready.',
+        text: 'If you are invited to the beta, you do not need to subscribe or enter card details. At launch, every plan starts with a 14-day free trial with no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days in total. No paid subscription starts automatically: you choose a plan and complete Paddle web checkout or an explicit App Store purchase when you are ready.',
       },
     ],
   },
@@ -387,7 +387,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Every plan starts with a 14-day free trial and no card is required. Send 3 AI-drafted quotes during the trial to extend it to 30 days in total. No paid subscription starts automatically; choose a plan and complete checkout on the website when you are ready.',
+        text: 'Every plan starts with a 14-day free trial and no card is required. Send 3 AI-drafted quotes during the trial to extend it to 30 days in total. No paid subscription starts automatically; choose a plan and complete Paddle web checkout or an explicit App Store purchase when you are ready.',
       },
       {
         type: 'h2',
