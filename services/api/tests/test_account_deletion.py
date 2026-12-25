@@ -537,6 +537,7 @@ async def test_customer_self_service_deletion_revokes_access_and_anonymises_acco
     disclosure = await client.get("/customer/me/deletion-disclosure", headers=auth)
     assert disclosure.status_code == 200
     assert disclosure.json()["required_acknowledgements"] == ["financial_record_retention"]
+    assert "related job records" in disclosure.json()["retention_disclosure"]
     response = await client.post(
         "/customer/me/delete",
         headers=auth,

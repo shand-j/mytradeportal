@@ -787,8 +787,8 @@ async def get_customer_deletion_disclosure(
             "are anonymised. The trade business keeps its financial records."
         ),
         retention_disclosure=(
-            "Invoices, accepted quotes, payment records and any photos or documents attached "
-            "to those financial records are retained for six years as required by UK tax law. "
+            "Invoices, accepted quotes, related job records, and any photos or documents attached "
+            "to those financial or job records are retained for six years as required by UK tax law. "
             "All other uploaded media and non-financial messages are deleted."
         ),
     )
@@ -801,12 +801,11 @@ _FINANCIAL_QUOTE_STATUSES = frozenset({"approved", "invoiced"})
 class CustomerDeletionMediaError(Exception):
     """Raised when object-storage deletion fails during customer deletion.
 
-    The caller rolls the transaction back and returns a retryable error so
-    the account stays active and the media rows remain for a retry.
+    The caller rolls the transaction back and returns a user-safe retryable
+    error so the account stays active and the media rows remain for a retry.
     """
 
-    def __init__(self, failed_keys: list[str], reason: str) -> None:
-        self.failed_keys = failed_keys
+    def __init__(self, reason: str) -> None:
         self.reason = reason
         super().__init__(reason)
 
@@ -933,10 +932,7 @@ async def _anonymise_customer_data(
                 file_keys=object_keys_to_delete,
                 error=type(exc).__name__,
             )
-            raise CustomerDeletionMediaError(
-                failed_keys=object_keys_to_delete,
-                reason=f"Media object deletion failed: {exc}",
-            ) from exc
+            raise CustomerDeletionMediaError(reason=f"Media object deletion failed: {exc}") from exc
 
     # Anonymise PII-bearing quote-request fields. The row itself is retained
     # when it backs a financial record.
@@ -1080,7 +1076,6 @@ async def delete_current_customer(
             detail={
                 "code": "media_deletion_retryable",
                 "detail": "Media storage deletion failed. Please retry in a few moments.",
-                "failed_keys": exc.failed_keys,
             },
         ) from exc
 
