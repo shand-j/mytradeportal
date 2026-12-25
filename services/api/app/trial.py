@@ -105,20 +105,28 @@ async def expire_lapsed_trials(db: "AsyncSession", now: datetime | None = None) 
     treats a lapsed trial as inactive, but nothing moved the row's status, so
     the DB (and every client reading it) kept saying "trialing" forever. After
     this sweep the stored status matches the enforced reality. Idempotent, and
-    safe for ``beta_comped`` tenants — their override lives in tenant settings,
-    which this never touches. A later Paddle checkout resurrects the same row
-    via the webhook upsert keyed on tenant_id. The same UPDATE runs at deploy
-    time in ``scripts/init_db.py`` for environments without the scheduler.
+    skips ``beta_comped`` tenants so their stored status stays ``trialing``
+    (their override still bypasses the gate, but keeping the row label honest
+    avoids confusing "trial expired" UI on comped accounts). A later Paddle
+    checkout resurrects the same row via the webhook upsert keyed on tenant_id.
+    The same UPDATE runs at deploy time in ``scripts/init_db.py`` for
+    environments without the scheduler.
     """
     now = now or datetime.utcnow()
-    result = await db.execute(
-        sa_update(Subscription)
-        .where(
-            Subscription.status == "trialing",
-            Subscription.trial_ends_at.is_not(None),
-            Subscription.trial_ends_at < now,
+    beta_comped_ids = (
+        await db.scalars(
+            select(Tenant.id).where(Tenant.settings["beta_comped"].as_boolean() == True)  # noqa: E712
         )
-        .values(status=TRIAL_EXPIRED_STATUS)
+    ).all()
+    where_clause = [
+        Subscription.status == "trialing",
+        Subscription.trial_ends_at.is_not(None),
+        Subscription.trial_ends_at < now,
+    ]
+    if beta_comped_ids:
+        where_clause.append(Subscription.tenant_id.not_in(beta_comped_ids))
+    result = await db.execute(
+        sa_update(Subscription).where(*where_clause).values(status=TRIAL_EXPIRED_STATUS)
     )
     count = cast("CursorResult[Any]", result).rowcount
     if count:

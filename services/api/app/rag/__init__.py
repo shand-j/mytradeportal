@@ -5,6 +5,7 @@ from app.rag.generation import (
     generate_followup,
     generate_quote_from_prompt,
     resolve_refine_route,
+    summarise_forwarded_messages,
 )
 from app.rag.retrieval import (
     compute_retrieval_quality,
@@ -21,5 +22,6 @@ __all__ = [
     "resolve_refine_route",
     "search_cost_items",
     "search_cost_items_with_status",
+    "summarise_forwarded_messages",
     "validate_generated_quote",
 ]
