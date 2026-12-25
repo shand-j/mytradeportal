@@ -1,5 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { InvoiceCreateScreen } from "../../../src/screens/trade/InvoiceCreateScreen";
+import { useJobDetail } from "../../../src/api/jobs";
+import { Header } from "../../../src/components/ui/Header";
+import { Screen } from "../../../src/components/ui/Screen";
+import { Text } from "../../../src/components/ui/Text";
 
 export default function InvoiceCreateRoute() {
   const router = useRouter();
@@ -9,19 +13,26 @@ export default function InvoiceCreateRoute() {
     title?: string;
     customerName?: string;
   }>();
+  const { raw: job, isLoading } = useJobDetail(jobId);
+  const resolvedContactId = contactId ?? job?.customer.id;
 
-  if (!contactId) {
-    // The page is only reachable from a job (which always has a customer).
-    router.back();
-    return null;
+  if (!resolvedContactId) {
+    return (
+      <Screen>
+        <Header title="New invoice" onBack={() => router.back()} />
+        <Text variant="caption" color="secondary" align="center">
+          {isLoading ? "Loading job…" : "The job or customer for this invoice could not be loaded."}
+        </Text>
+      </Screen>
+    );
   }
 
   return (
     <InvoiceCreateScreen
       jobId={jobId}
-      contactId={contactId}
-      jobTitle={title}
-      customerName={customerName}
+      contactId={resolvedContactId}
+      jobTitle={title ?? job?.title}
+      customerName={customerName ?? job?.customer.name}
       onClose={() => router.back()}
     />
   );

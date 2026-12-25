@@ -11,12 +11,15 @@ import {
   useUpdateInvoice,
 } from "../../../src/api/invoices";
 import { usePaymentsStatus } from "../../../src/api/payments";
+import { Header } from "../../../src/components/ui/Header";
+import { Screen } from "../../../src/components/ui/Screen";
+import { Text } from "../../../src/components/ui/Text";
 
 export default function InvoiceDetailRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
 
-  const { invoice: realInvoice, apiInvoice } = useInvoice(id);
+  const { invoice: realInvoice, apiInvoice, isLoading } = useInvoice(id);
   const markPaid = useMarkInvoicePaid();
   const sendInvoice = useSendInvoice();
   const sendInvoiceSms = useSendInvoiceSms();
@@ -24,7 +27,16 @@ export default function InvoiceDetailRoute() {
   const refundInvoice = useRefundInvoice();
   const paymentsStatus = usePaymentsStatus();
 
-  if (!realInvoice) return null;
+  if (!realInvoice) {
+    return (
+      <Screen>
+        <Header title="Invoice" onBack={() => router.back()} />
+        <Text variant="caption" color="secondary" align="center">
+          {isLoading ? "Loading invoice…" : "This invoice could not be loaded."}
+        </Text>
+      </Screen>
+    );
+  }
 
   // The per-invoice card-payments override only renders when Stripe is
   // connected and able to take card payments — otherwise it can never work.

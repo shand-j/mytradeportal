@@ -1773,6 +1773,7 @@ async def _generate_quote_impl(
             }
             if quote_request is not None:
                 quote.quote_request_id = quote_request.id
+                quote_request.quote_id = quote.id
             db.add(quote)
             await db.commit()
             failed_quote_id = quote.id

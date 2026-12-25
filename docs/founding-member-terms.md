@@ -12,8 +12,8 @@ Portal before launch.
 1. **Free full access through the beta period.** Beta features are available
    without Paddle checkout or a card.
 2. **Founding-member launch pricing: 20% off whatever launch prices are set**,
-   locked for **12 months from launch**. If launch prices are £25/£39/£69,
-   founding members pay £20/£31.20/£55.20.
+   locked for **12 months from launch**. With launch prices of £39/£59/£119,
+   founding members pay £31.20/£47.20/£95.20.
 3. **Your price never increases during the locked period** — if we raise
    prices for new customers in that window, yours stays put.
 4. **No card required during beta.** You will never be charged without

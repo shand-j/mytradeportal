@@ -920,7 +920,9 @@ async def list_my_quote_requests(
     Each response includes the linked quote (with line items) once the
     electrician has sent it, so the customer can view, accept or reject it.
     Drafts under review are withheld — the customer sees the request as
-    "awaiting review" instead of peeking at unreviewed line items.
+    "awaiting review" instead of peeking at unreviewed line items. A failed
+    draft still exposes its generation status so the request is not presented
+    as indefinitely generating.
     """
     # The customer dependency already set the tenant RLS context.
     result = await db.execute(

@@ -21,8 +21,7 @@ function Inline({ text }: { text: string }) {
 
 /**
  * Renders a help article's structured blocks in the brutalist brand style
- * (mirrors components/blog/PostBody, plus ordered lists and screenshot
- * placeholders).
+ * (mirrors components/blog/PostBody, plus ordered lists and screen references).
  */
 export function HelpBody({ blocks }: { blocks: HelpBlock[] }) {
   return (
@@ -69,21 +68,10 @@ export function HelpBody({ blocks }: { blocks: HelpBlock[] }) {
               </ol>
             )
           case 'shot':
-            // Placeholder frame: real screenshots are captured later via
-            // scripts/capture-screenshots.mjs and swapped in for these.
             return (
-              <div
-                key={i}
-                aria-hidden
-                className="my-[var(--space-lg)] flex max-w-[560px] items-center justify-center border-2 border-dashed border-[var(--ink)]/40 bg-[var(--paper-2)] px-[var(--space-lg)] py-[var(--space-2xl)]"
-              >
-                <p className="text-center font-mono text-[11.5px] uppercase tracking-[0.16em] text-[var(--muted)]">
-                  Screenshot to come
-                  <span className="mt-[var(--space-2xs)] block normal-case tracking-normal">
-                    {block.label}
-                  </span>
-                </p>
-              </div>
+              <p key={i} className="max-w-[68ch] border-l-2 border-[var(--accent)] pl-[var(--space-md)] text-[14px] leading-[1.7] text-[var(--muted)]">
+                <strong className="font-semibold text-[var(--ink)]">In the app:</strong> {block.label}
+              </p>
             )
         }
       })}

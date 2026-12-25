@@ -4,8 +4,12 @@ import {
   apiRaw,
   createTestTenant,
   expect,
+  loginAsTradeOwner,
   seedContact,
+  seedLead,
+  tap,
   Tenant,
+  waitText,
 } from "./helpers";
 
 // AI metadata contract (G34): a generated quote exposes ai_confidence,
@@ -80,6 +84,32 @@ test.describe.serial("T — AI metadata contract", () => {
     for (const li of stored?.line_items ?? []) {
       expect(li.unit).not.toBe("job");
     }
+  });
+
+  test("G34: AI generation and refinement disclose third-party processing", async ({ page }) => {
+    const contact = await seedContact(tenant, { name: "E2E AI Disclosure Customer" });
+    const quote = await api(tenant, "/quotes", {
+      method: "POST",
+      body: {
+        contact_id: contact.id,
+        title: "E2E AI disclosure quote",
+        line_items: AI_LINES,
+      },
+    });
+    const lead = await seedLead(tenant, {
+      title: "E2E AI disclosure intake",
+      contact: { name: "E2E AI Disclosure Customer", email: contact.email },
+    });
+
+    await loginAsTradeOwner(page, tenant);
+    await page.goto(`/(trade)/lead/${lead.id}`, { waitUntil: "networkidle" });
+    await waitText(page, "Lead detail");
+    await tap(page, "lead-generate-quote");
+    await expect(page.getByTestId("ai-processing-generate")).toBeVisible();
+
+    await page.goto(`/(trade)/quote/${quote.id}`, { waitUntil: "networkidle" });
+    await waitText(page, "Review quote");
+    await expect(page.getByTestId("ai-processing-refine")).toBeVisible();
   });
 
   test("G34: a generated quote exposes the AI metadata contract", async () => {

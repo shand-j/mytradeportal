@@ -15,7 +15,7 @@
 | Quoting & invoicing (Lite) | ✅ Exists, AI-superior | — | Our differentiator |
 | Pricing & markups (Lite) | ⚠️ Verify | — | Materials markup handling must match |
 | **Online & credit card payments (Lite)** | ❌ **Was missing** | **Phase 0** | Now a beta blocker — [PRD-Online-Payments.md](PRD-Online-Payments.md) + Feature PRD F1 |
-| Per-seat pricing (their model) | ✅ **Our attack line** | — | 5-person crew: Tradify Lite ≈£170/mo vs our Team £69 flat. Use in sales deck |
+| Per-seat pricing (their model) | ✅ **Our attack line** | — | 5-person crew: Tradify Lite ≈£170/mo vs our Team £119 flat. Use in sales deck |
 | **Data export / no lock-in** | ❌ **Was missing** | **Phase 0** | Feature PRD F3 — trust objection killer, marketing claimable |
 | Email tracking (sent/viewed) (Lite) | ⚠️ Verify | Phase 1 | Quote/invoice viewed events also feed our funnel |
 | Accounting sync — Xero/QuickBooks (Lite) | ✅ **Now all tiers** | Phase 1 (F5) | **Resolved:** Tradify Lite includes it, so ours is included from Sole Trader — parity, not a premium gate |

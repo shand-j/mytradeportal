@@ -102,6 +102,8 @@ test.describe.serial("B — Customer quote request + account creation", () => {
   });
 
   test("customer submits a quote request and creates an account", async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.goto("/", { waitUntil: "networkidle" });
     // The app opens on a splash → role-select sequence; pick the customer role.
     await page
@@ -148,7 +150,21 @@ test.describe.serial("B — Customer quote request + account creation", () => {
     await tapText(page, "Yes"); // occupied
     await tap(page, "quote-consumer-unit-continue");
 
-    // Media
+    // Media: consumer-unit requests require at least one photo (#483).
+    await expect(page.locator('[data-testid="quote-media-continue"]')).toHaveAttribute("aria-disabled", "true");
+    const [photoChooser] = await Promise.all([
+      page.waitForEvent("filechooser", { timeout: 30000 }),
+      tap(page, "quote-media-add-photo"),
+    ]);
+    await photoChooser.setFiles({
+      name: "consumer-unit.png",
+      mimeType: "image/png",
+      buffer: TINY_PNG,
+    });
+    await expect(page.locator('[data-testid="quote-media-continue"]')).toBeEnabled();
+    expect(pageErrors).toEqual([]);
+    // AI photo-processing disclosure (#476).
+    await expect(page.getByTestId("ai-processing-photos")).toBeVisible();
     await tap(page, "quote-media-continue");
 
     // Urgency
@@ -159,6 +175,7 @@ test.describe.serial("B — Customer quote request + account creation", () => {
     await tap(page, "quote-budget-continue");
 
     // Consents
+    await expect(page.getByTestId("ai-processing-intake")).toBeVisible();
     await tap(page, "quote-consent-terms");
     await tap(page, "quote-consent-contact");
     await tap(page, "quote-submit");
@@ -241,6 +258,66 @@ test.describe.serial("B — Customer quote request + account creation", () => {
   });
 });
 
+test.describe("B2 — Customer failed-generation status", () => {
+  test("failed generation replaces the generating banner with an actionable state (#483)", async ({
+    page,
+  }) => {
+    const tenant = await createTestTenant("customer-generation-failed");
+    const customer = {
+      email: `generation-failed-${Date.now()}@e2e.example.com`,
+      fullName: "E2E Generation Failure",
+    };
+    const lead = await seedLead(tenant, {
+      title: "E2E failed quote generation",
+      category: "consumer_unit",
+      contact: {
+        name: customer.fullName,
+        email: customer.email,
+        phone: "07700 900124",
+        postcode: "SK8 3NJ",
+      },
+    });
+    await seedCustomer(tenant, {
+      email: customer.email,
+      password: CUSTOMER_PASSWORD,
+      fullName: customer.fullName,
+      phone: "07700 900124",
+      quoteRequestId: lead.id,
+    });
+    await page.route("**/customer/quote-requests", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: lead.id,
+            source: "web_form",
+            raw_text: "Consumer unit upgrade",
+            structured_data: { title: "E2E failed quote generation" },
+            ai_extracted_summary: null,
+            urgency: "normal",
+            status: "pending",
+            safety_review_required: false,
+            created_at: new Date().toISOString(),
+            preferred_dates: [],
+            customer: { postcode: "SK8 3NJ" },
+            quote: null,
+            quote_generation_status: "failed",
+          },
+        ]),
+      })
+    );
+
+    await loginAsCustomer(page, tenant, { email: customer.email, password: CUSTOMER_PASSWORD });
+    await page
+      .locator(`[data-testid="request-generation-failed-${lead.id}"]`)
+      .waitFor({ state: "visible", timeout: 30000 });
+    await waitText(page, "Quote generation needs attention");
+    await waitText(page, "prepare your quote manually or retry");
+    await expect(page.locator('[data-testid="quotes-generating-banner"]')).toHaveCount(0);
+  });
+});
+
 test.describe.serial("C — AI quote generation and send", () => {
   let tenant: Tenant;
   let leadId: string;
@@ -281,6 +358,7 @@ test.describe.serial("C — AI quote generation and send", () => {
     await tap(page, "intake-cu-location-hallway");
     await fill(page, "intake-parking", "Driveway parking");
     await fill(page, "intake-access", "Key safe code 1234");
+    await expect(page.getByTestId("ai-processing-generate")).toBeVisible();
     await tap(page, "intake-generate-quote");
 
     // Poll backend until a draft quote linked to the lead exists.
@@ -437,6 +515,89 @@ test.describe.serial("E — Trade job lifecycle + invoice", () => {
   });
 });
 
+test.describe.serial("E2 — Invoice deep links and staff detail", () => {
+  let tenant: Tenant;
+  let job: { id: string; title: string };
+  let invoiceId: string;
+
+  test.beforeAll(async () => {
+    tenant = await createTestTenant("invoice-deep-links");
+    job = await seedScheduledJob(tenant, { title: "E2E Deep-linked invoice" });
+  });
+
+  test("jobId-only create link resolves the contact and submits through the staff API", async ({
+    page,
+  }) => {
+    await loginAsTradeOwner(page, tenant);
+    const navigationWarnings: string[] = [];
+    page.on("console", (message) => {
+      if (["warning", "error"].includes(message.type())) navigationWarnings.push(message.text());
+    });
+
+    const jobResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === `/jobs/${job.id}`
+    );
+    await page.goto(`/(trade)/invoice/new?jobId=${encodeURIComponent(job.id)}`, {
+      waitUntil: "networkidle",
+    });
+    expect((await jobResponsePromise).status()).toBe(200);
+    await waitText(page, "New invoice");
+    await waitText(page, job.title);
+
+    await fill(page, "invoice-line-description-0", job.title);
+    await fill(page, "invoice-line-price-0", "120.00");
+    const createRequestPromise = page.waitForRequest(
+      (request) => request.method() === "POST" && new URL(request.url()).pathname === "/invoices"
+    );
+    await tap(page, "invoice-create-submit");
+    const createRequest = await createRequestPromise;
+    expect(createRequest.postDataJSON()).toMatchObject({
+      contact_id: expect.any(String),
+      job_id: job.id,
+    });
+    const createResponse = await createRequest.response();
+    expect(createResponse?.ok()).toBe(true);
+    invoiceId = ((await createResponse?.json()) as { id: string }).id;
+
+    await page.locator('[data-testid="invoice-send"]').waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
+    expect(
+      navigationWarnings.filter(
+        (warning) =>
+          /call navigate\(\).*useEffect/i.test(warning) || /Cannot update a component/i.test(warning)
+      )
+    ).toEqual([]);
+  });
+
+  test("staff invoice detail uses the tenant-scoped endpoint and renders", async ({ page }) => {
+    await loginAsTradeOwner(page, tenant);
+    const customerInvoiceRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/customer/invoices/")) {
+        customerInvoiceRequests.push(request.url());
+      }
+    });
+    const invoiceResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === `/invoices/${invoiceId}`
+    );
+
+    await page.goto(`/(trade)/invoice/${invoiceId}`, { waitUntil: "networkidle" });
+    expect((await invoiceResponsePromise).status()).toBe(200);
+    await page.locator('[data-testid="invoice-send"]').waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
+    await waitText(page, job.title);
+    expect(customerInvoiceRequests).toEqual([]);
+  });
+});
+
 test.describe.serial("F — In-app chat", () => {
   let tenant: Tenant;
   let customer: { email: string; fullName: string };
@@ -564,6 +725,48 @@ test.describe.serial("G — Fresh business signup", () => {
     for (const label of ["Account", "Business", "Address", "Tax", "Compliance", "Services", "Launch"]) {
       await expect(page.getByText(label, { exact: true })).toBeVisible();
     }
+  });
+
+  test("owner resumes the saved wizard step and credentials after reload (#482)", async ({ page }) => {
+    const email = `resume-${Date.now()}@e2e.example.com`;
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page
+      .locator('[data-testid="role-select"]')
+      .waitFor({ state: "visible", timeout: 120000 });
+    await tap(page, "role-electrician");
+    await tap(page, "entry-register-trade");
+    await tapText(page, "Create my account");
+    await waitText(page, "Create your account");
+    await page.getByPlaceholder("Full name").fill("E2E Resume Owner");
+    await page.getByPlaceholder("you@business.com").fill(email);
+    await page.getByPlaceholder("07700 123 456").fill("07700 900778");
+    await page.getByPlaceholder("At least 8 characters").fill("E2E-Resume-1");
+    await tapText(page, "I accept the Terms of Service");
+    await tapText(page, "Continue");
+    await waitText(page, "Business identity");
+
+    await page.reload({ waitUntil: "networkidle" });
+    await waitText(page, "Business identity");
+    await expect(page.getByText("Create my account", { exact: true })).toHaveCount(0);
+
+    await tap(page, "back-button");
+    await waitText(page, "Create your account");
+    await expect(page.getByPlaceholder("Full name")).toHaveValue("E2E Resume Owner");
+    await expect(page.getByPlaceholder("you@business.com")).toHaveValue(email);
+    await expect(page.getByPlaceholder("07700 123 456")).toHaveValue("07700 900778");
+    await expect(page.getByPlaceholder("At least 8 characters")).toHaveValue("E2E-Resume-1");
+    await tapText(page, "Continue");
+    await waitText(page, "Business identity");
+
+    await page.getByPlaceholder("e.g. Smith Electrical Ltd").fill("E2E Resume Electrical");
+    await tapText(page, "Continue");
+    await waitText(page, "Address & service area");
+    await page.reload({ waitUntil: "networkidle" });
+    await waitText(page, "Address & service area");
+    await tap(page, "back-button");
+    await expect(page.getByPlaceholder("e.g. Smith Electrical Ltd")).toHaveValue(
+      "E2E Resume Electrical"
+    );
   });
 
   test("owner drives the signup wizard to plan selection without a 500 (C23)", async ({ page }) => {
@@ -704,6 +907,7 @@ test.describe.serial("H — Refine quote round-trip", () => {
 
     // Capture the baseline total from the DB then submit a refine.
     const before = (await api(tenant, `/quotes/${quoteId}`)) as { total: string };
+    await expect(page.getByTestId("ai-processing-refine")).toBeVisible();
     await fill(page, "refine-instructions", "Add a second RCBO on the new circuit for redundancy.");
     await tap(page, "refine-submit");
 
