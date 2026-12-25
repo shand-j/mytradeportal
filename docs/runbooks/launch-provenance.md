@@ -2,7 +2,7 @@
 
 This map accounts for every path in the original 174-file consolidation imported by commit `53d8e9e` (rebased as `e328b10`). The source issue is #455, covering TestFlight builds 34–38 and the related production hotfixes. The branch is rebased onto `979d293`, which contains the merged #469 dependency remediation.
 
-The consolidation is split into focused commits by subsystem and source issue. The original import contained 174 paths: 155 remain as production changes, four waitlist implementation files were deleted, five legal drafts were returned to #471, and ten waitlist-only or lockfile paths were reverted. This document adds one review-only path, so the resulting PR contains 156 changed files.
+The consolidation is split into focused commits by subsystem and source issue. The original import contained 174 paths: 155 remain as production changes, four waitlist implementation files were deleted, five legal drafts were returned to #471, and ten waitlist-only or lockfile paths were reverted. This document adds one review-only path, and two stale regression assertions were corrected during verification, so the resulting PR contains 158 changed files.
 
 | Disposition | Paths | Source / destination |
 |---|---:|---|
@@ -18,6 +18,7 @@ The consolidation is split into focused commits by subsystem and source issue. T
 | Unrelated lockfile churn reverted | 1 | Restored to the post-#469 base |
 | **Original import total** | **174** | |
 | Review-only provenance map | 1 | This document |
+| Verification-time stale assertion corrections | 2 | Inline invoice PDF and reserved-slug create tests |
 
 ## 1. API and accounting — #455 (37 files)
 
@@ -218,6 +219,17 @@ web/landing/new design/app/src/sections/Statement.tsx
 web/landing/new design/app/src/sections/Testimonials.tsx
 web/landing/new design/app/src/sections/TradesStrip.tsx
 web/landing/new design/app/src/sections/VideoDemo.tsx
+```
+
+## 7. Verification follow-up (2 files)
+
+Focused commit: `test(api): align launch regression assertions`.
+
+The consolidation intentionally serves tenant-branded invoice PDFs inline for the native viewer and returns a validation error for reserved tenant-create slugs. These pre-existing assertions were aligned with that behaviour; the reserved-create expectation now matches the reserved-update coverage in `test_tenant_subdomains.py`.
+
+```text
+services/api/tests/test_invoice_pdf.py
+services/api/tests/test_portal_auth.py
 ```
 
 ## Excluded from the consolidation
