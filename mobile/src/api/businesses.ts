@@ -125,6 +125,7 @@ export async function fetchCurrentTenant(): Promise<BusinessConfig> {
 
 export type UpdateTenantInput = {
   name?: string;
+  slug?: string;
   phone?: string;
   address?: string;
   primaryColor?: string;
@@ -136,6 +137,22 @@ export type UpdateTenantInput = {
 export async function updateCurrentTenant(input: UpdateTenantInput): Promise<BusinessConfig> {
   const data = await api.patch<CurrentTenantResponse>("/tenants/me", input);
   return normalizeTenant(data);
+}
+
+export type TenantSlugAvailability = {
+  slug: string;
+  available: boolean;
+  reason: string | null;
+};
+
+export async function checkTenantSlugAvailability(
+  slug: string,
+  signal?: AbortSignal
+): Promise<TenantSlugAvailability> {
+  return api.get<TenantSlugAvailability>(
+    `/tenants/slug-availability?slug=${encodeURIComponent(slug)}`,
+    { signal }
+  );
 }
 
 /** A logo image picked on-device, not yet uploaded. */

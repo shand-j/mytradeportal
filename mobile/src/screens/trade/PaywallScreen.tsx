@@ -53,9 +53,7 @@ export function PaywallScreen() {
   const active = isSubscriptionActive(subscription);
   const trialExpired =
     subscription?.status === "trial_expired" ||
-    (subscription?.status === "trialing" &&
-      subscription.trialEndsAt != null &&
-      new Date(subscription.trialEndsAt).getTime() <= Date.now());
+    (subscription?.status === "trialing" && !active);
   useEffect(() => {
     if (!paddleBillingEnabled) {
       setRequired(false);

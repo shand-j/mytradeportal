@@ -5,8 +5,10 @@ import {
   expect,
   fill,
   loginAsTradeOwner,
+  seedLead,
   seedScheduledJob,
   tap,
+  tapText,
   Tenant,
   waitForJob,
   waitText,
@@ -79,6 +81,124 @@ test.describe.serial("J — Job create, convert & detail editing", () => {
 
     hourQuote = await seedApprovedQuote("E2E Hourly quote", "jobs-hourly@e2e.example.com", "07700 900331");
     convertQuote = await seedApprovedQuote("E2E Convert quote", "jobs-convert@e2e.example.com", "07700 900332");
+  });
+
+  test("Jobs view controls stay fixed and week labels use ISO week numbers", async ({ page }) => {
+    await loginAsTradeOwner(page, tenant);
+    await page.goto("/(trade)/calendar", { waitUntil: "networkidle" });
+    await page.locator('[data-testid="jobs-list"]').waitFor({ state: "visible" });
+    await expect(page.getByText("All scheduled and unscheduled work")).toHaveCount(0);
+
+    const ids = ["jobs-list", "calendar-day", "calendar-week", "calendar-month"];
+    const initial = await Promise.all(
+      ids.map((id) => page.locator(`[data-testid="${id}"]`).boundingBox())
+    );
+    const listCentre = await page.locator('[data-testid="jobs-list"]').boundingBox();
+    const monthCentre = await page.locator('[data-testid="calendar-month"]').boundingBox();
+    expect(listCentre).not.toBeNull();
+    expect(monthCentre).not.toBeNull();
+    expect(listCentre!.x).toBeGreaterThan(0);
+    expect(monthCentre!.x + monthCentre!.width).toBeLessThanOrEqual(402);
+
+    await tap(page, "calendar-week");
+    await expect(page.getByText(/Week \d+ \d{4}/)).toBeVisible();
+    await tap(page, "calendar-month");
+    await tap(page, "calendar-day");
+    const final = await Promise.all(
+      ids.map((id) => page.locator(`[data-testid="${id}"]`).boundingBox())
+    );
+    for (let index = 0; index < ids.length; index++) {
+      expect(final[index]?.x).toBeCloseTo(initial[index]!.x, 0);
+      expect(final[index]?.y).toBeCloseTo(initial[index]!.y, 0);
+    }
+  });
+
+  test("forwarded messages produce an editable description used for AI generation", async ({
+    page,
+  }) => {
+    await loginAsTradeOwner(page, tenant);
+    let receivedMessages: string[] = [];
+    let generatedDescription: string | undefined;
+    const summary = "Replace the hallway consumer unit and investigate shower-circuit tripping.";
+    const edited = `${summary} Add a new circuit for the garden office.`;
+
+    await page.route("**/quotes/summarise-messages", async (route) => {
+      const payload = route.request().postDataJSON() as { messages: string[] };
+      receivedMessages = payload.messages;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ description: summary }),
+      });
+    });
+    await page.route("**/quotes/generate-async", async (route) => {
+      const payload = route.request().postDataJSON() as { description?: string };
+      generatedDescription = payload.description;
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify({ status: "generating", quote_request_id: null }),
+      });
+    });
+
+    await page.goto("/(trade)/quote-intake", { waitUntil: "networkidle" });
+    await fill(page, "intake-forwarded-message", "The consumer unit is in the hallway");
+    await tap(page, "intake-add-message");
+    await fill(page, "intake-forwarded-message", "It trips whenever the shower is running");
+    await tap(page, "intake-summarise-messages");
+
+    expect(receivedMessages).toEqual([
+      "The consumer unit is in the hallway",
+      "It trips whenever the shower is running",
+    ]);
+    await expect(page.locator('[data-testid="intake-description"]')).toHaveValue(summary);
+    await fill(page, "intake-description", edited);
+    await tap(page, "intake-generate-quote");
+    await expect.poll(() => generatedDescription).toBe(edited);
+  });
+
+  test("an existing auto-draft opens for review without another generation", async ({ page }) => {
+    const lead = await seedLead(tenant, {
+      title: "Existing auto-draft lead",
+      contact: { name: "Existing Draft Customer" },
+    });
+    const leadRecord = (await api(tenant, `/quote-requests/${lead.id}`)) as {
+      customer: { id: string };
+    };
+    const quote = (await api(tenant, "/quotes", {
+      method: "POST",
+      body: {
+        contact_id: leadRecord.customer.id,
+        title: "Existing AI draft",
+        line_items: [{ description: "Existing draft line", quantity: 1, unit_price: 100 }],
+      },
+    })) as { id: string };
+    await api(tenant, `/quote-requests/${lead.id}`, {
+      method: "PATCH",
+      body: { quote_id: quote.id, status: "converted_to_quote" },
+    });
+
+    await loginAsTradeOwner(page, tenant);
+    await page.goto(`/(trade)/lead/${lead.id}`, { waitUntil: "networkidle" });
+    await waitText(page, "Review draft quote");
+    await tap(page, "lead-generate-quote");
+    await waitText(page, "Review quote");
+    expect(page.url()).toContain(`/quote/${quote.id}`);
+  });
+
+  test("mark as dead persists the closed lead", async ({ page }) => {
+    const lead = await seedLead(tenant, {
+      title: "Close this lead",
+      contact: { name: "Close Lead Customer" },
+    });
+    await loginAsTradeOwner(page, tenant);
+    await page.goto(`/(trade)/lead/${lead.id}`, { waitUntil: "networkidle" });
+    await tapText(page, "Mark as dead");
+
+    await expect.poll(async () => {
+      const record = (await api(tenant, `/quote-requests/${lead.id}`)) as { status: string };
+      return record.status;
+    }).toBe("closed");
   });
 
   test("N9: owner creates a job with an inline new customer", async ({ page }) => {

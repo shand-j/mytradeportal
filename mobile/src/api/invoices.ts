@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../lib/apiClient";
+import * as FileSystem from "expo-file-system/legacy";
+import { Platform } from "react-native";
+import { api, ApiError } from "../lib/apiClient";
 import { trackAction } from "../lib/analytics";
+import { config } from "../lib/config";
+import { tokenStorage } from "../lib/tokenStorage";
 import { Invoice, InvoiceStatus } from "../types";
 import { ApiContact } from "./quotes";
 
@@ -70,6 +74,32 @@ export async function fetchInvoices(): Promise<ApiInvoice[]> {
 
 export async function fetchInvoice(id: string): Promise<ApiInvoice> {
   return api.get<ApiInvoice>(`/invoices/${id}`);
+}
+
+export async function downloadInvoicePdf(id: string): Promise<string> {
+  const [token, tenantId] = await Promise.all([
+    tokenStorage.getToken(),
+    tokenStorage.getTenantId(),
+  ]);
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (tenantId) headers["X-Tenant-ID"] = tenantId;
+  const url = `${config.apiBaseUrl}/invoices/${id}/pdf`;
+
+  if (Platform.OS === "web") {
+    const response = await fetch(url, { headers });
+    if (!response.ok) throw new ApiError(response.status, "Couldn't load the invoice PDF.");
+    return URL.createObjectURL(await response.blob());
+  }
+
+  if (!FileSystem.cacheDirectory) throw new Error("PDF storage is unavailable on this device.");
+  const result = await FileSystem.downloadAsync(url, `${FileSystem.cacheDirectory}invoice-${id}.pdf`, {
+    headers,
+  });
+  if (result.status !== 200) {
+    throw new ApiError(result.status, "Couldn't load the invoice PDF.");
+  }
+  return result.uri;
 }
 
 export type CreateInvoiceInput = {
