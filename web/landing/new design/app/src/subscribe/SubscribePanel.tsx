@@ -634,8 +634,6 @@ function PlansView({
             {' '}
             <Link to="/terms" className="link-arrow">Terms</Link>
             {' · '}
-            <Link to="/dpa" className="link-arrow">DPA</Link>
-            {' · '}
             <Link to="/privacy" className="link-arrow">Privacy</Link>
           </p>
         </>

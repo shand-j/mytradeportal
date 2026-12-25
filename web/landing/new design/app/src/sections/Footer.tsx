@@ -35,23 +35,14 @@ export default function Footer() {
         </div>
 
         <nav aria-label="Legal" className="mt-[var(--space-xl)] flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12.5px] text-[var(--paper-on-dark-muted)]">
-          <a href="/terms" className={linkClass}>Business terms</a>
-          <a href="/privacy" className={linkClass}>Privacy & cookies</a>
-          <a href="/dpa" className={linkClass}>Data processing</a>
-          <a href="/consumer-terms" className={linkClass}>Customer terms</a>
+          <a href="/terms" className={linkClass}>Terms</a>
+          <a href="/privacy" className={linkClass}>Privacy</a>
           <a href="/fair-use" className={linkClass}>Fair use</a>
         </nav>
 
-        <div className="mt-[var(--space-lg)] grid gap-[var(--space-sm)] border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12px] leading-[1.7] text-[var(--paper-on-dark-muted)] md:grid-cols-2">
-          <div>
-            <p>© {new Date().getFullYear()} MyTradePortal Ltd</p>
-            <p>Company number: [COMPANY_NUMBER]</p>
-            <p>VAT number: [VAT_NUMBER]</p>
-          </div>
-          <div className="md:text-right">
-            <p>Registered office: [REGISTERED_ADDRESS]</p>
-            <p className="mt-[var(--space-xs)] font-mono uppercase tracking-[0.18em]">iOS · Beta for electricians · Other trades to follow</p>
-          </div>
+        <div className="mt-[var(--space-lg)] flex flex-wrap items-baseline justify-between gap-[var(--space-sm)] border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12px] text-[var(--paper-on-dark-muted)]">
+          <span>© {new Date().getFullYear()} MyTradePortal Ltd · Manchester, United Kingdom</span>
+          <span className="font-mono uppercase tracking-[0.18em]">iOS · Beta for electricians · Other trades to follow</span>
         </div>
       </div>
     </footer>

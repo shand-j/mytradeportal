@@ -43,8 +43,6 @@ const validMarketingPaths = [
   '/',
   '/terms',
   '/privacy',
-  '/dpa',
-  '/consumer-terms',
   '/reset-password',
   '/accept-invite',
   '/subscribe',

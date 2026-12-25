@@ -64,7 +64,7 @@ export function PayShell({
             My Trade Portal
           </Link>
           {' · '}
-          <Link to="/consumer-terms" className="underline underline-offset-2">Customer terms</Link>
+          <Link to="/terms" className="underline underline-offset-2">Terms</Link>
           {' · '}
           <Link to="/privacy" className="underline underline-offset-2">Privacy</Link>
         </p>
