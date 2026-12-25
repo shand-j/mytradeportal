@@ -31,6 +31,8 @@ export type ApiQuoteRequest = {
   preferredDates?: Array<Record<string, unknown>>;
   customer: ApiContact | null;
   quote: ApiQuote | null;
+  /** Safe generation outcome exposed even while a failed draft stays private. */
+  quoteGenerationStatus?: string | null;
 };
 
 export type PublicQuoteRequestAck = {
@@ -197,6 +199,8 @@ export type CustomerRequest = {
   quoteId?: string;
   quoteStatus?: "sent" | "approved" | "rejected" | "expired";
   quote?: Quote;
+  /** Failed AI generation is shown as needing attention, never as still running. */
+  generationStatus?: string | null;
   /** Preferred visit dates the customer picked when requesting the quote. */
   preferredDates: string[];
 };
@@ -221,6 +225,7 @@ function mapCustomerRequest(qr: ApiQuoteRequest): CustomerRequest {
     quoteId: quote?.id,
     quoteStatus: (quote?.status as CustomerRequest["quoteStatus"]) ?? undefined,
     quote: quote ? mapApiQuote(quote) : undefined,
+    generationStatus: qr.quoteGenerationStatus ?? null,
     preferredDates: (qr.preferredDates ?? [])
       .map((entry) => (typeof entry?.date === "string" ? entry.date : null))
       .filter((date): date is string => Boolean(date)),
