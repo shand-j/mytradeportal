@@ -30,7 +30,8 @@ _TTL = timedelta(minutes=10)
 
 def _secret() -> str:
     """Sign state with the auth secret; accounting tokens are encrypted separately."""
-    return settings.auth_secret_key
+    secret: str = settings.auth_secret_key
+    return secret
 
 
 def create_oauth_state(provider: str, tenant_id: UUID, nonce: str) -> str:
