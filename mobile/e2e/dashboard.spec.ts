@@ -83,7 +83,7 @@ test.describe.serial("M — Dashboard & navigation", () => {
   }) => {
     await loginAsTradeOwner(page, tenant);
     await tap(page, "dashboard-outstanding-quotes-card");
-    await waitText(page, "All quotes in one place", 30000);
+    await waitText(page, "Requests and quotes that need your attention", 30000);
 
     expect(page.url()).toContain("filter=new");
     const newChip = page.locator('[data-testid="quotes-filter-new"]');
@@ -107,7 +107,8 @@ test.describe.serial("M — Dashboard & navigation", () => {
       .locator('[data-testid="header-settings"]')
       .waitFor({ state: "visible", timeout: 30000 });
 
-    await tap(page, "tab-customers");
+    await tap(page, "tab-more");
+    await page.getByText("Customers", { exact: true }).click();
     await page
       .locator('[data-testid="customers-search"]')
       .waitFor({ state: "visible", timeout: 30000 });
@@ -115,7 +116,7 @@ test.describe.serial("M — Dashboard & navigation", () => {
       .locator('[data-testid="header-settings"]')
       .waitFor({ state: "visible", timeout: 30000 });
 
-    await tap(page, "tab-calendar");
+    await tap(page, "tab-jobs");
     await page
       .locator('[data-testid="calendar-more"]')
       .waitFor({ state: "visible", timeout: 30000 });
@@ -125,7 +126,8 @@ test.describe.serial("M — Dashboard & navigation", () => {
       .waitFor({ state: "visible", timeout: 20000 });
 
     // C18: the messages tab exists and lands on the inbox.
-    await tap(page, "tab-messages");
+    await tap(page, "tab-more");
+    await page.getByText("Messages", { exact: true }).click();
     await page
       .locator('[data-testid="new-message-button"]')
       .waitFor({ state: "visible", timeout: 30000 });

@@ -60,7 +60,7 @@ function InvoiceDetail({ id }: { id: string }) {
       })
       .catch((err) => {
         if (cancelled || err instanceof SessionExpiredError) return
-        setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+        setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
         setStatus('error')
       })
     return () => {
@@ -110,7 +110,7 @@ function InvoiceDetail({ id }: { id: string }) {
 
         {paymentReturning && unpaid && (
           <p role="status" className="mt-[var(--space-md)] border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-white">
-            Thank you — your payment is being confirmed. This page will show the invoice as paid
+            Thank you - your payment is being confirmed. This page will show the invoice as paid
             shortly.
           </p>
         )}
@@ -165,7 +165,7 @@ function InvoiceDetail({ id }: { id: string }) {
 
         {invoice.status === 'paid' && (
           <p className="mt-[var(--space-xl)] border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-white">
-            This invoice is paid — thank you.
+            This invoice is paid - thank you.
           </p>
         )}
 
@@ -174,7 +174,7 @@ function InvoiceDetail({ id }: { id: string }) {
             {invoice.payment_url ? (
               <>
                 <p className="text-[14px] leading-relaxed">
-                  Pay securely online by card — you'll get a receipt from our payment provider.
+                  Pay securely online by card - you'll get a receipt from our payment provider.
                 </p>
                 <a
                   href={invoice.payment_url}
@@ -198,13 +198,13 @@ function InvoiceDetail({ id }: { id: string }) {
             ) : (
               <>
                 {/* No card-payment URL (tenant not on Stripe Connect or the
-                    invoice opted out) — the invoice email carries no pay link
+                    invoice opted out) - the invoice email carries no pay link
                     either, so point at bank transfer / phone instead. */}
                 {invoice.payment_details ? (
                   <BankTransferDetails invoice={invoice} businessName={config.name} />
                 ) : (
                   <p className="text-[14px] leading-relaxed">
-                    Card payment isn't available for this invoice — contact {config.name} to pay
+                    Card payment isn't available for this invoice - contact {config.name} to pay
                     another way.
                   </p>
                 )}
@@ -225,7 +225,7 @@ function InvoiceDetail({ id }: { id: string }) {
 export default function PortalInvoiceDetail() {
   const { config } = usePortal()
   const { id = '' } = useParams()
-  usePageMeta(`Your invoice — ${config.name}`, `Invoice from ${config.name}.`)
+  usePageMeta(`Your invoice - ${config.name}`, `Invoice from ${config.name}.`)
   return (
     <PortalShell>
       <p className="mb-[var(--space-sm)] text-[13px]">

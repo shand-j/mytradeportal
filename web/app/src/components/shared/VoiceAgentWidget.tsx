@@ -16,45 +16,45 @@ interface VoiceCall {
 
 const mockCalls: VoiceCall[] = [
   {
-    id: 'call-001', caller: 'Emma Wilson', phone: '07700 900789', duration: '5m 48s', outcome: 'Quote booked — EV Charger', quoteGenerated: true, quoteValue: 2304, date: '2025-06-19', time: '10:32',
+    id: 'call-001', caller: 'Emma Wilson', phone: '07700 900789', duration: '5m 48s', outcome: 'Quote booked - EV Charger', quoteGenerated: true, quoteValue: 2304, date: '2025-06-19', time: '10:32',
     transcript: [
-      'AI: "Hello, you\'ve reached Watts Electrical. I\'m your AI assistant. How can I help?"',
+      'Assistant: "Hello, you\'ve reached Watts Electrical. I\'m your call assistant. How can I help?"',
       'Customer: "Hi, I need a charger for my Tesla."',
-      'AI: "Great choice. For a Tesla Model 3, I\'d recommend a 7kW unit installed at £1,920 plus VAT. That includes the charger, cabling, and DNO notification."',
+      'Assistant: "Great choice. For a Tesla Model 3, I\'d recommend a 7kW unit installed at £1,920 plus VAT. That includes the charger, cabling, and DNO notification."',
       'Customer: "That sounds good. When can you do it?"',
-      'AI: "We have availability next Tuesday or Thursday. Would you like me to schedule a survey?"',
+      'Assistant: "We have availability next Tuesday or Thursday. Would you like me to schedule a survey?"',
       'Customer: "Thursday please."',
-      'AI: "Perfect. I\'ve booked you in for Thursday 25th at 10am. Your quote reference is Q-2025-0040."',
+      'Assistant: "Perfect. I\'ve booked you in for Thursday 25th at 10am. Your quote reference is Q-2025-0040."',
     ],
   },
   {
     id: 'call-002', caller: 'David Smith', phone: '07700 900456', duration: '3m 12s', outcome: 'Emergency callout booked', quoteGenerated: false, quoteValue: null, date: '2025-06-18', time: '08:15',
     transcript: [
-      'AI: "Hello, you\'ve reached Watts Electrical. I\'m your AI assistant. How can I help?"',
+      'Assistant: "Hello, you\'ve reached Watts Electrical. I\'m your call assistant. How can I help?"',
       'Customer: "My power keeps tripping. Kitchen sockets are dead."',
-      'AI: "That sounds like an RCD fault. I can book an emergency callout for today. Our rate is £150 callout plus £75 per hour."',
+      'Assistant: "That sounds like an RCD fault. I can book an emergency callout for today. Our rate is £150 callout plus £75 per hour."',
       'Customer: "Yes please, ASAP."',
-      'AI: "I\'ve booked Raj for 2pm today. He\'ll bring RCBO replacements. Reference J-2025-0010."',
+      'Assistant: "I\'ve booked Raj for 2pm today. He\'ll bring RCBO replacements. Reference J-2025-0010."',
     ],
   },
   {
     id: 'call-003', caller: 'Sarah Johnson', phone: '07700 900123', duration: '4m 32s', outcome: 'Full rewire quote refined', quoteGenerated: true, quoteValue: 10404, date: '2025-06-15', time: '09:45',
     transcript: [
-      'AI: "Hi Sarah, I see you received our quote for the full rewire at £10,404. How can I help?"',
+      'Assistant: "Hi Sarah, I see you received our quote for the full rewire at £10,404. How can I help?"',
       'Customer: "Can we add a few more downlights in the kitchen?"',
-      'AI: "Adding 6 extra fire-rated LED downlights in the kitchen would be £210 plus VAT. Your revised total would be £10,656. Shall I update the quote?"',
+      'Assistant: "Adding 6 extra fire-rated LED downlights in the kitchen would be £210 plus VAT. Your revised total would be £10,656. Shall I update the quote?"',
       'Customer: "Yes, and can we start a week earlier?"',
-      'AI: "Let me check... we can start June 28th. Updated quote Q-2025-0042 on its way to your email."',
+      'Assistant: "Let me check... we can start June 28th. Updated quote Q-2025-0042 on its way to your email."',
     ],
   },
   {
-    id: 'call-004', caller: 'Unknown', phone: '020 7946 0555', duration: '2m 08s', outcome: 'General enquiry — passed to Tom', quoteGenerated: false, quoteValue: null, date: '2025-06-17', time: '14:22',
+    id: 'call-004', caller: 'Unknown', phone: '020 7946 0555', duration: '2m 08s', outcome: 'General enquiry - passed to Tom', quoteGenerated: false, quoteValue: null, date: '2025-06-17', time: '14:22',
     transcript: [
-      'AI: "Hello, Watts Electrical. How can I help?"',
+      'Assistant: "Hello, Watts Electrical. How can I help?"',
       'Customer: "I need a quote for a commercial building. 3-phase supply."',
-      'AI: "For commercial 3-phase work, I\'ll need to pass you to Tom. He\'ll call you back within the hour. Can I take your details?"',
+      'Assistant: "For commercial 3-phase work, I\'ll need to pass you to Tom. He\'ll call you back within the hour. Can I take your details?"',
       'Customer: "Yes, it\'s Mark from Apex Property."',
-      'AI: "Thank you Mark. Tom will call you on 020 7946 0555 shortly."',
+      'Assistant: "Thank you Mark. Tom will call you on 020 7946 0555 shortly."',
     ],
   },
 ];
@@ -87,13 +87,13 @@ export function VoiceAgentWidget() {
         onClick={() => setIsOpen(true)}
         className="fixed bottom-6 right-6 z-[300] w-14 h-14 rounded-full bg-[#D4650A] text-white shadow-lg hover:shadow-xl hover:scale-105 transition-all flex items-center justify-center group"
         title="Voice Agent"
-        aria-label="Open Voice AI Agent"
+        aria-label="Open Call Assistant"
         aria-expanded={isOpen}
       >
         <Phone className="w-6 h-6" />
         <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#16A34A] rounded-full border-2 border-[#F8F7F4]" />
         <span className="absolute right-full mr-3 px-2.5 py-1.5 bg-[#1C1917] text-white text-xs font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-          Voice AI Agent
+          Call Assistant
         </span>
       </button>
     );
@@ -108,12 +108,12 @@ export function VoiceAgentWidget() {
             <Phone className="w-4 h-4 text-white" />
           </div>
           <div>
-            <div className="text-sm font-semibold text-white">Voice AI Agent</div>
+            <div className="text-sm font-semibold text-white">Call Assistant</div>
             <div className="text-[11px] text-[#A8A29E] flex items-center gap-1">
               {isCallActive ? (
-                <><span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" /> Live Call — {formatTime(callTimer)}</>
+                <><span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" /> Live Call - {formatTime(callTimer)}</>
               ) : (
-                <><span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" /> Online — 4 calls today</>
+                <><span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" /> Online - 4 calls today</>
               )}
             </div>
           </div>
@@ -205,7 +205,7 @@ function CallDetailView({ call, onBack }: { call: VoiceCall; onBack: () => void 
       <h4 className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#78716C] mb-2">Transcript</h4>
       <div className="space-y-2">
         {call.transcript.map((line, i) => (
-          <div key={i} className={`text-sm p-2.5 rounded-lg ${line.startsWith('AI:') ? 'bg-[#F5F3FF] text-[#1C1917]' : 'bg-[#F5F4F0] text-[#57534E]'}`}>
+          <div key={i} className={`text-sm p-2.5 rounded-lg ${line.startsWith('Assistant:') ? 'bg-[#F5F3FF] text-[#1C1917]' : 'bg-[#F5F4F0] text-[#57534E]'}`}>
             {line}
           </div>
         ))}
@@ -221,7 +221,7 @@ function NewCallView({ onStartCall }: { onStartCall: () => void }) {
         <Zap className="w-8 h-8 text-[#16A34A]" />
       </div>
       <h3 className="text-base font-semibold text-[#1C1917] mb-1">Start Voice Call</h3>
-      <p className="text-sm text-[#78716C] mb-6 max-w-[260px]">Simulate an inbound customer call. The AI agent will handle the conversation and generate a quote.</p>
+      <p className="text-sm text-[#78716C] mb-6 max-w-[260px]">Try an example customer call. The call assistant will answer questions and draft a quote.</p>
       <button
         onClick={onStartCall}
         aria-label="Simulate inbound call"
@@ -250,7 +250,7 @@ function LiveCallView({ timer, isListening, setIsListening, onEnd }: {
   timer: number; isListening: boolean; setIsListening: (v: boolean) => void; onEnd: () => void;
 }) {
   const [messages, setMessages] = useState([
-    { speaker: 'ai' as const, text: 'Hello, you\'ve reached Watts Electrical. I\'m your AI assistant. How can I help you today?' },
+    { speaker: 'ai' as const, text: 'Hello, you\'ve reached Watts Electrical. I\'m your call assistant. How can I help you today?' },
     { speaker: 'customer' as const, text: 'Hi, I\'m looking for a quote for a full rewire on my 3-bed house.' },
     { speaker: 'ai' as const, text: 'I can certainly help with that. For a 3-bedroom property, our full rewire typically starts at £8,670 plus VAT. This includes a new consumer unit, LED downlights, socket outlets, and full certification. Would you like me to generate a detailed quote?' },
   ]);

@@ -4,15 +4,10 @@ import Footer from '../sections/Footer'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { isPortalMode } from '../portal/host'
 
-/**
- * Fair-use policy — AI is included on every plan with no counting. A generous
- * monthly threshold exists purely to stop abuse, and no account is ever hard
- * limited without a human review and a conversation first.
- */
 export default function FairUse() {
   usePageMeta(
-    'Fair-use policy — My Trade Portal',
-    'AI is included on every My Trade Portal plan with no credits and no counting — our fair-use policy exists only to stop abuse.',
+    'Fair-use policy | My Trade Portal',
+    'The quote generator is included on every My Trade Portal plan. Our fair-use policy exists only to stop abuse.',
   )
 
   const portal = isPortalMode()
@@ -27,33 +22,31 @@ export default function FairUse() {
             Fair-use policy
           </h1>
           <p className="mt-[var(--space-md)] text-[15px] leading-[1.75] text-[var(--muted)]">
-            The short version: use the AI as much as your work needs. Almost
-            nobody will ever brush against this policy.
+            The short version: use the quote tools as much as your work needs.
+            Almost nobody will ever brush against this policy.
           </p>
 
           <div className="mt-[var(--space-lg)] space-y-[var(--space-lg)] text-[14.5px] leading-[1.75]">
             <div>
               <h2 className="font-display text-[15px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
-                AI is included on every plan
+                Included on every plan
               </h2>
               <p className="mt-[var(--space-xs)]">
-                Every plan — Sole Trader, Pro, and Team — comes with AI built
-                in. There are no credits to buy, no tokens to top up, and no
-                meter running in the background. Quote, chat, and analyse
-                photos as much as the job needs.
+                Sole Trader, Pro and Team all include the quote generator. There
+                are no credits to buy, nothing to top up and no charge per quote.
+                Quote, chat and check photos as much as the job needs.
               </p>
             </div>
 
             <div>
               <h2 className="font-display text-[15px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
-                Why a threshold exists at all
+                Why is there a limit?
               </h2>
               <p className="mt-[var(--space-xs)]">
-                Each business gets a generous allowance — around 500 AI
-                actions a month — purely to stop abuse: scripted scraping,
-                reselling access, that sort of thing. It&apos;s set far above
-                what even the busiest firm uses in a normal month, so genuine
-                users will never notice it.
+                Each business gets a generous monthly allowance, around 500 uses
+                of the quote and customer tools. This only exists to stop abuse,
+                such as automatically copying our service or reselling access.
+                It is far above what even the busiest firm normally uses.
               </p>
             </div>
 
@@ -62,11 +55,10 @@ export default function FairUse() {
                 We&apos;ll always talk to you first
               </h2>
               <p className="mt-[var(--space-xs)]">
-                If your account ever goes past that threshold, we&apos;ll
-                always talk to you before limiting anything. There is never a
-                hard block without a human reviewing your account first — and
-                if it turns out you just had a monster month, we&apos;ll sort
-                something out, not switch you off.
+                If your account ever goes past that allowance, we&apos;ll always
+                talk to you before limiting anything. A real person will review
+                your account first. If you just had a monster month, we&apos;ll
+                sort something out rather than switch you off.
               </p>
             </div>
 
@@ -75,8 +67,8 @@ export default function FairUse() {
                 Questions?
               </h2>
               <p className="mt-[var(--space-xs)]">
-                If you think your workload might be unusual, just ask us —
-                we&apos;d rather hear about it than have you worry about it.
+                If you think your workload might be unusual, just ask us.
+                We&apos;d rather hear about it than have you worry about it.
               </p>
             </div>
           </div>

@@ -12,7 +12,7 @@ export function TopBar() {
   const setNotificationOpen = useUiStore(s => s.setNotificationOpen);
   const { data: featureFlags } = useFeatureFlags();
   const location = useLocation();
-  // Voice AI is not yet implemented; the button stays hidden until the
+  // Call assistant is not yet implemented; the button stays hidden until the
   // `voice_ai_insights` feature flag is enabled in Railway.
   const voiceAiEnabled = featureFlags?.voiceAiInsights === true;
   const [notifications] = useState<Notification[]>([]);
@@ -57,7 +57,7 @@ export function TopBar() {
           <RefreshCw className="w-[18px] h-[18px]" />
         </button>
         {voiceAiEnabled && (
-        <button className="h-9 w-9 flex items-center justify-center rounded-lg text-[#7C3AED] hover:bg-[#F5F3FF] transition-colors relative" title="Voice AI Agent">
+        <button className="h-9 w-9 flex items-center justify-center rounded-lg text-[#7C3AED] hover:bg-[#F5F3FF] transition-colors relative" title="Call Assistant">
           <Phone className="w-[18px] h-[18px]" />
           <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#16A34A]" />
         </button>

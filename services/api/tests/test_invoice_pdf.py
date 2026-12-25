@@ -65,7 +65,7 @@ async def test_invoice_pdf_endpoint_returns_valid_pdf(client: AsyncClient) -> No
 
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "application/pdf"
-    assert "attachment" in response.headers.get("content-disposition", "")
+    assert response.headers["content-disposition"] == 'inline; filename="INV-PDF-001.pdf"'
     body = response.content
     assert body.startswith(b"%PDF-"), body[:8]
     assert b"%%EOF" in body[-1024:]

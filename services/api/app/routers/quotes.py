@@ -26,6 +26,7 @@ from app.ai_quality import (
     finalize_draft_feedback,
 )
 from app.ai_telemetry import (
+    FEATURE_INTAKE_SUMMARY,
     FEATURE_MEDIA_OBSERVATION,
     FEATURE_QUOTE_DRAFT,
     FEATURE_QUOTE_REFINE,
@@ -76,6 +77,7 @@ from app.rag import (
     generate_quote_from_prompt,
     resolve_refine_route,
     search_cost_items_with_status,
+    summarise_forwarded_messages,
     validate_generated_quote,
 )
 from app.rag.errors import LLMProviderError, public_llm_error
@@ -98,6 +100,8 @@ from app.routers.jobs import (
 )
 from app.routers.public_docs import issue_document_token, public_document_url
 from app.schemas import (
+    ForwardedMessagesSummaryRead,
+    ForwardedMessagesSummaryRequest,
     InvoiceRead,
     JobConvertRequest,
     JobRead,
@@ -1656,11 +1660,18 @@ async def _append_chat_context(
     return description + "\n" + "\n".join(chat_parts)
 
 
+class QuoteGenerationError(HTTPException):
+    def __init__(self, detail: Any, quote_id: UUID | None = None) -> None:
+        super().__init__(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=detail)
+        self.quote_id = quote_id
+
+
 async def _generate_quote_impl(
     data: QuoteGenerateRequest,
     tenant: TenantDep,
     current_user: CurrentUserDep,
     db: DbDep,
+    preserve_failed_draft: bool = False,
 ) -> QuoteRead:
     """Shared implementation for the quote-generation routes.
 
@@ -1751,6 +1762,20 @@ async def _generate_quote_impl(
                 "again or build the quote manually."
             )
     except RuntimeError as exc:
+        failed_quote_id: UUID | None = None
+        if preserve_failed_draft:
+            extra_data = quote.extra_data or {}
+            rag = extra_data.get("rag")
+            rag_data = rag if isinstance(rag, dict) else {}
+            quote.extra_data = {
+                **extra_data,
+                "rag": {**rag_data, "generation_status": "failed"},
+            }
+            if quote_request is not None:
+                quote.quote_request_id = quote_request.id
+            db.add(quote)
+            await db.commit()
+            failed_quote_id = quote.id
         if isinstance(exc, LLMProviderError):
             detail = public_llm_error(exc)
         elif "did not return any line items" in str(exc):
@@ -1763,10 +1788,7 @@ async def _generate_quote_impl(
                 "code": "llm_unavailable",
                 "reason": "The AI service is temporarily unavailable. Please try again.",
             }
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=detail,
-        ) from exc
+        raise QuoteGenerationError(detail, failed_quote_id) from exc
 
     # Round the (freshly calculated) total up when the tenant enabled it.
     apply_quote_rounding(quote, tenant.settings)
@@ -1866,6 +1888,38 @@ async def generate_quote_async(
 
     background_tasks.add_task(generate_quote_async_worker, tenant.id, data)
     return QuoteGenerateAsyncResponse(status="generating", quote_request_id=data.quote_request_id)
+
+
+@router.post("/summarise-messages", response_model=ForwardedMessagesSummaryRead)
+@limiter.limit("20/minute", key_func=tenant_key)
+async def summarise_messages(
+    request: Request,
+    data: ForwardedMessagesSummaryRequest,
+    tenant: TenantDep,
+    current_user: CurrentUserDep,
+    db: DbDep,
+    allowance: AiAllowanceDep,
+) -> ForwardedMessagesSummaryRead:
+    """Turn forwarded customer messages into an editable job description."""
+    await set_tenant_in_session(db, tenant.id)
+    try:
+        description = await summarise_forwarded_messages(
+            data.messages,
+            telemetry=AiCallContext(
+                feature=FEATURE_INTAKE_SUMMARY,
+                db=db,
+                tenant_id=tenant.id,
+                user_id=current_user.id if current_user is not None else None,
+            ),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not summarise the messages. Please try again or write the job description yourself.",
+        ) from exc
+    return ForwardedMessagesSummaryRead(description=description)
 
 
 @router.post("/generate-boq", status_code=status.HTTP_501_NOT_IMPLEMENTED)

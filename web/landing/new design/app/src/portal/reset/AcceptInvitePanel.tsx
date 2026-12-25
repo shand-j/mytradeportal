@@ -10,12 +10,12 @@ const MIN_PASSWORD_LENGTH = 8
 
 /**
  * Team-invite acceptance panel on the marketing /accept-invite page. Unlike
- * the reset flow there is no inspect step — the API confirms the account
+ * the reset flow there is no inspect step - the API confirms the account
  * email after the password is saved.
  */
 export function AcceptInvitePanel() {
   usePageMeta(
-    'Accept your invite — My Trade Portal',
+    'Accept your invite - My Trade Portal',
     'Set a password to activate your My Trade Portal team account.',
   )
 
@@ -43,7 +43,7 @@ export function AcceptInvitePanel() {
       setStatus('success')
       window.history.replaceState(null, '', window.location.pathname)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+      setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
       setStatus('ready')
     }
   }
@@ -140,7 +140,7 @@ export function AcceptInvitePanel() {
       {status === 'success' && (
         <div className="mt-[var(--space-lg)]" role="status">
           <p className="border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-white">
-            Your account is ready — log in as {email}.
+            Your account is ready - log in as {email}.
           </p>
           <p className="mt-[var(--space-md)] text-[14.5px] leading-relaxed">
             Open the My Trade Portal app and log in with this email address and your new

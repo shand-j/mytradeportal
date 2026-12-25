@@ -6,8 +6,8 @@
  * serve the marketing site. The slug comes from the first hostname label,
  * with two dev overrides (highest priority first):
  *
- *   1. `?slug=<slug>` query param — e.g. http://localhost:3000/?slug=demo
- *   2. VITE_PORTAL_SLUG env var — forces portal mode for a whole dev server
+ *   1. `?slug=<slug>` query param - e.g. http://localhost:3000/?slug=demo
+ *   2. VITE_PORTAL_SLUG env var - forces portal mode for a whole dev server
  */
 
 const BASE_DOMAIN: string = import.meta.env.VITE_PORTAL_BASE_DOMAIN ?? 'mytradeportal.co.uk'
@@ -54,7 +54,7 @@ export function isPortalMode(): boolean {
 }
 
 /**
- * Absolute URL for a tenant's portal, preserving the current protocol/port —
+ * Absolute URL for a tenant's portal, preserving the current protocol/port -
  * used by the 6-digit code box to bounce www visitors onto their
  * electrician's subdomain.
  */
@@ -66,7 +66,7 @@ export function portalUrlForSlug(slug: string): string {
   } else if (hostname === BASE_DOMAIN || hostname === `www.${BASE_DOMAIN}`) {
     host = `${slug}.${BASE_DOMAIN}`
   } else {
-    // Already on a subdomain (or an unrecognised host) — swap the first label.
+    // Already on a subdomain (or an unrecognised host) - swap the first label.
     host = hostname.replace(/^[^.]+/, slug)
   }
   return `${protocol}//${host}${port ? `:${port}` : ''}/`

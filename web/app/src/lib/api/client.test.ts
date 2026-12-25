@@ -220,7 +220,7 @@ describe('apiRequest', () => {
     });
 
     it('omits the tenant header when no user is in the store', async () => {
-      // Anonymous request — backend falls back to subdomain resolution.
+      // Anonymous request - backend falls back to subdomain resolution.
       mockFetch.mockResolvedValueOnce({
         ok: true,
         status: 200,

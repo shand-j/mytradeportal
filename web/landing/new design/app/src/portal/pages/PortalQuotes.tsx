@@ -24,7 +24,7 @@ function QuotesList() {
       })
       .catch((err) => {
         if (cancelled || err instanceof SessionExpiredError) return
-        setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+        setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
         setStatus('error')
       })
     return () => {
@@ -72,7 +72,7 @@ function QuotesList() {
 
 export default function PortalQuotes() {
   const { config } = usePortal()
-  usePageMeta(`Your quotes — ${config.name}`, `Quotes from ${config.name}.`)
+  usePageMeta(`Your quotes - ${config.name}`, `Quotes from ${config.name}.`)
   return (
     <PortalShell>
       <p className="spec-label text-[var(--muted)]">Your quotes</p>

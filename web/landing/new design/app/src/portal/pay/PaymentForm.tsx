@@ -27,10 +27,10 @@ export function PaymentForm({
       confirmParams: { return_url: returnUrl },
     })
     // Reaching here means the payment failed without a redirect (declined
-    // card, validation error) — success navigates away to the return_url.
+    // card, validation error) - success navigates away to the return_url.
     setProcessing(false)
     setPaymentError(
-      error.message ?? 'Your payment could not be processed — check your details and try again.',
+      error.message ?? 'Your payment could not be processed - check your details and try again.',
     )
   }
 
@@ -53,7 +53,7 @@ export function PaymentForm({
         {processing ? 'Processing…' : submitLabel}
       </button>
       <p className="mt-[var(--space-sm)] text-center text-[12.5px] text-[var(--muted)]">
-        Secured by Stripe — your card details never touch our servers.
+        Secured by Stripe - your card details never touch our servers.
       </p>
     </form>
   )

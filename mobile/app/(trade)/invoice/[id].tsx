@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { InvoiceDetailScreen } from "../../../src/screens/trade/InvoiceDetailScreen";
 import {
+  downloadInvoicePdf,
   UpdateInvoiceInput,
   useInvoice,
   useMarkInvoicePaid,
@@ -40,6 +41,7 @@ export default function InvoiceDetailRoute() {
       invoice={realInvoice}
       onClose={() => router.back()}
       onViewRevenue={() => router.push("/(trade)/analytics")}
+      onViewPdf={() => downloadInvoicePdf(realInvoice.id)}
       onMarkPaid={() => markPaid.mutateAsync(realInvoice.id).then(() => undefined)}
       markingPaid={markPaid.isPending}
       onSendInvoice={() => sendInvoice.mutateAsync(realInvoice.id).then(() => undefined)}

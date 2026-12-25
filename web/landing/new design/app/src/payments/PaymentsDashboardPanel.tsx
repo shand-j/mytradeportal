@@ -38,7 +38,7 @@ function saveSession(session: TradeSession | null): void {
 
 export function PaymentsDashboardPanel() {
   usePageMeta(
-    'Stripe activity — My Trade Portal',
+    'Stripe activity - My Trade Portal',
     'View your Stripe balance, payouts and account requirements from My Trade Portal.',
   )
   const [session, setSession] = useState<TradeSession | null>(() => loadSession())
@@ -78,7 +78,7 @@ function LoginView({ onSignedIn }: { onSignedIn: (session: TradeSession) => void
       onSignedIn(await loginTrade(email.trim(), password))
     } catch (err) {
       setError(
-        err instanceof SubscribeApiError ? err.message : 'Something went wrong — please try again.',
+        err instanceof SubscribeApiError ? err.message : 'Something went wrong - please try again.',
       )
       setSubmitting(false)
     }
@@ -167,7 +167,7 @@ function DashboardView({
       setError(
         err instanceof SubscribeApiError
           ? err.message
-          : 'Stripe activity could not be loaded — check your connection and try again.',
+          : 'Stripe activity could not be loaded - check your connection and try again.',
       )
     }
   }, [onSessionExpired, session])
@@ -187,7 +187,7 @@ function DashboardView({
         setError(
           err instanceof SubscribeApiError
             ? err.message
-            : 'Stripe activity could not be loaded — check your connection and try again.',
+            : 'Stripe activity could not be loaded - check your connection and try again.',
         )
       })
     return () => {

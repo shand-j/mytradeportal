@@ -1,13 +1,13 @@
 const STEPS = [
   {
     n: '1.0',
-    title: 'Create account',
-    body: 'Choose your plan and create your account in the app. No paperwork, no tech jargon.',
+    title: 'Set up your business',
+    body: 'Add your business details and choose the work you take on. No paperwork and no fuss.',
   },
   {
     n: '2.0',
-    title: 'Onboard your business',
-    body: 'Guided setup: your details, logo, brand colour, services and qualifications. Done in a couple of minutes.',
+    title: 'Make it yours',
+    body: 'Add your logo, colours and qualifications. Your customers see your business, not ours.',
   },
   {
     n: '3.0',
@@ -25,8 +25,8 @@ export default function HowItWorks() {
             Up and running in 5 minutes.
           </h2>
           <p className="reveal max-w-[38ch] self-end text-[15.5px] leading-[1.75] text-[var(--muted)] md:col-span-4 md:col-start-9" style={{ ['--i' as string]: 1 }}>
-            No coding. No developer accounts. No waiting on us — create account,
-            onboard your business, share your code, and you're taking quotes.
+            No complicated setup. Add your details, make it look like your business,
+            share your code and you’re ready to take quote requests.
           </p>
         </div>
 
