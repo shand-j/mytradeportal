@@ -300,12 +300,6 @@ export default defineRailway(() => {
       // Auto-applies a 100% recurring discount to every checkout while set;
       // unset to charge full price once the beta closes.
       PADDLE_BETA_DISCOUNT_ID: preserve(),
-      // StoreKit signed-payload verification. Set the numeric app id, real
-      // subscription group id, and Production environment before launch.
-      APPLE_BUNDLE_ID: "com.mytradeportal.mobile",
-      APPLE_APPLE_ID: preserve(),
-      APPLE_ENVIRONMENT: "Sandbox",
-      APPLE_SUBSCRIPTION_GROUP_ID: preserve(),
       // Stripe Connect (ADR-003): customer → tradie invoice card payments via
       // Express destination charges. Paddle stays subscription-only. Blank
       // defaults; set once in the Railway dashboard, preserved across applies.

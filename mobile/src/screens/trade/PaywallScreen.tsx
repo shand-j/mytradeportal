@@ -9,6 +9,7 @@ import {
   isSubscriptionActive,
   PLAN_DISPLAY_NAMES,
   resolvePlanKey,
+  useEntitlement,
   useSubscription,
 } from "../../api/billing";
 import { useAuth } from "../../contexts/AuthContext";
@@ -26,7 +27,8 @@ export function PaywallScreen() {
   const { logout } = useAuth();
   const { setBusiness } = useBusiness();
   const { data: subscription } = useSubscription({ pollWhileInactive: true });
-  const { data: featureFlags } = useFeatureFlags();
+  const { data: serverEntitlement } = useEntitlement({ pollWhileInactive: true });
+  const { data: featureFlags, isLoading: featureFlagsLoading } = useFeatureFlags();
   const paddleBillingEnabled = featureFlags?.paddleBilling === true;
   const { allowExternalPurchase } = useSteeringFlag();
   const products = useSubscriptionStore((state) => state.products);
@@ -38,22 +40,24 @@ export function PaywallScreen() {
   const restorePurchases = useSubscriptionStore((state) => state.restorePurchases);
   const manageSubscriptions = useSubscriptionStore((state) => state.manageSubscriptions);
 
-  const effectiveSubscription = subscription ?? activeEntitlement;
-  const planKey = effectiveSubscription?.planKey ?? "pro";
-  const tierKey = effectiveSubscription ? resolvePlanKey(planKey) : undefined;
+  const entitlement = serverEntitlement === undefined ? activeEntitlement : serverEntitlement;
+  const hasBillingRecord = Boolean(subscription || entitlement);
+  const planKey = entitlement?.plan ?? subscription?.planKey ?? "pro";
+  const tierKey = hasBillingRecord ? resolvePlanKey(planKey) : undefined;
   const planName = tierKey ? PLAN_DISPLAY_NAMES[tierKey] : undefined;
-  const active = isSubscriptionActive(effectiveSubscription);
+  const active = entitlement ? entitlement.isActive : isSubscriptionActive(subscription);
   const trialExpired =
-    effectiveSubscription?.status === "trial_expired" ||
-    (effectiveSubscription?.status === "trialing" &&
-      effectiveSubscription.trialEndsAt != null &&
-      new Date(effectiveSubscription.trialEndsAt).getTime() <= Date.now());
+    subscription?.status === "trial_expired" ||
+    (subscription?.status === "trialing" &&
+      subscription.trialEndsAt != null &&
+      new Date(subscription.trialEndsAt).getTime() <= Date.now());
 
   useEffect(() => {
     void loadProducts();
   }, [loadProducts]);
 
   useEffect(() => {
+    if (featureFlagsLoading) return;
     if (!paddleBillingEnabled) {
       setRequired(false);
       router.replace("/(trade)/dashboard");
@@ -63,7 +67,7 @@ export function PaywallScreen() {
       setRequired(false);
       router.replace("/(trade)/dashboard");
     }
-  }, [active, paddleBillingEnabled, router, setRequired]);
+  }, [active, featureFlagsLoading, paddleBillingEnabled, router, setRequired]);
 
   const signInAgain = () => {
     setBusiness(null);
@@ -82,7 +86,7 @@ export function PaywallScreen() {
             {trialExpired ? "Your free trial has ended" : "Choose your plan"}
           </Text>
           <Text variant="body" color="secondary" align="center">
-            {effectiveSubscription
+            {hasBillingRecord
               ? `Your ${planName ?? "current"} plan is not active. Subscribe with your Apple account to keep using My Trade Portal.`
               : "Unlock quotes, jobs, invoicing, and your customer portal with a My Trade Portal subscription."}
           </Text>

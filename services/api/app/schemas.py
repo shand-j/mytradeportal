@@ -1276,10 +1276,6 @@ class BillingPlanChangeCreate(BaseModel):
     interval: Literal["month", "year"] = "month"
 
 
-class BillingEntitlementAcknowledge(BaseModel):
-    signed_transaction: str = Field(min_length=32, max_length=20_000)
-
-
 class SubscriptionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -1288,9 +1284,6 @@ class SubscriptionRead(BaseModel):
     status: str
     paddle_subscription_id: str | None
     paddle_customer_id: str | None
-    provider: Literal["paddle", "storekit"]
-    storekit_product_id: str | None
-    storekit_auto_renew_status: bool | None
     trial_ends_at: datetime | None
     current_period_start: datetime | None
     current_period_end: datetime | None

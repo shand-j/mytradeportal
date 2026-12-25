@@ -1,10 +1,10 @@
 import { create } from "zustand";
 import type { Purchase } from "expo-iap";
 import {
-  acknowledgeStoreKitEntitlement,
+  getEntitlement,
   resolvePlanKey,
   type BillingPlanKey,
-  type SubscriptionRead,
+  type EntitlementRead,
 } from "../api/billing";
 import { ApiError } from "../lib/apiClient";
 import { queryClient } from "../lib/queryClient";
@@ -25,21 +25,21 @@ import { tokenStorage } from "../lib/tokenStorage";
 
 export type SubscriptionState = {
   products: StoreKitProduct[];
-  activeEntitlement: SubscriptionRead | null;
+  activeEntitlement: EntitlementRead | null;
   loading: boolean;
   error: string | null;
   purchasedPlan: BillingPlanKey | null;
   initialize: () => void;
   loadProducts: () => Promise<void>;
-  purchase: (productId: string) => Promise<SubscriptionRead | null>;
-  restorePurchases: () => Promise<SubscriptionRead | null>;
+  purchase: (productId: string) => Promise<EntitlementRead | null>;
+  restorePurchases: () => Promise<EntitlementRead | null>;
   manageSubscriptions: () => Promise<void>;
   clearError: () => void;
 };
 
 let listenersInstalled = false;
 let connection: Promise<void> | null = null;
-const acknowledgements = new Map<string, Promise<SubscriptionRead>>();
+const acknowledgements = new Map<string, Promise<EntitlementRead | null>>();
 
 function errorMessage(error: unknown): string {
   if (isStoreKitCancellation(error)) return "";
@@ -58,29 +58,52 @@ async function ensureConnection(): Promise<void> {
   return connection;
 }
 
+const ENTITLEMENT_POLL_ATTEMPTS = 15;
+const ENTITLEMENT_POLL_INTERVAL_MS = 1000;
+
+async function waitForAppStoreEntitlement(productId: string): Promise<EntitlementRead | null> {
+  for (let attempt = 0; attempt < ENTITLEMENT_POLL_ATTEMPTS; attempt += 1) {
+    const entitlement = await getEntitlement();
+    if (
+      entitlement?.channel === "app_store" &&
+      entitlement.productId === productId &&
+      entitlement.isActive
+    ) {
+      return entitlement;
+    }
+    if (attempt < ENTITLEMENT_POLL_ATTEMPTS - 1) {
+      await new Promise((resolve) => setTimeout(resolve, ENTITLEMENT_POLL_INTERVAL_MS));
+    }
+  }
+  return null;
+}
+
 export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
-  const acknowledge = (purchase: Purchase): Promise<SubscriptionRead> => {
+  const acknowledge = (purchase: Purchase): Promise<EntitlementRead | null> => {
     const key = purchase.transactionId || purchase.id;
     const existing = acknowledgements.get(key);
     if (existing) return existing;
     const task = (async () => {
-      if (!purchase.purchaseToken) throw new Error("The App Store transaction is incomplete.");
-      const entitlement = await acknowledgeStoreKitEntitlement(purchase.purchaseToken);
+      const entitlement = await waitForAppStoreEntitlement(purchase.productId);
+      if (!entitlement) return null;
       await finishStoreKitPurchase(purchase);
       set({
         activeEntitlement: entitlement,
-        purchasedPlan: resolvePlanKey(entitlement.planKey),
+        purchasedPlan: resolvePlanKey(entitlement.plan),
         error: null,
       });
-      await queryClient.invalidateQueries({ queryKey: ["billing", "subscription"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["billing", "entitlement"] }),
+        queryClient.invalidateQueries({ queryKey: ["billing", "subscription"] }),
+      ]);
       return entitlement;
     })().finally(() => acknowledgements.delete(key));
     acknowledgements.set(key, task);
     return task;
   };
 
-  const acknowledgeAll = async (purchases: Purchase[]): Promise<SubscriptionRead | null> => {
-    let entitlement: SubscriptionRead | null = null;
+  const acknowledgeAll = async (purchases: Purchase[]): Promise<EntitlementRead | null> => {
+    let entitlement: EntitlementRead | null = null;
     for (const purchase of purchases) {
       if (!storeKitProductDefinition(purchase.productId)) continue;
       entitlement = await acknowledge(purchase);
@@ -130,7 +153,13 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         if (!tenantId) throw new Error("Sign in to your business before subscribing.");
         const purchases = await requestStoreKitPurchase(productId, tenantId);
         const entitlement = await acknowledgeAll(purchases);
-        set({ loading: false });
+        set({
+          loading: false,
+          error:
+            purchases.length > 0 && !entitlement
+              ? "Your purchase is being confirmed by the App Store. It will unlock automatically when confirmation arrives."
+              : null,
+        });
         return entitlement;
       } catch (error) {
         set({ loading: false, error: errorMessage(error) });
@@ -162,7 +191,10 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         await ensureConnection();
         const purchases = await openStoreKitSubscriptionManagement();
         await acknowledgeAll(purchases);
-        await queryClient.invalidateQueries({ queryKey: ["billing", "subscription"] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["billing", "entitlement"] }),
+          queryClient.invalidateQueries({ queryKey: ["billing", "subscription"] }),
+        ]);
         set({ loading: false });
       } catch (error) {
         set({ loading: false, error: errorMessage(error) });

@@ -6,8 +6,8 @@ every tier. There is no quantity or overage logic anywhere in this module;
 the subscription read model exposes the plan's seat count and current usage
 so clients can gate team-only UI. The 14-day trial is handled by Paddle /
 ``app.trial``. This module owns the checkout-URL creation and the
-subscription read model; Paddle mutations arrive via webhooks, while StoreKit
-entitlements are verified here and updated by App Store server notifications.
+subscription read model; state mutations happen exclusively via webhooks
+(:mod:`app.routers.webhooks`).
 """
 
 import os
@@ -46,15 +46,8 @@ from app.routers.webhooks import _upsert_subscription
 from app.schemas import (
     BillingCheckoutCreate,
     BillingCheckoutRead,
-    BillingEntitlementAcknowledge,
     BillingPlanChangeCreate,
     SubscriptionRead,
-)
-from app.storekit import (
-    StoreKitConfigurationError,
-    StoreKitValidationError,
-    apply_storekit_transaction,
-    verify_storekit_transaction,
 )
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
@@ -575,66 +568,8 @@ async def _subscription_read(db: AsyncSession, sub: Subscription) -> Subscriptio
             **sub.__dict__,
             "seats": plan.seats,
             "seats_in_use": await seats_in_use(db, sub.tenant_id),
-            "provider": "storekit" if sub.storekit_original_transaction_id else "paddle",
         }
     )
-
-
-@router.post("/entitlement/acknowledge")
-async def acknowledge_storekit_entitlement(
-    data: BillingEntitlementAcknowledge,
-    tenant: TenantDep,
-    current_user: CurrentUserDep,
-    db: DbDep,
-) -> SubscriptionRead:
-    """Verify a StoreKit 2 transaction and bind its entitlement to this tenant."""
-    if current_user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
-        )
-    try:
-        transaction = verify_storekit_transaction(data.signed_transaction)
-        if transaction.appAccountToken != tenant.id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="This App Store purchase belongs to a different business",
-            )
-        if (
-            settings.apple_subscription_group_id
-            and transaction.subscriptionGroupIdentifier != settings.apple_subscription_group_id
-        ):
-            raise StoreKitValidationError("Unexpected App Store subscription group")
-        await set_tenant_in_session(db, tenant.id)
-        subscription = await db.scalar(
-            select(Subscription).where(Subscription.tenant_id == tenant.id)
-        )
-        if subscription is None:
-            subscription = Subscription(tenant_id=tenant.id, plan_key="pro")
-            db.add(subscription)
-            await db.flush()
-        apply_storekit_transaction(subscription, transaction)
-        await db.commit()
-        await db.refresh(subscription)
-    except StoreKitConfigurationError as exc:
-        logger.error("storekit_verification_not_configured", error=str(exc))
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="App Store verification is not configured",
-        ) from exc
-    except StoreKitValidationError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
-
-    logger.info(
-        "storekit_entitlement_acknowledged",
-        tenant_id=str(tenant.id),
-        product_id=subscription.storekit_product_id,
-        original_transaction_id=subscription.storekit_original_transaction_id,
-    )
-    return await _subscription_read(db, subscription)
 
 
 @router.get("/subscription")
@@ -729,9 +664,4 @@ def is_subscription_active(subscription: Subscription | None) -> bool:
         )
     if subscription.trial_ends_at is not None and subscription.status == "trialing":
         return subscription.trial_ends_at > datetime.utcnow()
-    if (
-        subscription.storekit_original_transaction_id
-        and subscription.current_period_end is not None
-    ):
-        return subscription.current_period_end > datetime.utcnow()
     return True

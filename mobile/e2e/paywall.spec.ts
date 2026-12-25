@@ -80,15 +80,17 @@ test.describe("Paywall — billing enforcement (DEFECT-013/014)", () => {
 });
 
 
-const STOREKIT_SUBSCRIPTION = {
-  ...CANCELED_SUBSCRIPTION,
+const APP_STORE_ENTITLEMENT = {
+  plan: "pro",
+  channel: "app_store",
+  product_id: "com.mytradeportal.launch.pro_monthly",
+  subscription_id: "e2e-original-transaction",
   status: "active",
-  provider: "storekit",
-  storekit_product_id: "com.mytradeportal.launch.pro_monthly",
-  storekit_auto_renew_status: true,
-  current_period_start: "2026-12-01T00:00:00Z",
-  current_period_end: "2027-01-01T00:00:00Z",
+  is_active: true,
+  expires_at: "2027-01-01T00:00:00Z",
+  started_at: "2026-12-01T00:00:00Z",
   canceled_at: null,
+  updated_at: "2026-12-01T00:00:00Z",
 };
 
 test.describe("Paywall — mocked StoreKit and region steering", () => {
@@ -115,6 +117,7 @@ test.describe("Paywall — mocked StoreKit and region steering", () => {
       })
     );
     await page.route("**/billing/subscription", json(200, CANCELED_SUBSCRIPTION));
+    await page.route("**/billing/entitlement", json(200, null));
     await loginAsTradeOwner(page, tenant);
     await page.goto("/paywall");
     await page.getByTestId("paywall-products").waitFor({ state: "visible" });
@@ -160,33 +163,22 @@ test.describe("Paywall — mocked StoreKit and region steering", () => {
     await expect(page.getByTestId("paywall-external-purchase")).toBeVisible();
   });
 
-  test("restores through the mocked store and acknowledges the signed transaction", async ({
+  test("restores through the mocked store and waits for the server entitlement", async ({
     page,
   }) => {
-    let subscription: Record<string, unknown> = CANCELED_SUBSCRIPTION;
-    const acknowledgedPayloads: Array<{ signed_transaction?: string }> = [];
+    let entitlementReads = 0;
     await openPaywall(page, "GB");
-    await page.route("**/billing/subscription", (route) =>
-      route.fulfill({
+    await page.route("**/billing/entitlement", (route) => {
+      entitlementReads += 1;
+      return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(subscription),
-      })
-    );
-    await page.route("**/billing/entitlement/acknowledge", async (route) => {
-      acknowledgedPayloads.push(route.request().postDataJSON());
-      subscription = STOREKIT_SUBSCRIPTION;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(STOREKIT_SUBSCRIPTION),
+        body: JSON.stringify(entitlementReads >= 2 ? APP_STORE_ENTITLEMENT : null),
       });
     });
 
     await tap(page, "paywall-restore");
     await page.waitForURL(/dashboard/, { timeout: 60000 });
-    expect(acknowledgedPayloads[0]?.signed_transaction).toBe(
-      "e2e-signed-transaction-not-a-real-purchase"
-    );
+    expect(entitlementReads).toBeGreaterThanOrEqual(2);
   });
 });

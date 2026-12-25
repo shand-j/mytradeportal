@@ -5,7 +5,7 @@ import { Header } from "../../src/components/ui/Header";
 import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
 import { SubscriptionCard } from "../../src/components/trade/SubscriptionCard";
-import { useSubscription } from "../../src/api/billing";
+import { useEntitlement, useSubscription } from "../../src/api/billing";
 import { PlanPaymentStep } from "../../src/screens/onboarding/steps/PlanPaymentStep";
 
 /**
@@ -16,22 +16,23 @@ import { PlanPaymentStep } from "../../src/screens/onboarding/steps/PlanPaymentS
 export default function BillingRoute() {
   const router = useRouter();
   const { data: subscription, isLoading } = useSubscription();
+  const { data: entitlement, isLoading: entitlementLoading } = useEntitlement();
 
   return (
     <Screen>
       <Header title="Subscription" onBack={() => router.back()} />
       <View className="flex-1 pt-2">
-        {isLoading ? (
+        {isLoading || entitlementLoading ? (
           <Text variant="body" color="secondary">
             Loading your subscription…
           </Text>
-        ) : subscription ? (
+        ) : subscription || entitlement ? (
           <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
             <View className="gap-4 pb-6">
               <Text variant="title" weight="bold">
                 Your subscription
               </Text>
-              <SubscriptionCard subscription={subscription} />
+              <SubscriptionCard subscription={subscription ?? null} entitlement={entitlement} />
               <Button testID="billing-done" title="Done" onPress={() => router.back()} />
             </View>
           </ScrollView>

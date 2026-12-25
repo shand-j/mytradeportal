@@ -7,7 +7,7 @@ import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusiness } from "../../theme/ThemeProvider";
-import { useSubscription } from "../../api/billing";
+import { useEntitlement, useSubscription } from "../../api/billing";
 import { api, ApiError } from "../../lib/apiClient";
 import { openCalendarSubscription } from "../../api/calendar";
 import { config } from "../../lib/config";
@@ -20,15 +20,16 @@ import { useSteeringFlag } from "../../hooks/useSteeringFlag";
 function SubscriptionSection() {
   const router = useRouter();
   const { data, isLoading } = useSubscription();
+  const { data: entitlement, isLoading: entitlementLoading } = useEntitlement();
   const { data: featureFlags } = useFeatureFlags();
   const { allowExternalPurchase } = useSteeringFlag();
   const paddleBillingEnabled = featureFlags?.paddleBilling === true;
 
-  if (isLoading) {
+  if (isLoading || entitlementLoading) {
     return null;
   }
 
-  if (!data) {
+  if (!data && !entitlement) {
     return (
       <View className="rounded-2xl bg-slate-100 p-4 gap-2">
         <Text variant="body" weight="semibold">
@@ -65,7 +66,7 @@ function SubscriptionSection() {
     );
   }
 
-  return <SubscriptionCard subscription={data} />;
+  return <SubscriptionCard subscription={data ?? null} entitlement={entitlement} />;
 }
 
 export function SettingsScreen() {

@@ -78,9 +78,6 @@ export type SubscriptionRead = {
   status: "incomplete" | "trialing" | "trial_expired" | "active" | "past_due" | "paused" | "canceled";
   paddleSubscriptionId: string | null;
   paddleCustomerId: string | null;
-  provider?: "paddle" | "storekit";
-  storekitProductId?: string | null;
-  storekitAutoRenewStatus?: boolean | null;
   trialEndsAt: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
@@ -113,17 +110,32 @@ export function isSubscriptionActive(subscription: SubscriptionRead | null | und
   if (subscription.status === "trialing" && subscription.trialEndsAt) {
     return new Date(subscription.trialEndsAt).getTime() > Date.now();
   }
-  if (subscription.provider === "storekit" && subscription.currentPeriodEnd) {
-    return new Date(subscription.currentPeriodEnd).getTime() > Date.now();
-  }
   return true;
 }
 
-export async function acknowledgeStoreKitEntitlement(
-  signedTransaction: string
-): Promise<SubscriptionRead> {
-  return api.post<SubscriptionRead>("/billing/entitlement/acknowledge", {
-    signedTransaction,
+export type EntitlementRead = {
+  plan: string;
+  channel: "paddle" | "app_store";
+  productId: string;
+  subscriptionId: string;
+  status: "active" | "canceled" | "expired" | "grace" | "refunded" | "billing_retry";
+  isActive: boolean;
+  expiresAt: string | null;
+  startedAt: string | null;
+  canceledAt: string | null;
+  updatedAt: string;
+};
+
+export async function getEntitlement(): Promise<EntitlementRead | null> {
+  return api.get<EntitlementRead | null>("/billing/entitlement");
+}
+
+export function useEntitlement(options?: { pollWhileInactive?: boolean }) {
+  return useQuery({
+    queryKey: ["billing", "entitlement"],
+    queryFn: getEntitlement,
+    refetchInterval: (query) =>
+      options?.pollWhileInactive && !query.state.data?.isActive ? 3000 : false,
   });
 }
 

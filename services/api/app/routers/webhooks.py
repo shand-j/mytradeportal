@@ -29,14 +29,6 @@ from app.feature_flags import paddle_billing_enabled
 from app.models import Invoice, Payment, ProcessedWebhook, Quote, Subscription
 from app.paddle_client import parse_webhook_event, verify_webhook_signature
 from app.plans import PLAN_CATALOG, resolve_plan_key
-from app.storekit import (
-    StoreKitConfigurationError,
-    StoreKitValidationError,
-    apply_storekit_transaction,
-    verify_storekit_notification,
-    verify_storekit_renewal_info,
-    verify_storekit_transaction,
-)
 
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 logger = structlog.get_logger("api.webhooks")
@@ -301,100 +293,4 @@ async def paddle_webhook(
         # transaction. The episode guard keeps it to one email per episode.
         await maybe_start_dunning(event_data.get("subscription_id"))
 
-    return {"status": "ok"}
-
-
-@router.post("/appstore")
-async def appstore_webhook(request: Request) -> dict[str, str]:
-    """Apply App Store Server Notifications V2 after Apple JWS verification."""
-    body = await request.json()
-    signed_payload = body.get("signedPayload") if isinstance(body, dict) else None
-    if not isinstance(signed_payload, str):
-        raise HTTPException(status_code=400, detail="signedPayload is required")
-    try:
-        notification = verify_storekit_notification(signed_payload)
-        if notification.data is None or notification.data.signedTransactionInfo is None:
-            return {"status": "ignored"}
-        transaction = verify_storekit_transaction(notification.data.signedTransactionInfo)
-        renewal = (
-            verify_storekit_renewal_info(notification.data.signedRenewalInfo)
-            if notification.data.signedRenewalInfo
-            else None
-        )
-    except StoreKitConfigurationError as exc:
-        logger.error("storekit_notification_not_configured", error=str(exc))
-        raise HTTPException(
-            status_code=503, detail="App Store verification is not configured"
-        ) from exc
-    except StoreKitValidationError as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-
-    async with AsyncSession(engine) as session:
-        if notification.notificationUUID:
-            session.add(
-                ProcessedWebhook(
-                    provider="appstore",
-                    event_id=notification.notificationUUID,
-                    event_type=notification.rawNotificationType,
-                )
-            )
-            try:
-                await session.flush()
-            except IntegrityError:
-                await session.rollback()
-                return {"status": "duplicate"}
-
-        subscription = None
-        if transaction.originalTransactionId:
-            subscription = await session.scalar(
-                select(Subscription).where(
-                    Subscription.storekit_original_transaction_id
-                    == transaction.originalTransactionId
-                )
-            )
-        if subscription is None and transaction.appAccountToken is not None:
-            subscription = await session.scalar(
-                select(Subscription).where(Subscription.tenant_id == transaction.appAccountToken)
-            )
-            if subscription is None:
-                subscription = Subscription(
-                    tenant_id=transaction.appAccountToken,
-                    plan_key="pro",
-                )
-                session.add(subscription)
-                await session.flush()
-        if subscription is None:
-            await session.commit()
-            return {"status": "ignored"}
-
-        apply_storekit_transaction(subscription, transaction)
-        if renewal is not None and renewal.rawAutoRenewStatus is not None:
-            auto_renew = renewal.rawAutoRenewStatus == 1
-            subscription.storekit_auto_renew_status = auto_renew
-            subscription.scheduled_change_action = None if auto_renew else "cancel"
-            subscription.scheduled_change_at = (
-                None if auto_renew else subscription.current_period_end
-            )
-            if renewal.autoRenewProductId:
-                from app.storekit import STOREKIT_PRODUCT_PLANS
-
-                next_plan = STOREKIT_PRODUCT_PLANS.get(renewal.autoRenewProductId)
-                if next_plan and auto_renew:
-                    subscription.provider_payload = {
-                        **(subscription.provider_payload or {}),
-                        "storekit_next_plan": next_plan,
-                    }
-        if notification.rawNotificationType == "DID_FAIL_TO_RENEW":
-            subscription.status = "past_due"
-        elif notification.rawNotificationType in {"EXPIRED", "REFUND", "REVOKE"}:
-            subscription.status = "canceled"
-            subscription.canceled_at = subscription.canceled_at or datetime.utcnow()
-        await session.commit()
-
-    logger.info(
-        "storekit_notification_applied",
-        notification_type=notification.rawNotificationType,
-        notification_uuid=notification.notificationUUID,
-        original_transaction_id=transaction.originalTransactionId,
-    )
     return {"status": "ok"}

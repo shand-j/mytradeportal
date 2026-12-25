@@ -137,8 +137,9 @@ The app uses `expo-iap` (StoreKit 2) for products, purchases, restore, storefron
 country, and Apple's subscription-management sheet. `expo-in-app-purchases` was
 not used because its StoreKit 1 API does not expose the storefront data required
 for region-gated steering. Purchase listeners are installed once in
-`app/_layout.tsx`; `src/store/subscriptionStore.ts` verifies every transaction
-with `POST /billing/entitlement/acknowledge` before finishing it.
+`app/_layout.tsx`; `src/store/subscriptionStore.ts` polls the reviewed
+`GET /billing/entitlement` read model until the App Store Server Notification
+has activated the matching product, then finishes the transaction.
 
 `MyTradePortal.storekit` is a local-only catalog with six placeholder products in
 `com.mytradeportal.launch.subscriptions`. Select it in the Xcode scheme under
@@ -152,15 +153,14 @@ group ID in all of these locations:
 - `mobile/MyTradePortal.storekit`
 - `mobile/app.json` (`extra.storeKit`)
 - `mobile/src/lib/storekitProducts.ts`
-- `services/api/app/storekit.py` (`STOREKIT_PRODUCT_PLANS`)
+- the API's `APP_STORE_PRODUCT_PLAN_MAP` from the server entitlement change
 
 Create matching auto-renewable products in App Store Connect and configure their
-real prices and introductory offers. Set `APPLE_SUBSCRIPTION_GROUP_ID` to the
-App Store Connect group identifier. Configure `APPLE_BUNDLE_ID`,
-`APPLE_APPLE_ID`, and `APPLE_ENVIRONMENT=Production` on the API; use `Sandbox`
-for sandbox testing. Point App Store Server Notifications V2 at
-`POST https://api.mytradeportal.co.uk/webhooks/appstore`. The checked-in Apple
-Root CA G3 certificate is Apple's public verification certificate, not a secret.
+real prices and introductory offers. Configure App Store Server Notifications V2
+to send the tenant UUID as `appAccountToken` and point notifications at
+`POST https://api.mytradeportal.co.uk/webhooks/app-store`. The server entitlement
+change owns JWS verification and persistence; this app only reads the resulting
+`GET /billing/entitlement` response.
 
 External web checkout is shown only for a US storefront. The Railway Signal
 `uk_external_purchase_steering` can additionally enable it for the UK; it never
@@ -171,11 +171,11 @@ must not be set in native builds.
 
 ```bash
 pnpm test:unit
-EXPO_PUBLIC_STOREKIT_MOCK=true pnpm test:e2e -- paywall.spec.ts
+EXPO_PUBLIC_STOREKIT_MOCK=true pnpm test:e2e paywall.spec.ts
 ```
 
 The mocked E2E store never calls native purchase APIs or creates a real
-transaction. Its acknowledgement request is intercepted by Playwright.
+transaction. Its entitlement reads are intercepted by Playwright.
 
 ## Structure
 

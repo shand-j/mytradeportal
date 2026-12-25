@@ -37,7 +37,6 @@ dependencies = [
     "fpdf2>=2.7.0",
     "aiosmtplib>=3.0.0",
     "paddle-python-sdk>=1.14.0",
-    "app-store-server-library>=4.0.0,<5",
     # Stripe Connect (customer → tradie invoice payments; Paddle stays
     # subscription-only). Pinned like the other SDKs: minor floor only.
     "stripe>=10.0.0",
