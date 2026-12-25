@@ -6,6 +6,7 @@ import {
   type BillingPlanKey,
   type EntitlementRead,
 } from "../api/billing";
+import { findAppStorePurchaseEntitlement } from "../lib/entitlements";
 import { ApiError } from "../lib/apiClient";
 import { queryClient } from "../lib/queryClient";
 import {
@@ -64,12 +65,9 @@ const ENTITLEMENT_POLL_INTERVAL_MS = 1000;
 async function waitForAppStoreEntitlement(productId: string): Promise<EntitlementRead | null> {
   for (let attempt = 0; attempt < ENTITLEMENT_POLL_ATTEMPTS; attempt += 1) {
     const entitlement = await getEntitlement();
-    if (
-      entitlement?.channel === "app_store" &&
-      entitlement.productId === productId &&
-      entitlement.isActive
-    ) {
-      return entitlement;
+    const appStoreEntitlement = findAppStorePurchaseEntitlement(entitlement, productId);
+    if (appStoreEntitlement) {
+      return appStoreEntitlement;
     }
     if (attempt < ENTITLEMENT_POLL_ATTEMPTS - 1) {
       await new Promise((resolve) => setTimeout(resolve, ENTITLEMENT_POLL_INTERVAL_MS));

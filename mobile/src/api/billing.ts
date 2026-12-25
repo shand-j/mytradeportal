@@ -113,17 +113,25 @@ export function isSubscriptionActive(subscription: SubscriptionRead | null | und
   return true;
 }
 
-export type EntitlementRead = {
+export type EntitlementChannelRead = {
   plan: string;
   channel: "paddle" | "app_store";
   productId: string;
   subscriptionId: string;
   status: "active" | "canceled" | "expired" | "grace" | "refunded" | "billing_retry";
   isActive: boolean;
+  autoRenewEnabled?: boolean | null;
   expiresAt: string | null;
   startedAt: string | null;
   canceledAt: string | null;
+  localAccessRevokedAt?: string | null;
+  cancellationPendingAt?: string | null;
+  providerError?: string | null;
   updatedAt: string;
+};
+
+export type EntitlementRead = EntitlementChannelRead & {
+  channels?: EntitlementChannelRead[];
 };
 
 export async function getEntitlement(): Promise<EntitlementRead | null> {
