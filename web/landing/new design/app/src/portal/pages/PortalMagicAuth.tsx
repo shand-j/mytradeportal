@@ -9,14 +9,14 @@ import { saveSession } from '../session'
 type Status = 'consuming' | 'invalid' | 'sending' | 'sent'
 
 /**
- * /auth/magic — consumes a magic-link token (?token=…&next=/quotes/{id}),
+ * /auth/magic - consumes a magic-link token (?token=…&next=/quotes/{id}),
  * stores the portal session and redirects. Expired/invalid tokens land on a
- * "this link has expired — email me a new one" state. Claim links
+ * "this link has expired - email me a new one" state. Claim links
  * (next=/claim) forward the token so the claim form can exchange it.
  */
 export default function PortalMagicAuth() {
   const { slug, config } = usePortal()
-  usePageMeta(`Sign in — ${config.name}`, `Sign in to your ${config.name} customer portal.`)
+  usePageMeta(`Sign in - ${config.name}`, `Sign in to your ${config.name} customer portal.`)
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const [status, setStatus] = useState<Status>(() =>
@@ -27,7 +27,7 @@ export default function PortalMagicAuth() {
 
   const next = (() => {
     const target = searchParams.get('next') ?? '/quotes'
-    // Only allow same-origin paths — never an open redirect.
+    // Only allow same-origin paths - never an open redirect.
     return target.startsWith('/') && !target.startsWith('//') ? target : '/quotes'
   })()
 
@@ -78,14 +78,14 @@ export default function PortalMagicAuth() {
         {status === 'sent' ? (
           <div className="mt-[var(--space-lg)]" role="status">
             <p className="border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-white">
-              Check your inbox — we've emailed you a new sign-in link.
+              Check your inbox - we've emailed you a new sign-in link.
             </p>
           </div>
         ) : (
           status !== 'consuming' && (
             <div className="mt-[var(--space-lg)]">
               <p className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-4 text-[14px] leading-relaxed" role="alert">
-                This link has expired or has already been used. Magic links are single-use — we'll
+                This link has expired or has already been used. Magic links are single-use - we'll
                 email you a fresh one.
               </p>
               <form onSubmit={handleResend} className="mt-[var(--space-md)] space-y-[var(--space-sm)]">

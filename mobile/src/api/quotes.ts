@@ -147,6 +147,13 @@ export type GenerateQuoteAsyncAck = {
   quoteRequestId: string | null;
 };
 
+export async function summariseForwardedMessages(messages: string[]): Promise<string> {
+  const response = await api.post<{ description: string }>("/quotes/summarise-messages", {
+    messages,
+  });
+  return response.description;
+}
+
 /**
  * Kick off AI quote generation in the background (POST /quotes/generate-async,
  * 202 Accepted). The backend emits a quote_ready/quote_failed notification

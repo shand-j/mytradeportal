@@ -88,12 +88,19 @@ class EmailAvailabilityRead(BaseModel):
     available: bool
 
 
+class TenantSlugAvailabilityRead(BaseModel):
+    slug: str
+    available: bool
+    reason: str | None = None
+
+
 class TenantUpdate(BaseModel):
     # Accept both snake_case (what the mobile app sends) and camelCase
     # aliases (legacy web client) for every field.
     model_config = ConfigDict(populate_by_name=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
+    slug: str | None = Field(default=None, min_length=2, max_length=63)
     settings: dict[str, Any] | None = None
 
     # Business details
@@ -745,6 +752,23 @@ class QuoteUpdate(BaseModel):
         return _finite_decimal(value, field="numeric field")
 
 
+class ForwardedMessagesSummaryRequest(BaseModel):
+    messages: list[str] = Field(min_length=1, max_length=20)
+
+    @model_validator(mode="after")
+    def _validate_messages(self) -> "ForwardedMessagesSummaryRequest":
+        self.messages = [message.strip() for message in self.messages if message.strip()]
+        if not self.messages:
+            raise ValueError("At least one non-empty message is required")
+        if sum(len(message) for message in self.messages) > 50_000:
+            raise ValueError("Forwarded messages must total 50,000 characters or fewer")
+        return self
+
+
+class ForwardedMessagesSummaryRead(BaseModel):
+    description: str
+
+
 class QuoteGenerateRequest(BaseModel):
     contact_id: UUID | None = None
     # When set, generate from an existing lead: the description, contact and
@@ -1234,6 +1258,50 @@ class PaymentRead(BaseModel):
     provider_checkout_id: str | None
     paid_at: datetime | None
     created_at: datetime
+
+
+# ---------------------------------------------------------------------------
+# Accounting integrations (Xero / QuickBooks Online)
+# ---------------------------------------------------------------------------
+
+
+class AccountingProviderRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    provider: str
+    status: str
+    connected: bool
+    provider_account_id: str | None
+    provider_account_name: str | None
+    scope: str | None
+    last_sync_at: datetime | None
+    last_sync_status: str | None
+    last_sync_error: str | None
+
+
+class AccountingAuthorizeRead(BaseModel):
+    authorization_url: str
+    state: str
+
+
+class AccountingSyncResultRead(BaseModel):
+    status: str
+    provider: str
+    summary: dict[str, object]
+    last_sync_at: datetime | None
+    last_sync_error: str | None
+
+
+class AccountingMappingRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    tenant_id: UUID
+    provider: str
+    local_id: UUID
+    provider_id: str | None
+    created_at: datetime
+    updated_at: datetime
 
 
 class PaddleCheckoutCreate(BaseModel):

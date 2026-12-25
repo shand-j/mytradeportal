@@ -74,7 +74,7 @@ describe('Sidebar', () => {
     renderWithProviders(<Sidebar />);
 
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
-    expect(screen.getByText('AI Insights')).toBeInTheDocument();
+    expect(screen.getByText('Business Insights')).toBeInTheDocument();
     expect(screen.getByText('Settings')).toBeInTheDocument();
     expect(screen.getByText('Alice Admin')).toBeInTheDocument();
   });
@@ -85,7 +85,7 @@ describe('Sidebar', () => {
 
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
     expect(screen.getByText('Jobs')).toBeInTheDocument();
-    expect(screen.queryByText('AI Insights')).not.toBeInTheDocument();
+    expect(screen.queryByText('Business Insights')).not.toBeInTheDocument();
     expect(screen.queryByText('Settings')).not.toBeInTheDocument();
     expect(screen.getByText('Tom Technician')).toBeInTheDocument();
   });

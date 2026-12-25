@@ -2,7 +2,7 @@
  * Password-reset client for the landing site's /reset-password page.
  *
  * Base URL comes from VITE_API_URL (falling back to VITE_DEMO_API_URL, which
- * points at the same API origin). When both are empty, calls go same-origin —
+ * points at the same API origin). When both are empty, calls go same-origin -
  * pair that with a dev proxy or a same-origin gateway in front of the API.
  * The API must allow this origin in CORS (ALLOWED_ORIGINS).
  */
@@ -43,11 +43,11 @@ async function parseError(res: Response): Promise<never> {
   try {
     detail = extractDetail(await res.json())
   } catch {
-    // non-JSON error body — fall through to the status-based message
+    // non-JSON error body - fall through to the status-based message
   }
   if (res.status === 400) throw new ResetApiError(detail || 'Invalid or expired token', 400)
-  if (res.status === 429) throw new ResetApiError('Too many attempts — try again later.', 429)
-  throw new ResetApiError(detail || 'Something went wrong — please try again.', res.status)
+  if (res.status === 429) throw new ResetApiError('Too many attempts - try again later.', 429)
+  throw new ResetApiError(detail || 'Something went wrong - please try again.', res.status)
 }
 
 /** Look up the account behind a reset token. Does not consume the token. */

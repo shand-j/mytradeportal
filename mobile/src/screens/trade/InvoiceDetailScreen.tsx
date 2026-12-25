@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { WebView } from "react-native-webview";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiInvoice, ApiInvoiceLineItem, UpdateInvoiceInput } from "../../api/invoices";
 import { Button } from "../../components/ui/Button";
 import { Header } from "../../components/ui/Header";
@@ -38,6 +40,8 @@ export type InvoiceDetailScreenProps = {
   invoice: Invoice;
   onClose: () => void;
   onViewRevenue?: () => void;
+  /** Download the authenticated PDF and return a local/object URL to display. */
+  onViewPdf?: () => Promise<string>;
   /** When provided (connected mode), called to persist payment on the backend. */
   onMarkPaid?: () => Promise<void>;
   markingPaid?: boolean;
@@ -83,6 +87,7 @@ export function InvoiceDetailScreen({
   invoice,
   onClose,
   onViewRevenue,
+  onViewPdf,
   onMarkPaid,
   markingPaid,
   onSendInvoice,
@@ -113,6 +118,28 @@ export function InvoiceDetailScreen({
   const [editError, setEditError] = useState<string | null>(null);
   /** Latest total from the PATCH response, shown until the refetch lands. */
   const [savedTotal, setSavedTotal] = useState<number | null>(null);
+  const [pdfUri, setPdfUri] = useState<string | null>(null);
+  const [loadingPdf, setLoadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
+
+  const viewPdf = async () => {
+    if (!onViewPdf) return;
+    setPdfError(null);
+    setLoadingPdf(true);
+    try {
+      const uri = await onViewPdf();
+      if (Platform.OS === "web") {
+        await Linking.openURL(uri);
+      } else {
+        setPdfUri(uri);
+      }
+    } catch (err) {
+      setPdfError(errorMessage(err, "Couldn't load the invoice PDF. Please try again."));
+    } finally {
+      setLoadingPdf(false);
+    }
+  };
 
   const isPaid = status === "paid";
   const isSent = status === "sent";
@@ -500,6 +527,13 @@ export function InvoiceDetailScreen({
       </ScrollView>
 
       <View style={styles.footer}>
+        {pdfError && (
+          <View className="rounded-2xl bg-amber-50 p-3">
+            <Text testID="invoice-pdf-error" variant="caption" color="warning">
+              {pdfError}
+            </Text>
+          </View>
+        )}
         {sendError && (
           <View className="rounded-2xl bg-amber-50 p-3">
             <Text testID="invoice-send-error" variant="caption" color="warning">
@@ -513,6 +547,15 @@ export function InvoiceDetailScreen({
               {refundError}
             </Text>
           </View>
+        )}
+        {onViewPdf && !editing && (
+          <Button
+            testID="invoice-view-pdf"
+            title={loadingPdf ? "Loading PDF…" : "View PDF"}
+            variant="outline"
+            disabled={loadingPdf}
+            onPress={() => void viewPdf()}
+          />
         )}
         {editing ? (
           <>
@@ -606,6 +649,28 @@ export function InvoiceDetailScreen({
           </>
         )}
       </View>
+      <Modal visible={!!pdfUri} animationType="slide" onRequestClose={() => setPdfUri(null)}>
+        <View
+          style={[
+            styles.pdfViewer,
+            {
+              paddingTop: insets.top,
+              paddingLeft: insets.left,
+              paddingRight: insets.right,
+            },
+          ]}
+        >
+          <Header title="Invoice PDF" onBack={() => setPdfUri(null)} />
+          {pdfUri && (
+            <WebView
+              source={{ uri: pdfUri }}
+              originWhitelist={["*"]}
+              allowFileAccess
+              style={styles.pdfViewer}
+            />
+          )}
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -679,5 +744,8 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderTopWidth: 1,
     borderTopColor: "#E5E7EB",
+  },
+  pdfViewer: {
+    flex: 1,
   },
 });

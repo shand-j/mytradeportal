@@ -4,17 +4,17 @@ import PhoneFrame from '../components/PhoneFrame'
 const SIDES = [
   {
     video: '/assets/customer.mp4',
-    label: 'Recording 01 — customer side',
+    label: 'Recording 01 - customer side',
     title: 'They request. In two minutes.',
-    body: 'Your customer enters your code, describes the job, picks a day — and it lands in your leads with photos, not a vague text. Track quotes and appointments without a single phone call.',
-    points: ['Property profile & photos up front', 'Picks from your real availability', 'Tracks quotes and bookings in one place'],
+    body: 'Your customer enters your code, describes the job, picks a day - and it lands in your leads with photos, not a vague text. Track quotes and appointments without a single phone call.',
+    points: ['Property details & photos up front', 'Picks from your real availability', 'Tracks quotes and bookings in one place'],
   },
   {
     video: '/assets/electrician.mp4',
-    label: 'Recording 02 — your side',
+    label: 'Recording 02 - your side',
     title: 'You approve. From the van.',
-    body: 'Leads arrive with an estimate attached. The AI drafts the quote — line items, VAT, confidence score — you tweak the numbers, tap update, done. Chat, calendar and job sheets live behind the same login.',
-    points: ['AI-drafted quotes you approve', 'Quick-request chat, not phone tag', 'Job sheet with access notes on the day'],
+    body: 'New enquiries arrive with the job details and an estimate attached. Check the quote, tweak the numbers, tap update, done. Messages, calendar and job sheets are all in the same place.',
+    points: ['Draft quotes you check and approve', 'Quick requests, not phone tag', 'Job sheet with access notes on the day'],
   },
 ]
 
@@ -46,7 +46,7 @@ export default function VideoDemo() {
             One job, both sides of the app.
           </h2>
           <p className="reveal mt-[var(--space-md)] text-[15.5px] leading-[1.75] text-[var(--paper-on-dark-muted)]" style={{ ['--i' as string]: 1 }}>
-            Real screen recordings from the native iOS app, start to finish. No actors, no mock-ups.
+            Real screen recordings from the iPhone app, start to finish. No actors, no mock-ups.
           </p>
         </div>
 

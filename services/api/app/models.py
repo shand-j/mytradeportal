@@ -1785,3 +1785,122 @@ class EmailFailureAlert(Base):
     purpose: Mapped[str] = mapped_column(String(100), nullable=False)
     error_class: Mapped[str] = mapped_column(String(100), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class AccountingProvider(Base, TimestampMixin):
+    """OAuth connection to an accounting provider (Xero / QuickBooks Online).
+
+    Tokens are encrypted at rest by ``app.accounting.crypto``. One row per
+    (tenant, provider); disconnect deletes the row.
+    """
+
+    __tablename__ = "accounting_providers"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "provider", name="uq_accounting_provider_tenant"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)  # xero | quickbooks
+    status: Mapped[str] = mapped_column(
+        String(50), default="connected", nullable=False
+    )  # connected | disconnected | error
+    encrypted_access_token: Mapped[str] = mapped_column(Text, nullable=False)
+    encrypted_refresh_token: Mapped[str] = mapped_column(Text, nullable=True)
+    access_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    provider_account_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    provider_account_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    scope: Mapped[str | None] = mapped_column(Text, nullable=True)
+    token_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_sync_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    last_sync_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class AccountingContact(Base, TimestampMixin):
+    """Maps a MyTradePortal Contact to a provider Contact/Customer."""
+
+    __tablename__ = "accounting_contacts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "provider", "contact_id", name="uq_accounting_contact_local"),
+        UniqueConstraint(
+            "tenant_id", "provider", "provider_id", name="uq_accounting_contact_remote"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    contact_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("contacts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+
+
+class AccountingInvoice(Base, TimestampMixin):
+    """Maps a MyTradePortal Invoice to a provider Invoice."""
+
+    __tablename__ = "accounting_invoices"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "provider", "invoice_id", name="uq_accounting_invoice_local"),
+        UniqueConstraint(
+            "tenant_id", "provider", "provider_id", name="uq_accounting_invoice_remote"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    invoice_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("invoices.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+
+
+class AccountingPayment(Base, TimestampMixin):
+    """Maps a MyTradePortal Payment to a provider Payment."""
+
+    __tablename__ = "accounting_payments"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "provider", "payment_id", name="uq_accounting_payment_local"),
+        UniqueConstraint(
+            "tenant_id", "provider", "provider_id", name="uq_accounting_payment_remote"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    payment_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("payments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)

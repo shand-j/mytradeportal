@@ -9,7 +9,7 @@
  *
  * The public-config endpoint predates the portal contract and serialises
  * some fields under camelCase aliases (logoUrl, primaryColor,
- * businessServices, contactPhone) — the normaliser below accepts both
+ * businessServices, contactPhone) - the normaliser below accepts both
  * spellings so the portal works against today's API and the contract one.
  */
 
@@ -105,14 +105,14 @@ async function parseError(res: Response): Promise<never> {
   try {
     detail = extractDetail(await res.json())
   } catch {
-    // non-JSON error body — fall through to the status-based message
+    // non-JSON error body - fall through to the status-based message
   }
   if (res.status === 404) throw new PortalApiError(detail || 'Not found.', 404)
-  if (res.status === 429) throw new PortalApiError('Too many attempts — try again in a little while.', 429)
+  if (res.status === 429) throw new PortalApiError('Too many attempts - try again in a little while.', 429)
   if (res.status >= 500) {
-    throw new PortalApiError('Something went wrong — please try again.', res.status)
+    throw new PortalApiError('Something went wrong - please try again.', res.status)
   }
-  throw new PortalApiError(detail || 'Something went wrong — please try again.', res.status)
+  throw new PortalApiError(detail || 'Something went wrong - please try again.', res.status)
 }
 
 export async function fetchPublicConfig(slug: string): Promise<PortalConfig> {
@@ -120,7 +120,7 @@ export async function fetchPublicConfig(slug: string): Promise<PortalConfig> {
   try {
     res = await fetch(`${API_BASE}/businesses/${encodeURIComponent(slug)}/public-config`)
   } catch {
-    throw new PortalApiError('Network error — check your connection and try again.', 0)
+    throw new PortalApiError('Network error - check your connection and try again.', 0)
   }
   if (!res.ok) await parseError(res)
   return normalizeConfig((await res.json()) as Record<string, unknown>)
@@ -132,7 +132,7 @@ export async function fetchPublicConfigByCode(code: string): Promise<PortalConfi
   try {
     res = await fetch(`${API_BASE}/businesses/by-code/${encodeURIComponent(code)}/public-config`)
   } catch {
-    throw new PortalApiError('Network error — check your connection and try again.', 0)
+    throw new PortalApiError('Network error - check your connection and try again.', 0)
   }
   if (!res.ok) await parseError(res)
   return normalizeConfig((await res.json()) as Record<string, unknown>)
@@ -292,7 +292,7 @@ export async function consumeMagicToken(token: string): Promise<MagicAuthRespons
   return (await res.json()) as MagicAuthResponse
 }
 
-/** Always resolves (202 generic) — never reveals whether the email exists. */
+/** Always resolves (202 generic) - never reveals whether the email exists. */
 export async function requestMagicLink(email: string, slug?: string): Promise<void> {
   const res = await fetch(`${API_BASE}/customer/auth/magic/request`, {
     method: 'POST',
@@ -300,7 +300,7 @@ export async function requestMagicLink(email: string, slug?: string): Promise<vo
       'Content-Type': 'application/json',
       // The api resolves the tenant from the Host subdomain, which only works
       // when this bundle is served from a tenant subdomain. Served from the
-      // marketing origin (VITE_API_URL set), Host is the api domain — pin the
+      // marketing origin (VITE_API_URL set), Host is the api domain - pin the
       // tenant explicitly so the right customer gets the link.
       ...(slug ? { 'X-Tenant-Slug': slug } : {}),
     },
@@ -314,7 +314,7 @@ export async function requestMagicLink(email: string, slug?: string): Promise<vo
 /* ------------------------------------------------------------------ */
 
 /**
- * POST /customer/auth/claim — one-shot claim token from the
+ * POST /customer/auth/claim - one-shot claim token from the
  * booking-confirmation email + a new password. On success the token is
  * revoked and the response has the same shape as the magic-link session.
  */

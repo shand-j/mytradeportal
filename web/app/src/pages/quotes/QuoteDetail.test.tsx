@@ -148,7 +148,7 @@ describe('QuoteDetail', () => {
     const manualQuote = mockQuotes.find((q) => !q.aiGenerated)!;
     vi.mocked(hooks.useQuote).mockReturnValue({ data: manualQuote, isLoading: false, error: null });
     renderQuoteDetail(manualQuote.id);
-    expect(screen.queryByText(/review before sending/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/check everything before sending/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /refine quote/i })).not.toBeInTheDocument();
   });
 
@@ -156,7 +156,7 @@ describe('QuoteDetail', () => {
     vi.mocked(hooks.useQuote).mockReturnValue({ data: deterministicQuote, isLoading: false, error: null });
     renderQuoteDetail(deterministicQuote.id);
 
-    expect(screen.getByText(/review before sending/i)).toBeInTheDocument();
+    expect(screen.getByText(/check everything before sending/i)).toBeInTheDocument();
     expect(screen.getByText('87%')).toBeInTheDocument();
     expect(screen.getByText(/no catalogue match/i)).toBeInTheDocument();
     expect(screen.getByText(/Price above typical range/i)).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe('QuoteDetail', () => {
     expect(quoteItemsTable).toBeTruthy();
 
     const quoteTableQueries = within(quoteItemsTable as HTMLTableElement);
-    expect(quoteTableQueries.getAllByLabelText(/ai suggested line/i)).toHaveLength(1);
+    expect(quoteTableQueries.getAllByLabelText(/suggested line/i)).toHaveLength(1);
   });
 
   it('refines an AI quote with instructions', async () => {
@@ -187,7 +187,7 @@ describe('QuoteDetail', () => {
     const refineButton = screen.getByRole('button', { name: /refine quote/i });
     expect(refineButton).toBeDisabled();
 
-    await user.type(screen.getByLabelText(/refine with ai/i), 'Add 2 more sockets');
+    await user.type(screen.getByLabelText(/change the draft/i), 'Add 2 more sockets');
     await user.click(screen.getByRole('button', { name: /refine quote/i }));
 
     expect(mutation.mutate).toHaveBeenCalledWith(

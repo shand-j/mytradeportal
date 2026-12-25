@@ -338,11 +338,17 @@ def run_data_migrations(conn: Connection) -> None:
     # row past trial_ends_at as inactive, but nothing moved the stored status,
     # so the DB (and every client reading it) kept saying "trialing" forever.
     # Mirrors app.trial.expire_lapsed_trials, which sweeps hourly in the API.
+    # beta_comped tenants are skipped so their stored status stays trialing.
     result = conn.execute(
         text(
             "UPDATE subscriptions SET status = 'trial_expired' "
             "WHERE status = 'trialing' "
-            "AND trial_ends_at IS NOT NULL AND trial_ends_at < now()"
+            "AND trial_ends_at IS NOT NULL AND trial_ends_at < now() "
+            "AND NOT EXISTS ("
+            "  SELECT 1 FROM tenants "
+            "  WHERE tenants.id = subscriptions.tenant_id "
+            "  AND tenants.settings->>'beta_comped' = 'true'"
+            ")"
         )
     )
     if result.rowcount:

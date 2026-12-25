@@ -24,7 +24,7 @@ function InvoicesList() {
       })
       .catch((err) => {
         if (cancelled || err instanceof SessionExpiredError) return
-        setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+        setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
         setStatus('error')
       })
     return () => {
@@ -43,7 +43,7 @@ function InvoicesList() {
   if (invoices.length === 0) {
     return (
       <p className="mt-[var(--space-lg)] border-2 border-[var(--rule)] bg-[var(--paper-2)] p-5 text-[14px] leading-relaxed text-[var(--muted)]">
-        No invoices yet — they'll appear here once work has been billed.
+        No invoices yet - they'll appear here once work has been billed.
       </p>
     )
   }
@@ -75,7 +75,7 @@ function InvoicesList() {
 
 export default function PortalInvoices() {
   const { config } = usePortal()
-  usePageMeta(`Your invoices — ${config.name}`, `Invoices from ${config.name}.`)
+  usePageMeta(`Your invoices - ${config.name}`, `Invoices from ${config.name}.`)
   return (
     <PortalShell>
       <p className="spec-label text-[var(--muted)]">Your invoices</p>

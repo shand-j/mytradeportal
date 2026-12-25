@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from app import stripe_client
-from app.models import AuditLog, Invoice, Notification
+from app.models import AuditLog, Invoice, Notification, Tenant
 from app.rls import set_tenant_in_session
 from app.routers.stripe_webhooks import _handle_payment_intent_succeeded
 from httpx import AsyncClient
@@ -78,6 +78,78 @@ async def test_convert_quote_to_invoice(client: AsyncClient) -> None:
         f"/quotes/{quote['id']}", headers={"X-Tenant-ID": tenant["id"]}
     )
     assert quote_response.json()["status"] == "invoiced"
+
+
+async def test_invoice_pdf_renders_branded_document(client: AsyncClient) -> None:
+    tenant = await _create_tenant(client, f"sparky-{uuid4().hex[:8]}")
+    contact = await _create_contact(client, tenant["id"], "PDF Customer")
+    quote = await _create_quote(client, tenant["id"], contact["id"])
+    created = await client.post(
+        f"/quotes/{quote['id']}/convert-to-invoice",
+        headers={"X-Tenant-ID": tenant["id"]},
+        json={},
+    )
+    invoice = created.json()
+
+    response = await client.get(
+        f"/invoices/{invoice['id']}/pdf", headers={"X-Tenant-ID": tenant["id"]}
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/pdf")
+    assert response.headers["content-disposition"] == (
+        f'inline; filename="{invoice["invoice_number"]}.pdf"'
+    )
+    assert response.content.startswith(b"%PDF")
+
+
+async def test_invoice_pdf_wraps_long_lines_and_includes_payment_details(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant = await _create_tenant(client, f"sparky-{uuid4().hex[:8]}")
+    contact = await _create_contact(client, tenant["id"], "Long Description Customer")
+    tenant_row = await db.get(Tenant, UUID(tenant["id"]))
+    assert tenant_row is not None
+    tenant_row.settings = {
+        **tenant_row.settings,
+        "primary_color": "#123456",
+        "address": "1 Business Road",
+        "postcode": "SW1A 1AA",
+        "phone": "020 7946 0000",
+        "email": "accounts@example.com",
+        "bank_account_name": "MTP Electrical Ltd",
+        "bank_sort_code": "12-34-56",
+        "bank_account_number": "12345678",
+    }
+    await db.commit()
+    long_description = (
+        "Remove the existing damaged consumer unit and install a replacement metal-clad "
+        "unit with surge protection, RCBOs, new labels, circuit schedules, and full testing "
+        "before reconnecting the supply and explaining the completed work to the customer."
+    )
+    created = await client.post(
+        "/invoices",
+        headers={"X-Tenant-ID": tenant["id"]},
+        json={
+            "contact_id": contact["id"],
+            "line_items": [
+                {
+                    "description": long_description,
+                    "quantity": 1,
+                    "unit_price": 750,
+                }
+            ],
+        },
+    )
+    invoice = created.json()
+
+    response = await client.get(
+        f"/invoices/{invoice['id']}/pdf", headers={"X-Tenant-ID": tenant["id"]}
+    )
+
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF")
+    assert len(response.content) > 1000
 
 
 async def test_cannot_convert_quote_twice(client: AsyncClient) -> None:

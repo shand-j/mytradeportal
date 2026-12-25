@@ -1,6 +1,6 @@
 const COMING = ['Plumbers', 'Carpenters', 'HVAC', 'Builders', 'More trades']
 
-/** Slim band: beta is electricians-first, other trades after beta. */
+/** Slim band: electricians launch first, with other trades to follow. */
 export default function TradesStrip() {
   return (
     <section className="border-b-2 border-[var(--ink)] bg-[var(--paper-2)]">
@@ -18,7 +18,7 @@ export default function TradesStrip() {
           ))}
         </div>
         <span className="hidden h-4 w-px bg-[var(--rule)] md:block" aria-hidden />
-        <p className="spec-label text-[var(--accent-dark)]">Coming after beta</p>
+        <p className="spec-label text-[var(--accent-dark)]">More trades to follow</p>
       </div>
     </section>
   )

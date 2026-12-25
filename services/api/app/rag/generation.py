@@ -1054,3 +1054,67 @@ async def generate_quote_from_prompt(
         catalogue_refs_invalid=ref_stats["invalid"],
     )
     return parsed
+
+
+async def summarise_forwarded_messages(
+    forwarded_messages: list[str], telemetry: AiCallContext | None = None
+) -> str:
+    """Summarise one or more forwarded customer messages into an editable job description."""
+    cleaned = [message.strip() for message in forwarded_messages if message.strip()]
+    if not cleaned:
+        raise ValueError("At least one message is required")
+
+    model, api_key, api_base = _resolve_followup_route()
+    if not api_key:
+        raise RuntimeError("LLM API key is not configured")
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You turn forwarded customer messages into a concise job description for a UK "
+                "electrician. Use plain English prose. Preserve every relevant fact, symptom, "
+                "location, access detail, requested timescale and safety concern from all messages. "
+                "Do not invent work, prices or diagnoses. Do not answer the customer. Return only "
+                "the job description, with no heading, bullets or markdown."
+            ),
+        },
+        {
+            "role": "user",
+            "content": "\n\n".join(
+                f"Message {index}:\n{message}" for index, message in enumerate(cleaned, start=1)
+            ),
+        },
+    ]
+    completion_kwargs: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "api_key": api_key,
+        "timeout": settings.llm_followup_timeout_seconds,
+        "num_retries": settings.llm_followup_max_retries,
+        "max_tokens": settings.llm_followup_max_tokens,
+    }
+    if settings.llm_temperature is not None and _model_allows_custom_temperature(model):
+        completion_kwargs["temperature"] = settings.llm_temperature
+    if api_base:
+        completion_kwargs["api_base"] = api_base
+
+    tracker = AiCallTracker(
+        telemetry,
+        model=model,
+        prompt_version="forwarded-message-summary.v1",
+        prompt_text="\n".join(m["content"] for m in messages) if telemetry is not None else None,
+    )
+    try:
+        async with tracker:
+            response = await acompletion(**completion_kwargs)
+            tracker.set_usage(_extract_usage(response))
+    except APIError as exc:
+        raise RuntimeError(f"LLM generation failed: {exc.message}") from exc
+    except (httpx.HTTPError, ConnectionError, OSError) as exc:
+        raise RuntimeError(f"LLM service unavailable: {exc}") from exc
+
+    content = response.choices[0].message.content
+    summary = content.strip() if content else ""
+    if not summary:
+        raise RuntimeError("LLM returned an empty job description")
+    return summary

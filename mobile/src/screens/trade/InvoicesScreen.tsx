@@ -3,19 +3,18 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { colors } from "@mtp/shared-ts";
 import { Header } from "../../components/ui/Header";
-import { LiveBadge } from "../../components/ui/LiveBadge";
 import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
 import { useInvoicesList } from "../../api/invoices";
 import { parseServerDate } from "../../lib/datetime";
 
 export type InvoicesScreenProps = {
-  onBack: () => void;
+  onBack?: () => void;
 };
 
 export function InvoicesScreen({ onBack }: InvoicesScreenProps) {
   const router = useRouter();
-  const { invoices, isLoading } = useInvoicesList();
+  const { invoices } = useInvoicesList();
 
   const totals = useMemo(() => {
     const outstanding = invoices
@@ -29,11 +28,7 @@ export function InvoicesScreen({ onBack }: InvoicesScreenProps) {
 
   return (
     <Screen>
-      <Header
-        title="Invoices"
-        onBack={onBack}
-        rightAction={!isLoading ? <LiveBadge /> : undefined}
-      />
+      <Header title="Invoices" onBack={onBack} />
 
       <View style={styles.summaryRow}>
         <View style={[styles.summaryCard, { backgroundColor: colors.accentSurface }]}>

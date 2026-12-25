@@ -58,7 +58,8 @@ test.describe.serial("N — Messages", () => {
     page,
   }) => {
     await loginAsTradeOwner(page, tenant);
-    await tap(page, "tab-messages");
+    await tap(page, "tab-more");
+    await page.getByText("Messages", { exact: true }).click();
     await page
       .locator('[data-testid="new-message-button"]')
       .waitFor({ state: "visible", timeout: 30000 });
@@ -230,7 +231,8 @@ test.describe("N24 — Empty inbox", () => {
   test("empty inbox renders the designed empty state", async ({ page }) => {
     const tenant = await createTestTenant("messages-empty");
     await loginAsTradeOwner(page, tenant);
-    await tap(page, "tab-messages");
+    await tap(page, "tab-more");
+    await page.getByText("Messages", { exact: true }).click();
 
     await waitText(page, "No conversations yet — new quote requests will appear here.");
     const text = (await bodyText(page)).toLowerCase();

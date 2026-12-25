@@ -24,7 +24,7 @@ const navItems: Array<{
   { to: '/customers', icon: Users, label: 'Customers' },
   { to: '/invoices', icon: Receipt, label: 'Invoices', badge: 'overdueInvoices' },
   { to: '/reviews', icon: Star, label: 'Reviews' },
-  { to: '/ai-insights', icon: Sparkles, label: 'AI Insights', roles: ['admin', 'manager'] },
+  { to: '/ai-insights', icon: Sparkles, label: 'Business Insights', roles: ['admin', 'manager'] },
   { to: '/settings', icon: Settings, label: 'Settings', roles: ['admin'] },
 ];
 
@@ -38,7 +38,7 @@ export function Sidebar() {
   const { data: invoices } = useInvoices();
   const { data: featureFlags } = useFeatureFlags();
   const { data: settings } = useSettings();
-  // Voice AI is not yet implemented; the promo stays hidden until the
+  // Call Assistant is not yet implemented; the promo stays hidden until the
   // `voice_ai_insights` feature flag is enabled in Railway.
   const voiceAiEnabled = featureFlags?.voiceAiInsights === true;
   const tenantName = settings?.name ?? 'My Trade Portal';
@@ -105,9 +105,9 @@ export function Sidebar() {
             <div className="w-6 h-6 rounded-full bg-[#D4650A] flex items-center justify-center">
               <Phone className="w-3 h-3 text-white" />
             </div>
-            <span className="text-[11px] font-semibold text-white uppercase tracking-[0.05em]">Voice AI</span>
+            <span className="text-[11px] font-semibold text-white uppercase tracking-[0.05em]">Call Assistant</span>
           </div>
-          <p className="text-[11px] text-[#A8A29E]">AI answers calls, generates quotes, books jobs</p>
+          <p className="text-[11px] text-[#A8A29E]">Answers calls, drafts quotes and books jobs</p>
         </div>
       )}
 

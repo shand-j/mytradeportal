@@ -5,7 +5,7 @@ import { getSession } from '../session'
 import { requestMagicLink } from '../api'
 
 /**
- * Global session-expired banner: "Your session has expired — email me a new
+ * Global session-expired banner: "Your session has expired - email me a new
  * link". Uses the stored customer email when we still have it, otherwise
  * asks for it.
  */
@@ -33,7 +33,7 @@ function SessionExpiredBanner() {
       <div className="mx-auto flex w-full max-w-[720px] flex-wrap items-center gap-3">
         {sent ? (
           <p className="text-[13.5px] font-semibold leading-relaxed text-white">
-            Check your inbox — we've emailed you a new sign-in link.
+            Check your inbox - we've emailed you a new sign-in link.
           </p>
         ) : (
           <>
@@ -75,7 +75,7 @@ function SessionExpiredBanner() {
 }
 
 /**
- * Portal chrome — tenant-branded header/footer replacing the marketing
+ * Portal chrome - tenant-branded header/footer replacing the marketing
  * Nav/Footer in portal mode. Mobile-first: customers arrive from email on
  * phones.
  */

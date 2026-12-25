@@ -1,11 +1,11 @@
 const QUOTES = [
   {
-    text: "I used to lose evenings to typing quotes. Now the AI drafts them before I've even packed up my tools. I just tap approve.",
+    text: "I used to lose evenings to typing quotes. Now there's a draft ready before I've even packed up my tools. I check it and tap approve.",
     name: 'Dave Harrington',
     role: 'Electrician, Leeds',
   },
   {
-    text: 'My Google reviews went from 14 to over 60 in four months. The app asks every customer automatically — I never have to.',
+    text: 'My Google reviews went from 14 to over 60 in four months. The app asks every customer automatically - I never have to.',
     name: 'Priya Shah',
     role: 'Electrician, Birmingham',
   },
@@ -17,8 +17,8 @@ const QUOTES = [
 ]
 
 const STATS: Array<[string, string]> = [
-  ['5 mins', 'from signup to live app'],
-  ['24/7', 'AI answering enquiries'],
+  ['5 mins', 'from joining to your own app'],
+  ['24/7', 'quote requests answered'],
   ['5.0 ★', 'average customer rating'],
   ['5 mins', 'for a customer to install'],
 ]
@@ -54,7 +54,7 @@ export default function Testimonials() {
           ))}
         </div>
 
-        {/* Stat strip — static, tabular */}
+        {/* Stat strip - static, tabular */}
         <div className="reveal mt-[var(--space-2xl)] grid grid-cols-2 gap-y-[var(--space-xl)] border-t-2 border-[var(--ink)] pt-[var(--space-xl)] md:grid-cols-4">
           {STATS.map(([v, l]) => (
             <div key={l}>

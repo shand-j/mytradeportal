@@ -74,7 +74,7 @@ export function PaymentsSettingsScreen({ onClose }: PaymentsSettingsScreenProps)
           </Text>
           <Text variant="caption" color="secondary">
             {cardsLive
-              ? "New invoices offer online card payment by default. You can override this per invoice."
+              ? "New invoices offer online card, Apple Pay and Google Pay payments by default. You can override this per invoice."
               : "Connect Stripe above to let customers pay invoices online by card."}
           </Text>
           <Toggle

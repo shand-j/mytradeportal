@@ -7,7 +7,7 @@ export const mockJobs: Job[] = [
   {
     id: 'job-001', reference: 'J-2025-0012', customerId: 'cust-001', customer: getCustomer('cust-001'),
     quoteId: 'quote-001', status: 'scheduled', serviceType: 'Full Rewire',
-    description: 'Complete rewire of 3-bedroom Victorian property — replace old rubber cabling throughout',
+    description: 'Complete rewire of 3-bedroom Victorian property - replace old rubber cabling throughout',
     scheduledDate: '2025-06-28', scheduledTimeStart: '08:00', scheduledTimeEnd: '17:00',
     technicianId: 'user-001', technicianName: 'Tom Watts',
     propertyAddress: '42 Oak Street, London SE1 4RT', value: 10404,
@@ -25,7 +25,7 @@ export const mockJobs: Job[] = [
   {
     id: 'job-003', reference: 'J-2025-0010', customerId: 'cust-002', customer: getCustomer('cust-002'),
     quoteId: null, status: 'scheduled', serviceType: 'Emergency Electrical',
-    description: 'Emergency callout — RCD tripping, kitchen ring main fault diagnosis and repair',
+    description: 'Emergency callout - RCD tripping, kitchen ring main fault diagnosis and repair',
     scheduledDate: '2025-06-23', scheduledTimeStart: '14:00', scheduledTimeEnd: '16:00',
     technicianId: 'user-002', technicianName: 'Raj Patel',
     propertyAddress: '18 Maple Avenue, London SW11 3BD', value: 609,
@@ -62,7 +62,7 @@ export const mockJobs: Job[] = [
   {
     id: 'job-007', reference: 'J-2025-0006', customerId: 'cust-003', customer: getCustomer('cust-003'),
     quoteId: null, status: 'scheduled', serviceType: 'EV Charger Survey',
-    description: 'Site survey for EV charger installation — assess supply capacity and cable route',
+    description: 'Site survey for EV charger installation - assess supply capacity and cable route',
     scheduledDate: '2025-06-25', scheduledTimeStart: '10:00', scheduledTimeEnd: '11:00',
     technicianId: 'user-001', technicianName: 'Tom Watts',
     propertyAddress: '73 Birch Lane, London E14 5PQ', value: 0,
@@ -71,7 +71,7 @@ export const mockJobs: Job[] = [
   {
     id: 'job-008', reference: 'J-2025-0005', customerId: 'cust-005', customer: getCustomer('cust-005'),
     quoteId: null, status: 'cancelled', serviceType: 'Underfloor Heating',
-    description: 'Electric underfloor heating in kitchen — cancelled by customer',
+    description: 'Electric underfloor heating in kitchen - cancelled by customer',
     scheduledDate: '2025-06-15', scheduledTimeStart: '08:00', scheduledTimeEnd: '16:00',
     technicianId: 'user-002', technicianName: 'Raj Patel',
     propertyAddress: '29 Pine Road, London W6 8KL', value: 2694,

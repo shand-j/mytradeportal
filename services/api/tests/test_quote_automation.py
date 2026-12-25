@@ -22,7 +22,15 @@ from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 import pytest
-from app.models import Communication, Contact, Quote, QuoteLineItem, QuoteRequest, Tenant
+from app.models import (
+    Communication,
+    Contact,
+    Notification,
+    Quote,
+    QuoteLineItem,
+    QuoteRequest,
+    Tenant,
+)
 from app.rls import set_tenant_in_session
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -127,6 +135,15 @@ async def test_public_submission_auto_drafts_quote(client: AsyncClient, db: Asyn
     assert len(quote["line_items"]) == 1
     assert quote["line_items"][0]["ai_generated"] is True
     assert quote["total"] == "576.00"
+
+    notification = await db.scalar(
+        select(Notification).where(
+            Notification.tenant_id == UUID(tenant["id"]),
+            Notification.type == "quote_ready",
+        )
+    )
+    assert notification is not None
+    assert notification.link == f"/quotes/{quote['id']}"
 
 
 async def test_public_submission_auto_draft_failure_still_acks(

@@ -13,7 +13,7 @@ export const mockAppointments: Appointment[] = [
   },
   {
     id: 'appt-002', customerId: 'cust-002', customer: getCustomer('cust-002'),
-    jobId: 'job-003', title: 'Emergency — RCD Fault',
+    jobId: 'job-003', title: 'Emergency - RCD Fault',
     startTime: '2025-06-23T14:00:00', endTime: '2025-06-23T16:00:00',
     serviceType: 'Emergency Electrical', propertyAddress: '18 Maple Avenue, London SW11 3BD',
     status: 'scheduled', technicianName: 'Raj Patel',
@@ -48,7 +48,7 @@ export const mockAppointments: Appointment[] = [
   },
   {
     id: 'appt-007', customerId: 'cust-006', customer: getCustomer('cust-006'),
-    jobId: null, title: 'EICR — Rental Property',
+    jobId: null, title: 'EICR - Rental Property',
     startTime: '2025-06-26T10:00:00', endTime: '2025-06-26T12:00:00',
     serviceType: 'EICR', propertyAddress: '91 Elm Street, London N1 6GH',
     status: 'scheduled', technicianName: 'Amy Chen',

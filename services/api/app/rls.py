@@ -70,6 +70,10 @@ TENANT_SCOPED_TABLES: tuple[str, ...] = (
     "ai_draft_feedback",
     "stripe_accounts",
     "subscription_entitlements",
+    "accounting_providers",
+    "accounting_contacts",
+    "accounting_invoices",
+    "accounting_payments",
 )
 
 

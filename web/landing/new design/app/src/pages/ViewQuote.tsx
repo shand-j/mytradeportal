@@ -56,7 +56,7 @@ export function DocumentInvalid({ kind }: { kind: 'quote' | 'invoice' }) {
   return (
     <div className="mt-[var(--space-lg)]" role="alert">
       <p className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-4 text-[14px] leading-relaxed">
-        This {kind} link is invalid or has expired. Ask your electrician to send you a fresh one —
+        This {kind} link is invalid or has expired. Ask your electrician to send you a fresh one -
         the newest email always has the working link.
       </p>
       <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
@@ -242,7 +242,7 @@ function AcceptQuotePanel({
       )
       onDone(updated)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+      setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
       setSubmitting(false)
     }
   }
@@ -251,7 +251,7 @@ function AcceptQuotePanel({
     <div className="mt-[var(--space-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4">
       <p className="text-[14px] font-semibold">Accept this quote</p>
       <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
-        Optionally pick up to 3 visit dates that suit you — the calendar shows when your
+        Optionally pick up to 3 visit dates that suit you - the calendar shows when your
         electrician is free. They'll confirm the exact date and time.
       </p>
       <QuotePreferencesCalendar token={token} selected={preferences} onChange={setPreferences} />
@@ -300,7 +300,7 @@ function AcceptedQuoteSection({
       const result = await submitPublicQuotePreferences(token, preferences)
       onUpdate({ ...doc, accepted_dates: result.accepted_dates })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+      setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
       setSubmitting(false)
     }
   }
@@ -311,7 +311,7 @@ function AcceptedQuoteSection({
         className="border-2 border-[var(--ink)] p-4 text-[14px] font-semibold leading-relaxed text-white"
         style={{ backgroundColor: 'var(--brand)' }}
       >
-        Booking request sent — {doc.tenant.name} will confirm your visit once it's scheduled.
+        Booking request sent - {doc.tenant.name} will confirm your visit once it's scheduled.
         We've emailed you a confirmation with a link to track the booking in the customer portal.
       </p>
       {chosen.length > 0 ? (
@@ -332,7 +332,7 @@ function AcceptedQuoteSection({
         <div className="mt-[var(--space-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4">
           <p className="text-[14px] font-semibold">When suits you?</p>
           <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
-            Pick up to 3 dates — the calendar shows when {doc.tenant.name} is free.
+            Pick up to 3 dates - the calendar shows when {doc.tenant.name} is free.
           </p>
           <QuotePreferencesCalendar
             token={token}
@@ -385,7 +385,7 @@ function QuoteActionBar({
   const replyHref =
     doc.tenant.reply_email != null
       ? `mailto:${doc.tenant.reply_email}?subject=${encodeURIComponent(
-          `Re: your quote${doc.title ? ` — ${doc.title}` : ''}`,
+          `Re: your quote${doc.title ? ` - ${doc.title}` : ''}`,
         )}`
       : null
 
@@ -397,7 +397,7 @@ function QuoteActionBar({
       onUpdate(await declinePublicQuote(token))
     } catch (err) {
       setDeclineError(
-        err instanceof Error ? err.message : 'Something went wrong — please try again.',
+        err instanceof Error ? err.message : 'Something went wrong - please try again.',
       )
       setDeclining(false)
     }
@@ -406,7 +406,7 @@ function QuoteActionBar({
   return (
     <div className="mt-[var(--space-xl)] border-2 border-[var(--rule)] bg-[var(--paper-2)] p-5">
       <p className="text-[14px] leading-relaxed">
-        Happy with the quote? Accept it to send {doc.tenant.name} a booking request — they'll
+        Happy with the quote? Accept it to send {doc.tenant.name} a booking request - they'll
         confirm once the work is scheduled.
       </p>
       <div className="mt-[var(--space-md)] flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -467,7 +467,7 @@ function QuoteActionBar({
 }
 
 export default function ViewQuote() {
-  usePageMeta('Your quote — My Trade Portal', 'View the quote your electrician sent you.')
+  usePageMeta('Your quote - My Trade Portal', 'View the quote your electrician sent you.')
   useNoIndex()
   const { status, error, doc, setDoc } = usePublicDocument('quote')
   const { token = '' } = useParams()

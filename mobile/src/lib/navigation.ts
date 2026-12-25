@@ -2,8 +2,9 @@ import { Linking, Platform } from "react-native";
 
 /**
  * Build a turn-by-turn navigation URL for a destination, per platform:
- * iOS opens Apple Maps directions (`maps://?daddr=`), Android the geo: intent,
- * and web/anything else falls back to Google Maps directions in the browser.
+ * iOS uses a universal Google Maps link (the app when installed, Safari
+ * otherwise), Android the geo: intent, and web falls back to Google Maps
+ * directions in the browser.
  * Returns null when there is no address to navigate to.
  */
 export function buildNavigationUrl(address?: string | null, postcode?: string | null): string | null {
@@ -13,7 +14,6 @@ export function buildNavigationUrl(address?: string | null, postcode?: string | 
     .join(", ");
   if (!query) return null;
   const encoded = encodeURIComponent(query);
-  if (Platform.OS === "ios") return `maps://?daddr=${encoded}`;
   if (Platform.OS === "android") return `geo:0,0?q=${encoded}`;
   return `https://www.google.com/maps/dir/?api=1&destination=${encoded}`;
 }
