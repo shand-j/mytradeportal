@@ -18,9 +18,10 @@ export default function Terms() {
         Terms of Service
       </h1>
       <p className="mt-[var(--space-md)] border-2 border-[var(--rule)] p-4 text-[14.5px] leading-[1.75] text-[var(--muted)]">
-        The approved Terms of Service are pending publication. This page is
-        reserved for the final, legally approved wording and must not be used
-        as a substitute for terms supplied and approved by Legal/compliance.
+        The approved Terms of Service are pending publication. Publication requires
+        owner-confirmed company details and written solicitor approval. This page is
+        reserved for the final approved wording and must not be used as a substitute
+        for terms supplied and approved by Legal/compliance.
       </p>
       <p className="mt-[var(--space-lg)] text-[13.5px] text-[var(--muted)]">
         <Link to="/fair-use" className="link-arrow">Fair-use policy</Link>

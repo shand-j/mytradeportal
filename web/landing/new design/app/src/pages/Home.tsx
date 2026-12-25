@@ -11,7 +11,7 @@ import Showcase from '../sections/Showcase'
 import VideoDemo from '../sections/VideoDemo'
 import HowItWorks from '../sections/HowItWorks'
 import Pricing from '../sections/Pricing'
-import Testimonials from '../sections/Testimonials'
+import AiReview from '../sections/AiReview'
 import FinalCta from '../sections/FinalCta'
 import Footer from '../sections/Footer'
 
@@ -82,7 +82,7 @@ export default function Home() {
       <VideoDemo />
       <HowItWorks />
       <Pricing />
-      <Testimonials />
+      <AiReview />
       <FinalCta />
       <Footer />
     </main>
