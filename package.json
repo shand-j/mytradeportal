@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.13.1",
   "devDependencies": {
-    "supabase": "^1.226.4"
+    "supabase": "^3.8.0"
   },
   "scripts": {
     "supabase:init": "supabase init",
