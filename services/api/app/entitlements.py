@@ -165,8 +165,7 @@ async def upsert_entitlement(
         entitlement is not None
         and event_occurred_at is not None
         and entitlement.event_occurred_at is not None
-        and (event_occurred_at, event_id)
-        <= (entitlement.event_occurred_at, entitlement.event_id)
+        and (event_occurred_at, event_id) <= (entitlement.event_occurred_at, entitlement.event_id)
     ):
         return entitlement, "stale"
 

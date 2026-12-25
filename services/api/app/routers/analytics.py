@@ -72,9 +72,7 @@ async def _analytics_tenant(request: Request, actor: User | Customer, db: DbDep)
 
     requested_tenant_id = request.headers.get("X-Tenant-ID")
     try:
-        header_matches = (
-            requested_tenant_id is None or UUID(requested_tenant_id) == actor.tenant_id
-        )
+        header_matches = requested_tenant_id is None or UUID(requested_tenant_id) == actor.tenant_id
     except ValueError:
         header_matches = False
     host_slug = _extract_tenant_slug(request.headers.get("host"))
