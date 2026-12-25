@@ -9,7 +9,7 @@ import { useFeatureFlags } from '@/lib/api/hooks';
 export function AppShell() {
   const location = useLocation();
   const { data: featureFlags } = useFeatureFlags();
-  // Voice AI is not yet implemented; the widget stays hidden until the
+  // Call assistant is not yet implemented; the widget stays hidden until the
   // `voice_ai_insights` feature flag is enabled in Railway.
   const voiceAiEnabled = featureFlags?.voiceAiInsights === true;
 
