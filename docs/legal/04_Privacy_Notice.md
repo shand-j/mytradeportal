@@ -45,7 +45,7 @@ This section applies to you if you subscribe to (or trial) MyTradePortal as a Tr
 - **Identity and business data:** your name, business name, trading name, company number (if incorporated), registered or trading address, and trade/professional details.
 - **Contact data:** email address, phone number.
 - **Account credentials and settings:** login identifiers, authentication metadata, notification and scheduling preferences, and other account configuration.
-- **Billing and subscription data:** plan, subscription status, billing history and invoices. Payment card details are collected and processed by **Paddle**, our Merchant of Record — we do not store full card numbers ourselves.
+- **Billing and subscription data:** plan, subscription status, billing history, purchase-channel entitlement and invoices. Web payment card details are collected and processed by **Paddle**, our Merchant of Record; in-app purchases are processed by **Apple through the App Store** — we do not store full card numbers ourselves.
 - **Usage and analytics data:** how you use the platform (features used, pages viewed, approximate session data), device and browser information, IP address, diagnostic logs, and error or crash events.
 - **Support and communications:** emails, chat messages, calls and feedback you send us, and records of how we responded.
 - **Marketing preferences:** your choices about receiving product updates, tips and offers from us.
@@ -55,7 +55,7 @@ This section applies to you if you subscribe to (or trial) MyTradePortal as a Tr
 | Purpose | Lawful basis (UK GDPR Art. 6) |
 |---|---|
 | Creating and administering your account and subscription; providing the platform and its features | **Contract** — processing is necessary to perform our contract with you |
-| Billing and subscription management via Paddle (Merchant of Record) | **Contract** |
+| Billing, subscription and shared-entitlement management via Paddle (web Merchant of Record) or Apple (App Store) | **Contract** |
 | Sending transactional service messages (e.g., account confirmations, security alerts, billing receipts, material service changes) | **Contract** / **Legitimate Interests** |
 | Improving, securing and troubleshooting the platform, including usage analytics, performance monitoring and fraud prevention | **Legitimate Interests** — we balance these interests against your rights and minimise the data used |
 | Keeping tax, accounting and statutory records | **Legal Obligation** |
@@ -64,9 +64,9 @@ This section applies to you if you subscribe to (or trial) MyTradePortal as a Tr
 
 Where we rely on Legitimate Interests, you have the right to object (see Section 10). You can unsubscribe from marketing at any time using the link in the message or by emailing hello@mytradeportal.co.uk.
 
-### 3.3 Billing through Paddle
+### 3.3 Subscription billing and shared entitlement
 
-We use **Paddle.com Market Limited / Paddle** as our Merchant of Record for subscription billing. When you pay for a subscription, Paddle is the seller of record and processes your payment and billing data as an independent controller for its own purposes (payment processing, tax, fraud and compliance), as described in Paddle's own privacy policy. We receive from Paddle only the information we need to manage your subscription (e.g., plan, payment status, invoice references) — not your full card details.
+For web checkout, we use **Paddle.com Market Limited / Paddle** as our Merchant of Record. Paddle is the seller of record and processes your payment and billing data as an independent controller for its own purposes (payment processing, tax, fraud and compliance), as described in Paddle's own privacy policy. For subscriptions purchased in the iOS app, **Apple** processes the Apple Account, purchase and payment data needed for App Store billing as an independent controller under Apple's own terms and privacy policy. We receive only the information needed to manage your subscription and shared iOS/web entitlement (for example plan, purchase channel, transaction or invoice references, renewal and expiry status) — not your full card details. App Store purchases can be restored through the iOS app's Restore Purchases mechanism and managed or cancelled through your Apple Account subscription settings; web subscriptions are managed through Paddle.
 
 ### 3.4 Retention of Tradesperson data
 
@@ -119,9 +119,10 @@ We share personal data only where necessary, and we require all processors and s
 
 | Recipient / sub-processor | Role | Data involved | Location / transfer basis |
 |---|---|---|---|
-| **Paddle** (Paddle.com Market Ltd) | Merchant of Record for Tradesperson subscription billing | Tradesperson billing and payment data | Paddle is an independent controller for billing; transfers governed by Paddle's terms and privacy policy |
+| **Apple / App Store** | In-app Tradesperson subscription billing | Apple Account, purchase, payment and entitlement data | Apple is an independent controller for App Store billing; transfers governed by Apple's terms and privacy policy |
+| **Paddle** (Paddle.com Market Ltd) | Merchant of Record for web Tradesperson subscription billing | Tradesperson billing and payment data | Paddle is an independent controller for billing; transfers governed by Paddle's terms and privacy policy |
 | **Stripe Payments UK Ltd** | Customer card payments to Tradespersons via Stripe Connect | Customer payment data; payment status shared with us and the Tradesperson | Stripe acts as a controller for payment processing; UK/EU and international transfers per Stripe's terms |
-| **SMS Works** | SMS delivery | Customer and Tradesperson phone numbers; message content | [SOLICITOR TO CONFIRM: SMS Works entity and transfer mechanism] |
+| **Telnyx** | SMS delivery | Customer and Tradesperson phone numbers; message content | [SOLICITOR TO CONFIRM: Telnyx entity and transfer mechanism] |
 | **Resend** | Transactional email delivery | Recipient email addresses; message content | US-headquartered — see Section 6 |
 | **Railway** | Cloud hosting of the platform and databases | All platform data at rest | Hosted in **Amsterdam (EU/EEA)** |
 | **LLM provider (Kimi / Moonshot AI)** | AI-assisted drafting of quote line items via an OpenAI-compatible API | Job description text submitted for quote drafting | [SOLICITOR TO CONFIRM: LLM provider disclosure wording — including the contracting entity, whether inputs are used for model training, retention by the provider, and the applicable transfer mechanism] |

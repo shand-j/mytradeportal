@@ -186,14 +186,15 @@ The Tradesperson warrants, represents and undertakes that:
 
 | Entity | Function | Location / region | Transfer mechanism |
 |---|---|---|---|
-| Paddle (Merchant of Record) | Subscription billing for Tradesperson accounts; processes Tradesperson billing data | US-headquartered; global processing | UK-US Data Bridge and/or IDTA — [SOLICITOR TO CONFIRM: exact Paddle contracting entity and mechanism] |
+| Apple / App Store | In-app Subscription billing for Tradesperson accounts; processes Apple Account, purchase and payment data as an independent controller under Apple's terms | Global processing under Apple's terms | Apple's applicable terms and transfer safeguards — [SOLICITOR TO CONFIRM: exact Apple contracting entity and transfer wording] |
+| Paddle (Merchant of Record) | Web Subscription billing for Tradesperson accounts; processes Tradesperson billing data | US-headquartered; global processing | UK-US Data Bridge and/or IDTA — [SOLICITOR TO CONFIRM: exact Paddle contracting entity and mechanism] |
 | Stripe Payments UK Ltd / Stripe Connect | Customer card payments to Tradesperson; payment card data processed directly by Stripe, never stored by the Provider | UK/EU with US-headquartered parent | UK-US Data Bridge and/or IDTA |
-| SMS Works | SMS delivery (reminders and notifications) | US-headquartered | UK-US Data Bridge and/or IDTA — [SOLICITOR TO CONFIRM] |
+| Telnyx | SMS delivery (reminders and notifications) | US-headquartered | UK-US Data Bridge and/or IDTA — [SOLICITOR TO CONFIRM] |
 | Resend | Transactional email delivery (reminders, notifications) | US-headquartered | UK-US Data Bridge and/or IDTA — [SOLICITOR TO CONFIRM] |
 | Railway | Cloud hosting and managed database (primary region: Amsterdam, EU/EEA) | EU/EEA (Amsterdam); US-headquartered provider | UK adequacy regulations (EEA hosting); IDTA for any US support access |
 | LLM provider (Kimi/Moonshot via OpenAI-compatible API) | AI-drafted guide-price quote generation from job descriptions; drafts reviewed by the Tradesperson before issue | [SOLICITOR TO CONFIRM: exact LLM sub-processor entity and transfer mechanism] | [SOLICITOR TO CONFIRM: exact LLM sub-processor entity and transfer mechanism] |
 
-*Notes for the solicitor: (1) confirm whether the LLM provider receives personal data or only pseudonymised/redacted job descriptions, as this affects whether it is a sub-processor at all; (2) confirm each entity's current UK-US Data Bridge certification status and, where not certified, that an IDTA is in place; (3) confirm Paddle's role (Merchant of Record) is correctly characterised as an independent controller for its own billing purposes with a corresponding controller-to-controller clause, rather than a sub-processor, if applicable.*
+*Notes for the solicitor: (1) confirm whether the LLM provider receives personal data or only pseudonymised/redacted job descriptions, as this affects whether it is a sub-processor at all; (2) confirm each entity's current UK-US Data Bridge certification status and, where not certified, that an IDTA is in place; (3) confirm that Apple and Paddle are correctly characterised as independent controllers for their own App Store and web billing purposes, with corresponding controller-to-controller wording rather than sub-processor treatment.*
 
 ---
 

@@ -27,7 +27,7 @@
 - does **not** check the quality, safety or legality of the work, or your tradesperson's qualifications, insurance or registrations; and
 - does **not** set or guarantee any prices.
 
-1.5 Your tradesperson pays us a software subscription to use MyTradePortal (Paddle acts as seller and merchant of record for that subscription). **You do not pay us anything.** Your use of the portal is free of charge.
+1.5 Your tradesperson pays us a software subscription to use MyTradePortal. Web subscriptions are sold by Paddle as merchant of record; subscriptions bought in the iOS app are billed by Apple through the App Store. **You do not pay us anything.** Your use of the portal is free of charge.
 
 1.6 By using the portal you agree to these terms. If you do not agree, please do not use the portal — you can always deal with your tradesperson directly instead.
 
