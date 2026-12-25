@@ -40,3 +40,10 @@ test("tenant portal legal routes stay in portal mode", async ({ page }) => {
   await page.goto("/privacy?slug=demo");
   await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
 });
+
+test("unapproved legal drafts are not publicly routable", async ({ page }) => {
+  for (const path of ["/dpa", "/consumer-terms"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "That page isn't here" })).toBeVisible();
+  }
+});

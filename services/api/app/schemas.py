@@ -1366,6 +1366,27 @@ class SubscriptionRead(BaseModel):
     seats_in_use: int
 
 
+class EntitlementChannelRead(BaseModel):
+    plan: str
+    channel: Literal["paddle", "app_store"]
+    product_id: str
+    subscription_id: str
+    status: Literal["active", "canceled", "expired", "grace", "refunded", "billing_retry"]
+    is_active: bool
+    auto_renew_enabled: bool | None
+    expires_at: datetime | None
+    started_at: datetime | None
+    canceled_at: datetime | None
+    local_access_revoked_at: datetime | None
+    cancellation_pending_at: datetime | None
+    provider_error: str | None
+    updated_at: datetime
+
+
+class EntitlementRead(EntitlementChannelRead):
+    channels: list[EntitlementChannelRead] = Field(default_factory=list)
+
+
 # ---------------------------------------------------------------------------
 # Communication
 # ---------------------------------------------------------------------------
@@ -1731,6 +1752,74 @@ class TenantOffboardRead(BaseModel):
     tokens_revoked: int
     paddle_subscription_cancelled: bool
     stripe_account_detached: bool
+
+
+class AccountDeletionChannelDisclosure(BaseModel):
+    channel: Literal["paddle", "app_store"]
+    subscription_id: str
+    status: str
+    expires_at: datetime | None
+    auto_renew_enabled: bool | None
+    acknowledgement: str
+    disclosure: str
+
+
+class AccountDeletionDisclosureRead(BaseModel):
+    tenant_id: UUID
+    required_acknowledgements: list[str]
+    local_access_disclosure: str
+    retention_disclosure: str
+    billing_channels: list[AccountDeletionChannelDisclosure]
+
+
+class AccountDeletionRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=128)
+    confirm_slug: str = Field(..., min_length=1, max_length=63)
+    reason: str | None = Field(default=None, max_length=2000)
+    acknowledgements: list[str] = Field(default_factory=list, max_length=8)
+
+
+class AccountDeletionRead(BaseModel):
+    tenant_id: UUID
+    status: str
+    deleted_at: datetime
+    users_deactivated: int
+    customers_deactivated: int
+    contacts_anonymised: int
+    tokens_revoked: int
+    paddle_subscription_cancelled: bool
+    paddle_cancellation_pending: bool
+    app_store_revocation_required: bool
+    app_store_note: str | None
+    stripe_account_detached: bool
+    provider_errors: list[str]
+    confirmation_email_sent: bool
+
+
+class CustomerDeletionDisclosureRead(BaseModel):
+    required_acknowledgements: list[str]
+    access_disclosure: str
+    retention_disclosure: str
+
+
+class CustomerDeletionRequest(BaseModel):
+    confirm_email: EmailStr
+    password: str | None = Field(default=None, min_length=1, max_length=128)
+    acknowledgements: list[str] = Field(default_factory=list, max_length=4)
+
+
+class CustomerDeletionRead(BaseModel):
+    customer_id: UUID
+    tenant_id: UUID
+    status: str
+    deleted_at: datetime
+    tokens_revoked: int
+    confirmation_email_sent: bool
+    quote_requests_anonymised: int = 0
+    communications_anonymised: int = 0
+    notifications_deleted: int = 0
+    media_assets_deleted: int = 0
+    media_objects_failed: int = 0
 
 
 # ---------------------------------------------------------------------------
@@ -2155,10 +2244,29 @@ class QuoteRequestRead(BaseModel):
     # registered push token). Unreachable leads need a phone/email follow-up.
     contact_preferred_method: str | None = None
     customer_reachable: bool = False
+    quote_generation_status: str | None = None
     customer: ContactRead | None = Field(
         default=None, validation_alias="contact", serialization_alias="customer"
     )
     quote: QuoteRead | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _extract_quote_generation_status(cls, value: Any) -> Any:
+        quote = value.get("quote") if isinstance(value, dict) else getattr(value, "quote", None)
+        if quote is None:
+            return value
+        extra_data = (
+            quote.get("extra_data")
+            if isinstance(quote, dict)
+            else getattr(quote, "extra_data", None)
+        ) or {}
+        rag = extra_data.get("rag") if isinstance(extra_data, dict) else None
+        status = rag.get("generation_status") if isinstance(rag, dict) else None
+        if isinstance(value, dict):
+            return {**value, "quote_generation_status": status}
+        value.quote_generation_status = status
+        return value
 
 
 class QuoteRequestMediaCreate(BaseModel):

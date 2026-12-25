@@ -305,6 +305,26 @@ def sync_missing_columns(conn: Connection, metadata: MetaData) -> list[str]:
     return added
 
 
+def sync_subscription_entitlement_channels(conn: Connection) -> None:
+    inspector = inspect(conn)
+    if "subscription_entitlements" not in inspector.get_table_names(schema="public"):
+        return
+    conn.exec_driver_sql(
+        "ALTER TABLE subscription_entitlements "
+        "DROP CONSTRAINT IF EXISTS uq_subscription_entitlements_tenant"
+    )
+    constraints = {
+        constraint["name"]
+        for constraint in inspector.get_unique_constraints("subscription_entitlements")
+    }
+    if "uq_subscription_entitlements_tenant_channel" not in constraints:
+        conn.exec_driver_sql(
+            "ALTER TABLE subscription_entitlements "
+            "ADD CONSTRAINT uq_subscription_entitlements_tenant_channel "
+            "UNIQUE (tenant_id, channel)"
+        )
+
+
 def run_data_migrations(conn: Connection) -> None:
     """Idempotent data corrections applied on every deploy.
 
@@ -405,6 +425,7 @@ def init_api_schema() -> None:
                 # existing tables, so bring the live schema forward for any columns
                 # added to the models since the last deploy.
                 sync_missing_columns(conn, Base.metadata)
+                sync_subscription_entitlement_channels(conn)
                 print("[init_db] Stage: role grants")
                 _create_app_role(conn)
                 _create_metabase_role(conn)

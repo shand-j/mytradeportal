@@ -8,7 +8,7 @@ const LINKS = [
   ['The tour', '#features'],
   ['How it works', '#how'],
   ['Pricing', '#pricing'],
-  ['Reviews', '#reviews'],
+  ['AI checks', '#ai-review'],
   ['Blog', '/blog'],
 ] as const
 

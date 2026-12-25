@@ -33,6 +33,7 @@ pnpm test:unit    # Vitest unit tests
 - `src/hooks/` — reusable hooks including `useNavigationAdapter` (React Navigation-compatible API over Expo Router).
 - `src/components/navigation/` — custom bottom tab bar used by trade and customer route groups.
 - `src/components/ui/` — reusable themed components (`Text`, `Button`, `Screen`, `Header`, `CodeInput`).
+- `src/components/ui/AiProcessingNotice.tsx` — just-in-time third-party AI and human-review disclosures for generation, refinement, intake triage and photo captioning. `VoiceInputButton` discloses Apple on-device/server-assisted speech processing before permission activation. Unused location permission requests are intentionally removed.
 - `src/screens/` — one directory per user profile (trade, customer, onboarding).
 - `src/lib/analytics.ts` — privacy-constrained batched product telemetry;
   `app/_layout.tsx` installs the route/session/error lifecycle. Use `trackAction`

@@ -139,6 +139,21 @@ STRIPE_CONNECT_CLIENT_ID: str = os.environ.get("STRIPE_CONNECT_CLIENT_ID", "").s
 # documented here so the landing site build can pick it up. Public by design.
 STRIPE_PUBLISHABLE_KEY: str = os.environ.get("STRIPE_PUBLISHABLE_KEY", "").strip()
 
+# --- App Store Server Notifications V2 --------------------------------------
+# StoreKit must send the tenant UUID as appAccountToken. A configured public key
+# is intended for tests/local verification; production uses the notification's
+# x5c chain anchored at Apple's configured root certificate (a public cert).
+APP_STORE_BUNDLE_ID: str = os.environ.get("APP_STORE_BUNDLE_ID", "").strip()
+APP_STORE_ENVIRONMENT: str = os.environ.get("APP_STORE_ENVIRONMENT", "").strip()
+APP_STORE_NOTIFICATION_PUBLIC_KEY: str = (
+    os.environ.get("APP_STORE_NOTIFICATION_PUBLIC_KEY", "").strip().replace("\\n", "\n")
+)
+APP_STORE_ROOT_CA_PEM: str = (
+    os.environ.get("APP_STORE_ROOT_CA_PEM", "").strip().replace("\\n", "\n")
+)
+# JSON object mapping App Store product IDs to internal plan catalog keys.
+APP_STORE_PRODUCT_PLAN_MAP: str = os.environ.get("APP_STORE_PRODUCT_PLAN_MAP", "").strip()
+
 # --- Public intake: inline AI check + guest chat threads --------------------
 # The sync intake check is a single cheap-model LLM call the public
 # quote-request endpoint optionally awaits (sync_check=true). It must never

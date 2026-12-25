@@ -3,6 +3,7 @@
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi import status as http_status
@@ -13,12 +14,13 @@ from app.client_analytics import record_client_batch
 from app.database import get_db
 from app.dependencies import (
     TenantDep,
+    _extract_tenant_slug,
     _extract_token,
     get_current_customer,
     get_current_user,
 )
 from app.limiter import limiter
-from app.models import Customer, Invoice, Job, Quote, QuoteLineItem, Review, User
+from app.models import Customer, Invoice, Job, Quote, QuoteLineItem, Review, Tenant, User
 from app.rls import set_tenant_in_session
 from app.schemas import (
     Activity,
@@ -39,7 +41,6 @@ DbDep = Annotated[AsyncSession, Depends(get_db)]
 
 async def current_analytics_actor(
     request: Request,
-    tenant: TenantDep,
     db: DbDep,
 ) -> User | Customer:
     token = _extract_token(request)
@@ -51,7 +52,7 @@ async def current_analytics_actor(
     if claims.get("subject_type") == "customer":
         return await get_current_customer(request, db)
     user = await get_current_user(request, db)
-    if user is None or user.tenant_id != tenant.id:
+    if user is None:
         raise HTTPException(
             status_code=http_status.HTTP_401_UNAUTHORIZED, detail="Not authenticated"
         )
@@ -61,15 +62,37 @@ async def current_analytics_actor(
 AnalyticsActorDep = Annotated[User | Customer, Depends(current_analytics_actor)]
 
 
+async def _analytics_tenant(request: Request, actor: User | Customer, db: DbDep) -> Tenant:
+    tenant = await db.get(Tenant, actor.tenant_id)
+    if tenant is None or not tenant.is_active:
+        raise HTTPException(
+            status_code=http_status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or inactive tenant",
+        )
+
+    requested_tenant_id = request.headers.get("X-Tenant-ID")
+    try:
+        header_matches = requested_tenant_id is None or UUID(requested_tenant_id) == actor.tenant_id
+    except ValueError:
+        header_matches = False
+    host_slug = _extract_tenant_slug(request.headers.get("host"))
+    if not header_matches or (host_slug is not None and host_slug != tenant.slug):
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="Authenticated user does not belong to this tenant",
+        )
+    return tenant
+
+
 @router.post("/events", status_code=http_status.HTTP_202_ACCEPTED)
 @limiter.limit("120/minute")
 async def ingest_client_events(
     request: Request,
     batch: ClientAnalyticsBatch,
-    tenant: TenantDep,
     actor: AnalyticsActorDep,
     db: DbDep,
 ) -> dict[str, int]:
+    tenant = await _analytics_tenant(request, actor, db)
     try:
         accepted = await record_client_batch(
             batch,

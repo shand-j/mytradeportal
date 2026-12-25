@@ -13,32 +13,37 @@ a link on the tenant's portal subdomain carrying a one-customer token that
 import secrets
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app import stripe_client
 from app.analytics import track
+from app.audit import Actions, write_audit_log
 from app.database import get_db
 from app.dependencies import CurrentCustomerDep, _extract_tenant_slug
-from app.email import send_customer_email
+from app.email import send_customer_email, send_event_email
 from app.email_templates import account_created as account_created_template
 from app.limiter import limiter
 from app.models import (
     Appointment,
     BillOfQuantities,
+    Communication,
     Contact,
     Customer,
     CustomerPortalToken,
     DocumentAccessToken,
     Invoice,
     MediaAsset,
+    Notification,
+    PasswordResetToken,
+    Property,
     Quote,
     QuoteRequest,
     Tenant,
@@ -57,6 +62,9 @@ from app.schemas import (
     AppointmentCreate,
     AppointmentRead,
     CustomerAccountClaim,
+    CustomerDeletionDisclosureRead,
+    CustomerDeletionRead,
+    CustomerDeletionRequest,
     CustomerLogin,
     CustomerMagicLinkCustomer,
     CustomerMagicLinkExchange,
@@ -522,6 +530,14 @@ async def login_customer(
 _MAGIC_LINK_401 = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired magic link"
 )
+_MAGIC_LINK_CONSUMED_410 = HTTPException(
+    status_code=status.HTTP_410_GONE,
+    detail={
+        "code": "magic_link_consumed",
+        "detail": "This sign-in link has already been used. Request a new link to continue.",
+        "resend_path": "/customer/auth/magic/request",
+    },
+)
 _MAGIC_REQUEST_RESPONSE = {
     "detail": "If an account exists for this email, a sign-in link is on its way."
 }
@@ -551,16 +567,19 @@ async def exchange_magic_link(
 
     Pre-auth endpoint: the token row lives outside RLS (same pattern as
     document access tokens). Unknown, expired and revoked tokens all fail with
-    the same 401 so the endpoint never confirms a token exists. When the
-    request arrives on a tenant subdomain, the token must belong to that
-    tenant — a link leaked across businesses does not sign in.
+    the same 401 so the endpoint never confirms a token exists. A consumed
+    token returns 410 with the resend path. When the request arrives on a
+    tenant subdomain, the token must belong to that tenant — a link leaked
+    across businesses does not sign in.
     """
     await bypass_rls_for_transaction(db)
     record = await db.scalar(
-        select(CustomerPortalToken).where(
-            CustomerPortalToken.token_hash == hash_portal_token(data.token)
-        )
+        select(CustomerPortalToken)
+        .where(CustomerPortalToken.token_hash == hash_portal_token(data.token))
+        .with_for_update()
     )
+    if record is not None and record.last_used_at is not None:
+        raise _MAGIC_LINK_CONSUMED_410
     if record is None or record.revoked_at is not None or record.expires_at < datetime.now(UTC):
         raise _MAGIC_LINK_401
 
@@ -576,7 +595,15 @@ async def exchange_magic_link(
     if customer is None or not customer.is_active or customer.tenant_id != record.tenant_id:
         raise _MAGIC_LINK_401
 
-    record.last_used_at = datetime.now(UTC)
+    used_at = datetime.now(UTC)
+    # Claim links (next=/claim) are exchanged only to establish a session and
+    # must remain valid so /customer/auth/claim can consume them. All other
+    # magic links are single-use at exchange time.
+    if record.next_path == "/claim":
+        pass
+    else:
+        record.last_used_at = used_at
+        record.revoked_at = used_at
     await track(
         "customer_login",
         tenant_id=customer.tenant_id,
@@ -726,7 +753,6 @@ async def claim_account(
 
     customer.password_hash = get_password_hash(data.password)
     record.revoked_at = datetime.now(UTC)
-    record.last_used_at = datetime.now(UTC)
     await flip_preferred_contact_to_app(db, customer)
     await db.commit()
 
@@ -750,6 +776,372 @@ async def get_me(customer: CurrentCustomerDep) -> Customer:
     return customer
 
 
+@router.get("/me/deletion-disclosure", response_model=CustomerDeletionDisclosureRead)
+async def get_customer_deletion_disclosure(
+    customer: CurrentCustomerDep,
+) -> CustomerDeletionDisclosureRead:
+    return CustomerDeletionDisclosureRead(
+        required_acknowledgements=["financial_record_retention"],
+        access_disclosure=(
+            "Your customer login is deactivated immediately and your personal account details "
+            "are anonymised. The trade business keeps its financial records."
+        ),
+        retention_disclosure=(
+            "Invoices, accepted quotes, related job records, and any photos or documents attached "
+            "to those financial or job records are retained for six years as required by UK tax law. "
+            "All other uploaded media and non-financial messages are deleted."
+        ),
+    )
+
+
+# Quotes that have become financial records and therefore retain their media.
+_FINANCIAL_QUOTE_STATUSES = frozenset({"approved", "invoiced"})
+
+
+class CustomerDeletionMediaError(Exception):
+    """Raised when object-storage deletion fails during customer deletion.
+
+    The caller rolls the transaction back and returns a user-safe retryable
+    error so the account stays active and the media rows remain for a retry.
+    """
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(reason)
+
+
+async def _anonymise_customer_data(
+    db: AsyncSession,
+    *,
+    customer: Customer,
+    deleted_at: datetime,
+) -> dict[str, int]:
+    """Clear eligible non-financial customer PII and delete orphaned media.
+
+    Preserves accepted quote/invoice/payment records and any media attached to
+    those records, including request-linked media that backs a financial quote.
+
+    Object-storage deletion happens *before* the corresponding MediaAsset rows
+    are removed. If any object deletion fails the whole operation aborts with
+    :class:`CustomerDeletionMediaError`, leaving the account active and the DB
+    rows intact so the customer can retry.
+    """
+    counts: dict[str, int] = {
+        "quote_requests_anonymised": 0,
+        "communications_anonymised": 0,
+        "notifications_deleted": 0,
+        "media_assets_deleted": 0,
+        "media_objects_failed": 0,
+    }
+    contact_ids: set[UUID] = set()
+    if customer.contact_id is not None:
+        contact_ids.add(customer.contact_id)
+
+    # Identify the customer's quote requests and any quotes that became
+    # financial records (accepted/invoiced). Media attached to those records
+    # is retained; everything else is eligible for deletion.
+    quote_request_filters = [QuoteRequest.customer_id == customer.id]
+    if contact_ids:
+        quote_request_filters.append(QuoteRequest.contact_id.in_(contact_ids))
+    quote_requests = list(
+        (
+            await db.scalars(
+                select(QuoteRequest).where(
+                    QuoteRequest.tenant_id == customer.tenant_id,
+                    or_(*quote_request_filters),
+                )
+            )
+        ).all()
+    )
+    quote_request_ids = {qr.id for qr in quote_requests}
+    financial_quote_ids: set[UUID] = set()
+    financial_quote_request_ids: set[UUID] = set()
+    if quote_request_ids:
+        linked_quotes = list(
+            (
+                await db.scalars(
+                    select(Quote).where(
+                        Quote.tenant_id == customer.tenant_id,
+                        Quote.quote_request_id.in_(quote_request_ids),
+                    )
+                )
+            ).all()
+        )
+        for quote in linked_quotes:
+            if quote.status in _FINANCIAL_QUOTE_STATUSES:
+                financial_quote_ids.add(quote.id)
+                if quote.quote_request_id is not None:
+                    financial_quote_request_ids.add(quote.quote_request_id)
+
+    # Select only media tied to the customer's quote requests (or quotes
+    # generated from those requests). Job media is never selected here: jobs are
+    # business records and their media is left untouched by customer deletion.
+    media_or_conditions: list[Any] = []
+    if quote_request_ids:
+        media_or_conditions.append(MediaAsset.quote_request_id.in_(quote_request_ids))
+        media_or_conditions.append(
+            MediaAsset.quote_id.in_(
+                select(Quote.id).where(
+                    Quote.tenant_id == customer.tenant_id,
+                    Quote.quote_request_id.in_(quote_request_ids),
+                )
+            )
+        )
+    eligible_media: list[MediaAsset] = []
+    if media_or_conditions:
+        eligible_media = list(
+            (
+                await db.scalars(
+                    select(MediaAsset).where(
+                        MediaAsset.tenant_id == customer.tenant_id,
+                        or_(*media_or_conditions),
+                    )
+                )
+            ).all()
+        )
+
+    media_ids_to_delete: set[UUID] = set()
+    object_keys_to_delete: list[str] = []
+    for media in eligible_media:
+        if media.quote_id is not None and media.quote_id in financial_quote_ids:
+            continue
+        if (
+            media.quote_request_id is not None
+            and media.quote_request_id in financial_quote_request_ids
+        ):
+            continue
+        media_ids_to_delete.add(media.id)
+        if media.file_key:
+            object_keys_to_delete.append(media.file_key)
+
+    # Remove objects from storage *before* deleting the DB rows. A storage
+    # failure is retryable and aborts the whole deletion so the rows stay as
+    # retry references and the account remains active.
+    if object_keys_to_delete:
+        from app.config import settings
+        from app.routers.files import s3_client
+
+        try:
+            client = s3_client()
+            for key in object_keys_to_delete:
+                client.delete_object(Bucket=settings.minio_bucket, Key=key)
+        except Exception as exc:
+            logger.warning(
+                "customer_deletion_media_object_failed",
+                customer_id=str(customer.id),
+                file_keys=object_keys_to_delete,
+                error=type(exc).__name__,
+            )
+            raise CustomerDeletionMediaError(reason=f"Media object deletion failed: {exc}") from exc
+
+    # Anonymise PII-bearing quote-request fields. The row itself is retained
+    # when it backs a financial record.
+    for qr in quote_requests:
+        qr.raw_text = None
+        qr.structured_data = {}
+        qr.ai_extracted_summary = None
+        qr.media_urls = []
+        qr.preferred_dates = []
+        qr.triage_flags = []
+        qr.ai_confidence = None
+        counts["quote_requests_anonymised"] += 1
+
+    # Anonymise non-financial communications tied to the customer/contact or
+    # their quote requests.
+    comm_filters: list[Any] = []
+    if contact_ids:
+        comm_filters.append(Communication.contact_id.in_(contact_ids))
+    if quote_request_ids:
+        comm_filters.append(Communication.quote_request_id.in_(quote_request_ids))
+    if comm_filters:
+        comm_result = await db.execute(
+            update(Communication)
+            .where(
+                Communication.tenant_id == customer.tenant_id,
+                or_(*comm_filters),
+            )
+            .values(
+                subject=None,
+                body=None,
+                ai_metadata={},
+            )
+        )
+        counts["communications_anonymised"] = comm_result.rowcount or 0  # type: ignore[attr-defined]
+
+    # Remove customer-addressed notifications (in-app alerts are not financial
+    # records).
+    notif_result = await db.execute(
+        delete(Notification).where(
+            Notification.tenant_id == customer.tenant_id,
+            Notification.recipient_type == "customer",
+            Notification.recipient_id == customer.id,
+        )
+    )
+    counts["notifications_deleted"] = notif_result.rowcount or 0  # type: ignore[attr-defined]
+
+    if media_ids_to_delete:
+        await db.execute(delete(MediaAsset).where(MediaAsset.id.in_(media_ids_to_delete)))
+        counts["media_assets_deleted"] = len(media_ids_to_delete)
+
+    return counts
+
+
+@router.post("/me/delete", response_model=CustomerDeletionRead)
+async def delete_current_customer(
+    data: CustomerDeletionRequest,
+    customer: CurrentCustomerDep,
+    db: DbDep,
+) -> CustomerDeletionRead:
+    if data.confirm_email.strip().lower() != customer.email.lower():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="confirm_email does not match the customer account email",
+        )
+    if not customer.password_hash:
+        # A real fresh-mailbox deletion flow is a dependency of #474.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "fresh_mailbox_verification_required",
+                "detail": "Fresh mailbox verification is required to delete a passwordless account",
+            },
+        )
+    if not data.password or not verify_password(data.password, customer.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Password confirmation is required to delete this account",
+        )
+    if "financial_record_retention" not in data.acknowledgements:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "missing_deletion_acknowledgements",
+                "missing": ["financial_record_retention"],
+                "disclosure_path": "/customer/me/deletion-disclosure",
+            },
+        )
+
+    recipient_email = customer.email
+    deleted_at = datetime.utcnow()
+    token_result = await db.execute(
+        update(CustomerPortalToken)
+        .where(
+            CustomerPortalToken.customer_id == customer.id,
+            CustomerPortalToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=datetime.now(UTC))
+    )
+    tokens_revoked = token_result.rowcount or 0  # type: ignore[attr-defined]
+    reset_result = await db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.tenant_id == customer.tenant_id,
+            PasswordResetToken.owner_type == "customer",
+            PasswordResetToken.owner_id == customer.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=deleted_at)
+    )
+    tokens_revoked += reset_result.rowcount or 0  # type: ignore[attr-defined]
+
+    if customer.contact_id is not None:
+        contact = await db.get(Contact, customer.contact_id)
+        if contact is not None and contact.tenant_id == customer.tenant_id:
+            contact.name = "Former customer"
+            contact.email = None
+            contact.phone = None
+            contact.address = None
+            contact.postcode = None
+            contact.notes = None
+            contact.parking_notes = None
+            contact.access_notes = None
+    properties = await db.scalars(select(Property).where(Property.customer_id == customer.id))
+    for prop in properties:
+        prop.address = "Removed"
+        prop.postcode = "REMOVED"
+        prop.lat = None
+        prop.lng = None
+        prop.notes = None
+        prop.is_active = False
+
+    try:
+        anonymisation_counts = await _anonymise_customer_data(
+            db, customer=customer, deleted_at=deleted_at
+        )
+    except CustomerDeletionMediaError as exc:
+        # The transaction will be rolled back by FastAPI/SQLAlchemy; the
+        # customer account stays active and the media rows remain for retry.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "media_deletion_retryable",
+                "detail": "Media storage deletion failed. Please retry in a few moments.",
+            },
+        ) from exc
+
+    customer.email = f"deleted-{customer.id}@deleted.invalid"
+    customer.full_name = "Former customer"
+    customer.phone = None
+    customer.address = None
+    customer.postcode = None
+    customer.property_profile = {}
+    customer.parking_notes = None
+    customer.access_notes = None
+    customer.password_hash = None
+    customer.magic_link_token = None
+    customer.magic_link_expires_at = None
+    customer.marketing_consent = False
+    customer.is_active = False
+    customer_id = customer.id
+    tenant_id = customer.tenant_id
+    await write_audit_log(
+        db,
+        tenant_id=tenant_id,
+        actor=None,
+        action=Actions.CUSTOMER_DELETED,
+        entity_type="customer",
+        entity_id=customer_id,
+        payload={
+            "tokens_revoked": tokens_revoked,
+            "quote_requests_anonymised": anonymisation_counts["quote_requests_anonymised"],
+            "communications_anonymised": anonymisation_counts["communications_anonymised"],
+            "notifications_deleted": anonymisation_counts["notifications_deleted"],
+            "media_assets_deleted": anonymisation_counts["media_assets_deleted"],
+            "media_objects_failed": anonymisation_counts["media_objects_failed"],
+        },
+    )
+    await db.commit()
+
+    confirmation_email_sent = await send_event_email(
+        to_email=recipient_email,
+        subject="Your customer account has been deleted",
+        html_body=(
+            "<p>Your customer login and personal account details have been deleted.</p>"
+            "<p>Financial records are retained for six years as required by UK tax law.</p>"
+        ),
+        text_body=(
+            "Your customer login and personal account details have been deleted. "
+            "Financial records are retained for six years as required by UK tax law."
+        ),
+        event="customer_account_deleted",
+        template="customer_account_deleted",
+        context={"tenant_id": str(tenant_id)},
+    )
+    return CustomerDeletionRead(
+        customer_id=customer_id,
+        tenant_id=tenant_id,
+        status="deleted",
+        deleted_at=deleted_at,
+        tokens_revoked=tokens_revoked,
+        confirmation_email_sent=confirmation_email_sent,
+        quote_requests_anonymised=anonymisation_counts["quote_requests_anonymised"],
+        communications_anonymised=anonymisation_counts["communications_anonymised"],
+        notifications_deleted=anonymisation_counts["notifications_deleted"],
+        media_assets_deleted=anonymisation_counts["media_assets_deleted"],
+        media_objects_failed=anonymisation_counts["media_objects_failed"],
+    )
+
+
 @router.get("/quote-requests", response_model=list[QuoteRequestRead])
 async def list_my_quote_requests(
     customer: CurrentCustomerDep,
@@ -760,7 +1152,9 @@ async def list_my_quote_requests(
     Each response includes the linked quote (with line items) once the
     electrician has sent it, so the customer can view, accept or reject it.
     Drafts under review are withheld — the customer sees the request as
-    "awaiting review" instead of peeking at unreviewed line items.
+    "awaiting review" instead of peeking at unreviewed line items. A failed
+    draft still exposes its generation status so the request is not presented
+    as indefinitely generating.
     """
     # The customer dependency already set the tenant RLS context.
     result = await db.execute(

@@ -1,37 +1,37 @@
 const STOPS = [
   {
-    title: 'Your brand, from sign-in',
-    body: "Customers download one app and it wears your name, your logo and your colours the moment they sign in. Want your own App Store listing too? That's the add-on.",
+    title: 'Your brand, from portal sign-in',
+    body: 'Customers open your branded web portal — no app required — and see your name, logo and colours.',
     img: '/assets/mockups/app-store-entry-role-select.png',
     alt: 'App entry screen re-skinned to the business brand',
   },
   {
-    title: 'The right job details, first time',
-    body: "Property type, consumer unit location, parking and photos. The app asks what you'd ask on the phone, before you call back.",
+    title: 'Quote intake, built for the job',
+    body: "Property type, consumer unit location, parking, photos — the app asks the questions you'd ask on the phone, before you ever call back.",
     img: '/assets/mockups/app-store-quotes-generating.png',
-    alt: 'Quote request form for an electrical job',
+    alt: 'Structured quote intake form for an electrical job',
   },
   {
-    title: 'Quotes without the typing',
-    body: 'Describe the job and get a draft with labour, materials and VAT. Check every number, change anything you like, then send it.',
+    title: 'AI-drafted quotes',
+    body: 'Line items, VAT and a confidence score drafted in seconds. You check every number before it goes out — the AI does the typing, you do the pricing.',
     img: '/assets/mockups/app-store-review-quote.png',
-    alt: 'Draft quote with labour, materials and VAT',
+    alt: 'AI-drafted quote with line items and VAT',
   },
   {
-    title: 'Customer messages',
+    title: 'In-app chat',
     body: 'Ask for photos or book a site visit with one-tap quick requests. No more quote threads buried in WhatsApp.',
     img: '/assets/mockups/app-store-customer-ai-chat.png',
     alt: 'In-app chat with a quick info request',
   },
   {
     title: 'Every lead in one place',
-    body: 'New, flagged, sent, accepted - sorted by urgency with the money on the card. £545–£620 beats "somewhere in my messages".',
+    body: 'New, flagged, sent, accepted — sorted by urgency with the money on the card. £545–£620 beats "somewhere in my messages".',
     img: '/assets/mockups/app-store-quotes-pipeline.png',
     alt: 'Quotes list sorted by status and value',
   },
   {
     title: 'Customer history',
-    body: 'Lifetime value, quotes, jobs and notes on one screen. "Has a dog, board is in the garage" - the details that make you look good.',
+    body: 'Lifetime value, quotes, jobs and notes on one screen. "Has a dog, board is in the garage" — the details that make you look good.',
     img: '/assets/mockups/app-store-dashboard.png',
     alt: 'Customer record with history and notes',
   },
@@ -46,7 +46,7 @@ export default function Showcase() {
             Take the tour.
           </h2>
           <p className="reveal mt-[var(--space-md)] text-[15.5px] leading-[1.75] text-[var(--muted)]" style={{ ['--i' as string]: 1 }}>
-            Real screens from the app. No staged pictures.
+            Product screens from the current iOS beta. Features and wording may change before launch.
           </p>
         </div>
 

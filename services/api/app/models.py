@@ -740,7 +740,50 @@ class Subscription(Base, TimestampMixin):
     scheduled_change_action: Mapped[str | None] = mapped_column(String(50), nullable=True)
     scheduled_change_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     canceled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    local_access_revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    cancellation_pending_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    provider_error: Mapped[str | None] = mapped_column(String(100), nullable=True)
     provider_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+class SubscriptionEntitlement(Base, TimestampMixin):
+    """The latest provider state for one business and billing channel."""
+
+    __tablename__ = "subscription_entitlements"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "channel", name="uq_subscription_entitlements_tenant_channel"
+        ),
+        UniqueConstraint(
+            "channel",
+            "subscription_id",
+            "event_id",
+            name="uq_subscription_entitlements_event",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)
+    product_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    plan_key: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    subscription_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    auto_renew_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    canceled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    local_access_revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    cancellation_pending_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    provider_error: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    event_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    event_occurred_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    raw_event_json: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class ProcessedWebhook(Base, TimestampMixin):
@@ -1646,7 +1689,8 @@ class CustomerPortalToken(Base):
     emailed link (``/auth/magic?token=...`` on the tenant's portal subdomain).
     Only the SHA-256 hash is stored so a leaked DB dump cannot be replayed.
     Re-issuing for a customer revokes their earlier still-valid tokens so only
-    the newest emailed link stays valid.
+    the newest emailed link stays valid. A successful exchange consumes and
+    revokes the token, preventing replay in another browser.
 
     Deliberately a plain ``Base`` (same pattern as ``DocumentAccessToken``):
     the magic-link exchange looks the token up before any tenant/auth context
@@ -1672,6 +1716,10 @@ class CustomerPortalToken(Base):
     )
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The portal path the emailed link redirects to after exchange. Claim links
+    # (next=/claim) must survive the exchange so /customer/auth/claim can revoke
+    # them; all other links are single-use at exchange time.
+    next_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class UserInviteToken(Base):

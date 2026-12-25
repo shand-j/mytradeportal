@@ -22,10 +22,9 @@ export default function Hero() {
             app.
           </h1>
           <p className="reveal mt-7 max-w-md text-[16.5px] leading-relaxed text-[var(--muted)]" style={{ ['--i' as string]: 1 }}>
-            Built for electricians, native on iOS. Create your account, onboard your business,
-            share your code — your customers download the app and it puts
-            on your brand the moment they sign in. Up and running in{' '}
-            <b className="font-semibold text-[var(--ink)]">5 minutes</b>.
+            Built for electricians, native on iOS. Create your account and onboard your business in
+            the app, then share your portal link or code — customers use your branded web portal,
+            with no app required. Plan for about <b className="font-semibold text-[var(--ink)]">15 minutes</b> to set up.
           </p>
           <div className="reveal mt-8 flex flex-wrap items-center gap-x-6 gap-y-4" style={{ ['--i' as string]: 2 }}>
             <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className="chip chip--fill">

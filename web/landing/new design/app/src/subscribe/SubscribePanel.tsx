@@ -19,14 +19,14 @@ import {
 } from '@/lib/subscribe-api'
 
 /**
- * Subscribe - the web purchase surface the app points at ("Subscribe at
+ * Subscribe — the web purchase surface the app points at ("Subscribe at
  * mytradeportal.co.uk", App Store 3.1.1 web-first billing).
  *
  * Views:
  * - login: email + password → POST /auth/token (bare-domain tenant resolution).
  * - plans: tiers from GET /billing/plans, monthly/yearly toggle (same pattern
  *   as the Pricing section). When the tenant profile (GET /tenants/me) has no
- *   postcode, a billing-postcode field appears - Paddle requires postal_code
+ *   postcode, a billing-postcode field appears — Paddle requires postal_code
  *   for GB addresses, and checkout 400s with `postcode_required` without one
  *   (DEFECT-015). Subscribe → POST /billing/checkout → the
  *   returned checkout_url is this page with ?_ptxn=<txn> appended by Paddle
@@ -36,7 +36,7 @@ import {
  *   transaction. checkout.completed → done view; closed without paying →
  *   reopen affordance.
  * - done: /subscribe?done=1 (Paddle's success redirect target) or the
- *   completed event - "open the app and sign in".
+ *   completed event — "open the app and sign in".
  *
  * The session (bearer token + tenant id) lives in localStorage under
  * `mtp_subscribe_session`; the completed-transaction guard lives in
@@ -67,7 +67,7 @@ function saveSession(session: TradeSession | null): void {
     if (session) window.localStorage.setItem(SESSION_KEY, JSON.stringify(session))
     else window.localStorage.removeItem(SESSION_KEY)
   } catch {
-    // storage disabled - the session just won't survive a reload
+    // storage disabled — the session just won't survive a reload
   }
 }
 
@@ -87,7 +87,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function SubscribePanel() {
   usePageMeta(
-    'Subscribe - My Trade Portal',
+    'Subscribe — My Trade Portal',
     'Pick a plan and subscribe to My Trade Portal. Your plan unlocks in the app automatically.',
   )
 
@@ -101,7 +101,7 @@ export function SubscribePanel() {
       try {
         if (window.sessionStorage.getItem(completedKey(checkoutTxn))) return 'done'
       } catch {
-        // sessionStorage unavailable - fall through and try to open checkout
+        // sessionStorage unavailable — fall through and try to open checkout
       }
       return 'checkout'
     }
@@ -180,7 +180,7 @@ function LoginView({ onSignedIn }: { onSignedIn: (session: TradeSession) => void
       setError(
         err instanceof SubscribeApiError
           ? err.message
-          : 'Something went wrong - please try again.',
+          : 'Something went wrong — please try again.',
       )
       setSubmitting(false)
     }
@@ -292,7 +292,7 @@ function PlansView({
     Promise.all([
       fetchBillingPlans(),
       fetchSubscription(session),
-      // Best-effort: if the profile fetch fails the plans flow still works -
+      // Best-effort: if the profile fetch fails the plans flow still works —
       // a missing postcode then surfaces via the checkout 400 fallback.
       fetchTenantProfile(session).catch(() => undefined),
     ])
@@ -311,7 +311,7 @@ function PlansView({
           onSessionExpired()
           return
         }
-        setLoadError('Couldn’t load the plans - check your connection and try again.')
+        setLoadError('Couldn’t load the plans — check your connection and try again.')
       })
     return () => {
       cancelled = true
@@ -332,7 +332,7 @@ function PlansView({
     const trimmedPostcode = postcode.trim()
     if (postcodeNeeded && !trimmedPostcode) {
       setCheckoutError(
-        'Enter your billing postcode first - Paddle needs it to set up your subscription.',
+        'Enter your billing postcode first — Paddle needs it to set up your subscription.',
       )
       setBusyPlan(null)
       return
@@ -358,18 +358,18 @@ function PlansView({
         err.message.startsWith('postcode')
       ) {
         // DEFECT-015: the tenant profile has no billing postcode (or Paddle
-        // rejected the one sent) - reveal the field and let the user retry.
+        // rejected the one sent) — reveal the field and let the user retry.
         setPostcodeForced(true)
         setCheckoutError(
           err.message === 'postcode_invalid'
-            ? 'Paddle didn’t accept that postcode - check it and try again.'
-            : 'We need your billing postcode to set up the subscription - enter it below and try again.',
+            ? 'Paddle didn’t accept that postcode — check it and try again.'
+            : 'We need your billing postcode to set up the subscription — enter it below and try again.',
         )
       } else {
         setCheckoutError(
           err instanceof SubscribeApiError
             ? err.message
-            : 'Checkout couldn’t be started - please try again.',
+            : 'Checkout couldn’t be started — please try again.',
         )
       }
       setBusyPlan(null)
@@ -386,7 +386,7 @@ function PlansView({
       setCheckoutError(
         err instanceof SubscribeApiError
           ? err.message
-          : 'Couldn’t open subscription management - please try again.',
+          : 'Couldn’t open subscription management — please try again.',
       )
     } finally {
       setManaging(false)
@@ -473,10 +473,10 @@ function PlansView({
               ? `Your trial runs until ${new Date(activeSubscription.trial_ends_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. `
               : ''}
             {activeSubscription.status === 'past_due'
-              ? 'Your last payment failed - update your payment method to keep access. '
+              ? 'Your last payment failed — update your payment method to keep access. '
               : ''}
             {activeSubscription.seats} {activeSubscription.seats === 1 ? 'user' : 'users'} included
-            ({activeSubscription.seats_in_use} in use). Your plan is already active in the app -
+            ({activeSubscription.seats_in_use} in use). Your plan is already active in the app —
             manage payment method, invoices or cancellation via Paddle.
           </p>
           <div className="mt-[var(--space-md)] flex flex-wrap items-center gap-[var(--space-md)]">
@@ -501,7 +501,7 @@ function PlansView({
         <>
           {subscription?.status === 'incomplete' && (
             <p className="mt-[var(--space-md)] border-[1.5px] border-[var(--rule)] bg-[var(--paper-2)] px-4 py-3 text-[13.5px] leading-relaxed text-[var(--muted)]">
-              Your previous checkout wasn’t completed - pick a plan below to start a fresh one.
+              Your previous checkout wasn’t completed — pick a plan below to start a fresh one.
             </p>
           )}
 
@@ -570,7 +570,7 @@ function PlansView({
                     <span
                       className={`pb-1.5 text-[13px] font-medium ${featured ? 'text-[var(--paper-on-dark-muted)]' : 'text-[var(--muted)]'}`}
                     >
-                      per business /{interval === 'year' ? 'yr' : 'mo'}
+                      per business /{interval === 'year' ? 'yr' : 'mo'} · ex VAT
                     </span>
                   </p>
                   <p
@@ -614,7 +614,7 @@ function PlansView({
                       featured ? 'chip--accent' : 'chip--fill'
                     }`}
                   >
-                    {busyPlan === plan.key ? 'Starting checkout…' : `Subscribe - £${price}`}
+                    {busyPlan === plan.key ? 'Starting checkout…' : `Subscribe — £${price}`}
                   </button>
                 </div>
               )
@@ -622,8 +622,10 @@ function PlansView({
           </div>
 
           <p className="mt-[var(--space-md)] text-[12.5px] leading-[1.7] text-[var(--muted)]">
-            Every plan starts with a {plans[0]?.trial_days ?? 14}-day free trial - full features.
-            Payment is handled securely by Paddle. The quote generator is included on every plan, subject to a
+            Every plan starts with a {plans[0]?.trial_days ?? 14}-day free trial — full features,
+            no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days
+            in total. No paid subscription starts automatically. Prices are per business, ex VAT.
+            Payment is handled securely by Paddle. AI is unmetered on every plan, subject to a
             generous{' '}
             <Link to="/fair-use" className="link-arrow">
               fair-use policy
@@ -647,7 +649,7 @@ function PlansView({
 function CheckoutView({ txn, onCompleted }: { txn: string; onCompleted: () => void }) {
   const token = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined
   const [error, setError] = useState(() =>
-    token ? '' : 'Checkout isn’t configured on this site yet - please try again later.'
+    token ? '' : 'Checkout isn’t configured on this site yet — please try again later.'
   )
   const [paddle, setPaddle] = useState<Paddle | undefined>()
   const [closed, setClosed] = useState(false)
@@ -656,9 +658,9 @@ function CheckoutView({ txn, onCompleted }: { txn: string; onCompleted: () => vo
     if (!token) return
     let cancelled = false
     // Paddle.js auto-opens a checkout for the _ptxn query parameter at
-    // Initialize time - with DEFAULT settings (variant "multi-page"), which
+    // Initialize time — with DEFAULT settings (variant "multi-page"), which
     // cardless-trial payment-method transactions reject ("only supported by
-    // one-page checkout variant") - and the explicit open below is then
+    // one-page checkout variant") — and the explicit open below is then
     // dropped because a checkout is already opening (DEFECT-016). Strip _ptxn
     // from the URL before initializing so the explicit Checkout.open is the
     // only open, and set the one-page variant as the Initialize-level default
@@ -685,7 +687,7 @@ function CheckoutView({ txn, onCompleted }: { txn: string; onCompleted: () => vo
         } else if (event.name === 'checkout.closed') {
           setClosed(true)
         } else if (event.name === 'checkout.error') {
-          setError('Checkout couldn’t load - please try again.')
+          setError('Checkout couldn’t load — please try again.')
         }
       },
     }).then((p) => {
@@ -727,7 +729,7 @@ function CheckoutView({ txn, onCompleted }: { txn: string; onCompleted: () => vo
             <div className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--ink)]" />
             <p className="text-[14px] text-[var(--muted)]">
               {closed
-                ? 'Checkout closed - reopen it below whenever you’re ready.'
+                ? 'Checkout closed — reopen it below whenever you’re ready.'
                 : 'Opening secure checkout…'}
             </p>
           </div>
@@ -765,10 +767,10 @@ function DoneView({ email }: { email?: string }) {
       </h1>
       <div className="mt-[var(--space-lg)]" role="status">
         <p className="border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-[var(--ink-deep)]">
-          Your plan is active - it can take a few seconds to reach the app.
+          Your plan is active — it can take a few seconds to reach the app.
         </p>
         <p className="mt-[var(--space-md)] text-[14.5px] leading-relaxed">
-          Open the My Trade Portal app and sign in{email ? ` with ${email}` : ''} - your
+          Open the My Trade Portal app and sign in{email ? ` with ${email}` : ''} — your
           subscription unlocks automatically.
         </p>
         {testflightConfigured() && (
