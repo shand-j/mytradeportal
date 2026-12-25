@@ -24,6 +24,7 @@ beta override reads tenant settings, which this module never clears, and the
 extension itself is a no-op unless the subscription is still ``trialing``.
 """
 
+import html
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
@@ -32,7 +33,9 @@ import structlog
 from sqlalchemy import func, select
 from sqlalchemy import update as sa_update
 
-from app.models import Quote, QuoteLineItem, Subscription, Tenant
+from app.config import PUBLIC_DOCS_BASE_URL
+from app.email import send_event_email
+from app.models import Quote, QuoteLineItem, Reminder, Subscription, Tenant, User
 from app.plans import TRIAL_EXTENSION_DAYS, TRIAL_EXTENSION_SENT_AI_QUOTES
 
 if TYPE_CHECKING:
@@ -124,3 +127,116 @@ async def expire_lapsed_trials(db: "AsyncSession", now: datetime | None = None) 
     if count:
         logger.info("trials_expired", count=count)
     return int(count)
+
+
+async def send_pending_trial_expiry_emails(
+    db: "AsyncSession", now: datetime | None = None
+) -> dict[str, int]:
+    """Send or retry the upgrade notice for expired, non-comped trials.
+
+    Row locks with ``SKIP LOCKED`` make concurrent scheduler workers disjoint.
+    The stable Resend idempotency key covers the narrower crash window where
+    the provider accepted a message but the database commit did not complete.
+    Failed sends remain pending and are retried on a later scheduler tick.
+    """
+    now = now or datetime.utcnow()
+    subscriptions = (
+        (
+            await db.execute(
+                select(Subscription)
+                .where(
+                    Subscription.status == TRIAL_EXPIRED_STATUS,
+                    Subscription.trial_ends_at.is_not(None),
+                    Subscription.trial_expiry_email_sent_at.is_(None),
+                )
+                .with_for_update(skip_locked=True)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    summary = {"trial_expiry_emails": 0, "trial_expiry_email_failures": 0}
+    for subscription in subscriptions:
+        trial_ends_at = subscription.trial_ends_at
+        if trial_ends_at is None:
+            continue
+        tenant = await db.get(Tenant, subscription.tenant_id)
+        if tenant is None or not tenant.is_active or tenant.settings.get("beta_comped") is True:
+            continue
+        admin = await db.scalar(
+            select(User)
+            .where(
+                User.tenant_id == tenant.id,
+                User.role == "admin",
+                User.is_active.is_(True),
+                User.email.is_not(None),
+            )
+            .order_by(User.created_at)
+            .limit(1)
+        )
+        subscription.trial_expiry_email_attempts += 1
+        subscription.trial_expiry_email_claimed_at = now
+        notification_key = subscription.trial_expiry_email_key or (
+            f"trial-expiry/{subscription.id}/{trial_ends_at.isoformat()}"
+        )
+        subscription.trial_expiry_email_key = notification_key
+        if admin is None or not admin.email:
+            subscription.trial_expiry_email_claimed_at = None
+            subscription.trial_expiry_email_last_error = "no_active_admin_email"
+            summary["trial_expiry_email_failures"] += 1
+            logger.warning("trial_expiry_email_no_admin", tenant_id=str(tenant.id))
+            continue
+
+        checkout_url = f"{PUBLIC_DOCS_BASE_URL.rstrip('/')}/subscribe"
+        expired_on = trial_ends_at.strftime("%d %B %Y")
+        business_name = html.escape(tenant.name)
+        delivered = await send_event_email(
+            to_email=admin.email,
+            subject="Your My Trade Portal trial has ended",
+            html_body=f"""<!doctype html>
+<html><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;max-width:560px;margin:0 auto;padding:24px;">
+<h1 style="font-size:22px;">Your trial has ended</h1>
+<p>The My Trade Portal trial for <strong>{business_name}</strong> ended on {expired_on}.</p>
+<p>Choose a plan to continue creating quotes, managing jobs and invoicing customers. Your business data is still here.</p>
+<p style="margin:24px 0;"><a href="{checkout_url}" style="background:#0F1E26;color:#FFC107;padding:12px 24px;text-decoration:none;font-weight:700;">Choose a plan</a></p>
+<p style="color:#64748b;font-size:13px;">Checkout is handled securely by Paddle. If the button does not work, open <a href="{checkout_url}">{checkout_url}</a>.</p>
+<p style="color:#64748b;font-size:13px;margin-top:32px;">My Trade Portal</p>
+</body></html>""",
+            text_body=(
+                f"The My Trade Portal trial for {tenant.name} ended on {expired_on}.\n\n"
+                "Choose a plan to continue creating quotes, managing jobs and invoicing "
+                f"customers. Your business data is still here.\n\n{checkout_url}\n\n"
+                "Checkout is handled securely by Paddle."
+            ),
+            event="trial_expired",
+            template="trial_expired",
+            from_name="My Trade Portal",
+            context={"tenant_id": str(tenant.id), "subscription_id": str(subscription.id)},
+            tags={"mtp_tenant": str(tenant.id), "mtp_purpose": "trial_expiry"},
+            idempotency_key=notification_key,
+        )
+        if not delivered:
+            subscription.trial_expiry_email_claimed_at = None
+            subscription.trial_expiry_email_last_error = "delivery_failed"
+            summary["trial_expiry_email_failures"] += 1
+            continue
+
+        subscription.trial_expiry_email_sent_at = now
+        subscription.trial_expiry_email_last_error = None
+        db.add(
+            Reminder(
+                tenant_id=tenant.id,
+                entity_type="subscription",
+                entity_id=subscription.id,
+                channel="email",
+                sequence=1,
+                payload={
+                    "kind": "trial_expiry",
+                    "notification_key": notification_key,
+                    "trial_ends_at": trial_ends_at.isoformat(),
+                },
+            )
+        )
+        summary["trial_expiry_emails"] += 1
+    await db.flush()
+    return summary
