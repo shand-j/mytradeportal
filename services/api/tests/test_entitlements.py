@@ -308,6 +308,50 @@ async def test_paddle_replay_and_out_of_order_events_do_not_regress_state(
     assert row.status == "active"
 
 
+async def test_paddle_equal_timestamps_use_event_id_as_tie_breaker(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id = await _create_tenant(paddle_subscription=True)
+    monkeypatch.setattr(
+        "app.paddle_client.settings.paddle_webhook_secret", "whsec_entitlement_test"
+    )
+    subscription_id = f"sub_{uuid4().hex}"
+    occurred_at = "2026-12-24T12:00:00Z"
+    current = _paddle_event(
+        tenant_id,
+        event_id="evt_b",
+        occurred_at=occurred_at,
+        subscription_id=subscription_id,
+    )
+    lower = _paddle_event(
+        tenant_id,
+        event_id="evt_a",
+        event_type="subscription.canceled",
+        status="canceled",
+        occurred_at=occurred_at,
+        subscription_id=subscription_id,
+    )
+    higher = _paddle_event(
+        tenant_id,
+        event_id="evt_c",
+        event_type="subscription.canceled",
+        status="canceled",
+        occurred_at=occurred_at,
+        subscription_id=subscription_id,
+    )
+
+    await _post_paddle(client, current)
+    lower_response = await _post_paddle(client, lower)
+    assert lower_response.status_code == 200
+    assert (await _fetch_entitlement(tenant_id)).status == "active"
+
+    higher_response = await _post_paddle(client, higher)
+    assert higher_response.status_code == 200
+    row = await _fetch_entitlement(tenant_id)
+    assert row.event_id == "evt_c"
+    assert row.status == "canceled"
+
+
 async def test_paddle_pending_cancellation_clears_only_on_terminal_provider_state(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -519,6 +563,43 @@ async def test_app_store_out_of_order_renewal_is_stale(
     assert row.event_id == current_event_id
     assert row.event_occurred_at == datetime.fromtimestamp(1_800_000_100, UTC).replace(tzinfo=None)
     assert row.status == "active"
+
+
+async def test_app_store_equal_timestamps_use_event_id_as_tie_breaker(
+    client: AsyncClient,
+    apple_signing: ec.EllipticCurvePrivateKey,
+) -> None:
+    tenant_id = await _create_tenant()
+    current = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        event_id="evt-b",
+    )
+    lower = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="REFUND",
+        event_id="evt-a",
+        auto_renew_status=0,
+    )
+    higher = _signed_app_store_notification(
+        apple_signing,
+        tenant_id,
+        notification_type="REFUND",
+        event_id="evt-c",
+        auto_renew_status=0,
+    )
+
+    await client.post("/webhooks/app-store", json={"signedPayload": current})
+    lower_response = await client.post("/webhooks/app-store", json={"signedPayload": lower})
+    assert lower_response.json()["status"] == "stale"
+    assert (await _fetch_entitlement(tenant_id)).status == "active"
+
+    higher_response = await client.post("/webhooks/app-store", json={"signedPayload": higher})
+    assert higher_response.json()["status"] == "applied"
+    row = await _fetch_entitlement(tenant_id)
+    assert row.event_id == "evt-c"
+    assert row.status == "refunded"
 
 
 async def test_app_store_refund_revokes_access(

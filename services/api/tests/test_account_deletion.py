@@ -11,6 +11,7 @@ from app.models import (
     Customer,
     CustomerPortalToken,
     Invoice,
+    PasswordResetToken,
     StripeAccount,
     Subscription,
     SubscriptionEntitlement,
@@ -18,7 +19,7 @@ from app.models import (
     User,
 )
 from app.rls import set_tenant_in_session
-from app.security import get_password_hash
+from app.security import create_access_token, get_password_hash
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -482,6 +483,15 @@ async def test_customer_self_service_deletion_revokes_access_and_anonymises_acco
             expires_at=datetime.now(UTC) + timedelta(days=7),
         )
     )
+    db.add(
+        PasswordResetToken(
+            tenant_id=tenant.id,
+            owner_type="customer",
+            owner_id=customer.id,
+            token_hash=uuid4().hex * 2,
+            expires_at=datetime.utcnow() + timedelta(hours=1),
+        )
+    )
     await db.commit()
     email = AsyncMock(return_value=True)
     monkeypatch.setattr("app.routers.customer_portal.send_event_email", email)
@@ -502,7 +512,7 @@ async def test_customer_self_service_deletion_revokes_access_and_anonymises_acco
 
     assert response.status_code == 200, response.text
     assert response.json()["customer_id"] == str(customer_id)
-    assert response.json()["tokens_revoked"] == 2
+    assert response.json()["tokens_revoked"] == 3
     assert response.json()["confirmation_email_sent"] is True
     await db.refresh(customer)
     assert customer.is_active is False
@@ -521,8 +531,62 @@ async def test_customer_self_service_deletion_revokes_access_and_anonymises_acco
     )
     assert len(portal_tokens) == 2
     assert all(portal_token.revoked_at is not None for portal_token in portal_tokens)
+    reset_token = await db.scalar(
+        select(PasswordResetToken).where(PasswordResetToken.owner_id == customer_id)
+    )
+    assert reset_token is not None and reset_token.used_at is not None
     old_session = await client.get("/customer/me", headers=auth)
     assert old_session.status_code == 401
+
+
+async def test_passwordless_customer_deletion_requires_fresh_mailbox_verification(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant = Tenant(slug=f"customer-delete-{uuid4().hex[:8]}", name="Passwordless Co")
+    db.add(tenant)
+    await db.flush()
+    await set_tenant_in_session(db, tenant.id)
+    customer = Customer(
+        tenant_id=tenant.id,
+        email="passwordless@example.com",
+        full_name="Passwordless Customer",
+        password_hash=None,
+        is_active=True,
+    )
+    db.add(customer)
+    await db.flush()
+    portal_token = CustomerPortalToken(
+        customer_id=customer.id,
+        tenant_id=tenant.id,
+        token_hash=uuid4().hex * 2,
+        expires_at=datetime.now(UTC) + timedelta(days=7),
+    )
+    db.add(portal_token)
+    await db.commit()
+    token = create_access_token(
+        customer.id,
+        tenant.id,
+        role="customer",
+        email=customer.email,
+        subject_type="customer",
+    )
+
+    response = await client.post(
+        "/customer/me/delete",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "confirm_email": customer.email,
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "fresh_mailbox_verification_required"
+    await db.refresh(customer)
+    assert customer.is_active is True
+    assert customer.email == "passwordless@example.com"
+    await db.refresh(portal_token)
+    assert portal_token.revoked_at is None
 
 
 async def test_customer_deletion_requires_password_and_retention_acknowledgement(

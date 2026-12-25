@@ -1,7 +1,7 @@
 """Integration tests for authenticated client product analytics ingestion."""
 
 from datetime import datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from app.models import Customer, Event, Tenant
@@ -11,6 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 pytestmark = pytest.mark.asyncio
+
+
+def _tenant_id(client: AsyncClient) -> UUID:
+    return UUID(client.headers["X-Tenant-ID"])
 
 
 def _batch(**overrides: object) -> dict[str, object]:
@@ -49,7 +53,8 @@ async def test_staff_client_events_are_stored_with_redacted_routes(
 async def test_customer_client_events_keep_customer_attribution(
     admin_client: AsyncClient, db: AsyncSession
 ) -> None:
-    tenant = (await db.execute(select(Tenant))).scalars().one()
+    tenant = await db.get(Tenant, _tenant_id(admin_client))
+    assert tenant is not None
     customer = Customer(
         tenant_id=tenant.id,
         email="homeowner@example.com",
@@ -81,6 +86,73 @@ async def test_customer_client_events_keep_customer_attribution(
     ).scalar_one()
     assert event.actor_type == "customer"
     assert event.actor_id == customer.id
+
+
+async def test_customer_client_events_accept_branded_api_host_without_tenant_header(
+    admin_client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant = await db.get(Tenant, _tenant_id(admin_client))
+    assert tenant is not None
+    customer = Customer(
+        tenant_id=tenant.id,
+        email="portal-homeowner@example.com",
+        full_name="Portal Homeowner",
+        is_active=True,
+    )
+    db.add(customer)
+    await db.commit()
+    token = create_access_token(
+        customer.id,
+        tenant.id,
+        role="customer",
+        email=customer.email,
+        subject_type="customer",
+    )
+    monkeypatch.setattr("app.config.PUBLIC_API_BASE_URL", "https://api.mytradeportal.co.uk")
+    admin_client.cookies.clear()
+    admin_client.headers.pop("X-Tenant-ID", None)
+    admin_client.headers["Authorization"] = f"Bearer {token}"
+    admin_client.headers["host"] = "api.mytradeportal.co.uk"
+
+    response = await admin_client.post("/analytics/events", json=_batch())
+
+    assert response.status_code == 202, response.text
+    event = (
+        await db.execute(select(Event).where(Event.event_type == "analytics.screen_view"))
+    ).scalar_one()
+    assert event.tenant_id == tenant.id
+    assert event.actor_id == customer.id
+
+
+async def test_customer_client_events_reject_cross_tenant_header(
+    admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant = await db.get(Tenant, _tenant_id(admin_client))
+    assert tenant is not None
+    other = Tenant(slug=f"other-{uuid4().hex[:8]}", name="Other Tenant")
+    db.add(other)
+    customer = Customer(
+        tenant_id=tenant.id,
+        email="portal-homeowner@example.com",
+        full_name="Portal Homeowner",
+        is_active=True,
+    )
+    db.add(customer)
+    await db.commit()
+    token = create_access_token(
+        customer.id,
+        tenant.id,
+        role="customer",
+        email=customer.email,
+        subject_type="customer",
+    )
+    admin_client.cookies.clear()
+    admin_client.headers["Authorization"] = f"Bearer {token}"
+    admin_client.headers["X-Tenant-ID"] = str(other.id)
+
+    response = await admin_client.post("/analytics/events", json=_batch())
+
+    assert response.status_code == 403
 
 
 async def test_client_events_require_authentication(admin_client: AsyncClient) -> None:

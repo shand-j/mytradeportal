@@ -61,12 +61,15 @@ def hash_portal_token(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-async def issue_portal_token(db: AsyncSession, customer: Customer) -> str:
+async def issue_portal_token(
+    db: AsyncSession, customer: Customer, next_path: str | None = None
+) -> str:
     """Mint a portal magic-link token and return the raw value for the email link.
 
     Revokes any still-valid earlier tokens for the same customer so only the
     newest emailed link signs them in. The caller commits with the rest of the
-    surrounding transaction.
+    surrounding transaction. ``next_path`` is recorded so the exchange step
+    knows whether the link is part of the claim flow and must stay valid.
     """
     await db.execute(
         update(CustomerPortalToken)
@@ -83,6 +86,7 @@ async def issue_portal_token(db: AsyncSession, customer: Customer) -> str:
             tenant_id=customer.tenant_id,
             token_hash=hash_portal_token(raw),
             expires_at=datetime.now(UTC) + timedelta(days=PORTAL_MAGIC_TTL_DAYS),
+            next_path=next_path,
         )
     )
     await db.flush()
@@ -93,5 +97,5 @@ async def magic_link_url(
     db: AsyncSession, tenant: Tenant, customer: Customer, next_path: str
 ) -> str:
     """Issue a fresh portal token and return the full magic-link URL for it."""
-    raw = await issue_portal_token(db, customer)
+    raw = await issue_portal_token(db, customer, next_path=next_path)
     return portal_url(tenant, f"/auth/magic?token={raw}&next={quote(next_path)}")

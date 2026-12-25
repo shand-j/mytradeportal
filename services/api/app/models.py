@@ -1689,7 +1689,8 @@ class CustomerPortalToken(Base):
     emailed link (``/auth/magic?token=...`` on the tenant's portal subdomain).
     Only the SHA-256 hash is stored so a leaked DB dump cannot be replayed.
     Re-issuing for a customer revokes their earlier still-valid tokens so only
-    the newest emailed link stays valid.
+    the newest emailed link stays valid. A successful exchange consumes and
+    revokes the token, preventing replay in another browser.
 
     Deliberately a plain ``Base`` (same pattern as ``DocumentAccessToken``):
     the magic-link exchange looks the token up before any tenant/auth context
@@ -1715,6 +1716,10 @@ class CustomerPortalToken(Base):
     )
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The portal path the emailed link redirects to after exchange. Claim links
+    # (next=/claim) must survive the exchange so /customer/auth/claim can revoke
+    # them; all other links are single-use at exchange time.
+    next_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class UserInviteToken(Base):

@@ -39,6 +39,7 @@ from app.models import (
     DocumentAccessToken,
     Invoice,
     MediaAsset,
+    PasswordResetToken,
     Property,
     Quote,
     QuoteRequest,
@@ -526,6 +527,14 @@ async def login_customer(
 _MAGIC_LINK_401 = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired magic link"
 )
+_MAGIC_LINK_CONSUMED_410 = HTTPException(
+    status_code=status.HTTP_410_GONE,
+    detail={
+        "code": "magic_link_consumed",
+        "detail": "This sign-in link has already been used. Request a new link to continue.",
+        "resend_path": "/customer/auth/magic/request",
+    },
+)
 _MAGIC_REQUEST_RESPONSE = {
     "detail": "If an account exists for this email, a sign-in link is on its way."
 }
@@ -555,16 +564,19 @@ async def exchange_magic_link(
 
     Pre-auth endpoint: the token row lives outside RLS (same pattern as
     document access tokens). Unknown, expired and revoked tokens all fail with
-    the same 401 so the endpoint never confirms a token exists. When the
-    request arrives on a tenant subdomain, the token must belong to that
-    tenant — a link leaked across businesses does not sign in.
+    the same 401 so the endpoint never confirms a token exists. A consumed
+    token returns 410 with the resend path. When the request arrives on a
+    tenant subdomain, the token must belong to that tenant — a link leaked
+    across businesses does not sign in.
     """
     await bypass_rls_for_transaction(db)
     record = await db.scalar(
-        select(CustomerPortalToken).where(
-            CustomerPortalToken.token_hash == hash_portal_token(data.token)
-        )
+        select(CustomerPortalToken)
+        .where(CustomerPortalToken.token_hash == hash_portal_token(data.token))
+        .with_for_update()
     )
+    if record is not None and record.last_used_at is not None:
+        raise _MAGIC_LINK_CONSUMED_410
     if record is None or record.revoked_at is not None or record.expires_at < datetime.now(UTC):
         raise _MAGIC_LINK_401
 
@@ -580,7 +592,15 @@ async def exchange_magic_link(
     if customer is None or not customer.is_active or customer.tenant_id != record.tenant_id:
         raise _MAGIC_LINK_401
 
-    record.last_used_at = datetime.now(UTC)
+    used_at = datetime.now(UTC)
+    # Claim links (next=/claim) are exchanged only to establish a session and
+    # must remain valid so /customer/auth/claim can consume them. All other
+    # magic links are single-use at exchange time.
+    if record.next_path == "/claim":
+        pass
+    else:
+        record.last_used_at = used_at
+        record.revoked_at = used_at
     await track(
         "customer_login",
         tenant_id=customer.tenant_id,
@@ -730,7 +750,6 @@ async def claim_account(
 
     customer.password_hash = get_password_hash(data.password)
     record.revoked_at = datetime.now(UTC)
-    record.last_used_at = datetime.now(UTC)
     await flip_preferred_contact_to_app(db, customer)
     await db.commit()
 
@@ -782,9 +801,16 @@ async def delete_current_customer(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="confirm_email does not match the customer account email",
         )
-    if customer.password_hash and (
-        not data.password or not verify_password(data.password, customer.password_hash)
-    ):
+    if not customer.password_hash:
+        # A real fresh-mailbox deletion flow is a dependency of #474.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "fresh_mailbox_verification_required",
+                "detail": "Fresh mailbox verification is required to delete a passwordless account",
+            },
+        )
+    if not data.password or not verify_password(data.password, customer.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Password confirmation is required to delete this account",
@@ -810,6 +836,17 @@ async def delete_current_customer(
         .values(revoked_at=datetime.now(UTC))
     )
     tokens_revoked = token_result.rowcount or 0  # type: ignore[attr-defined]
+    reset_result = await db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.tenant_id == customer.tenant_id,
+            PasswordResetToken.owner_type == "customer",
+            PasswordResetToken.owner_id == customer.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=deleted_at)
+    )
+    tokens_revoked += reset_result.rowcount or 0  # type: ignore[attr-defined]
 
     if customer.contact_id is not None:
         contact = await db.get(Contact, customer.contact_id)
