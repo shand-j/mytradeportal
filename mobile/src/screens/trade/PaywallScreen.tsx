@@ -49,9 +49,9 @@ export function PaywallScreen() {
   const trialExpired =
     subscription?.status === "trial_expired" ||
     (subscription?.status === "trialing" &&
+      !active &&
       subscription.trialEndsAt != null &&
       new Date(subscription.trialEndsAt).getTime() <= Date.now());
-
   useEffect(() => {
     void loadProducts();
   }, [loadProducts]);

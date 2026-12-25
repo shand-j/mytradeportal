@@ -57,7 +57,7 @@ export function CodeEntry({ compact = false }: { compact?: boolean }) {
       </div>
       {status === 'invalid' && (
         <p role="alert" className="mt-[var(--space-2xs)] text-[12.5px] text-[var(--accent-dark)]">
-          We don't recognise that code — check it with your electrician and try again.
+          We don't recognise that code - check it with your electrician and try again.
         </p>
       )}
     </form>

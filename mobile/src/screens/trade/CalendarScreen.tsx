@@ -4,13 +4,14 @@ import { useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
 import { Header } from "../../components/ui/Header";
 import { IconButton } from "../../components/ui/IconButton";
-import { LiveBadge } from "../../components/ui/LiveBadge";
 import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
 import { useJobsList } from "../../api/jobs";
 import { CalendarAppointment, useAppointmentsList } from "../../api/appointments";
 import { useMultiSeatPlan } from "../../api/billing";
 import { openNavigation } from "../../lib/navigation";
+import { isoWeekInfo } from "../../lib/datetime";
+import { formatDateNumericUK } from "../../lib/format";
 import { useAuthStore } from "../../stores/authStore";
 import { useCalendarStore } from "../../stores/calendarStore";
 import { Job } from "../../types";
@@ -80,7 +81,7 @@ export function CalendarScreen(_props: CalendarScreenProps) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(() => (today.getDay() + 6) % 7);
-  const [viewMode, setViewMode] = useState<"day" | "week" | "month">("day");
+  const [viewMode, setViewMode] = useState<"list" | "day" | "week" | "month">("list");
 
   const userId = useAuthStore((s) => s.user?.id);
   const showScopeFilter = useMultiSeatPlan();
@@ -129,6 +130,16 @@ export function CalendarScreen(_props: CalendarScreenProps) {
   }, [appointments, weekDays]);
 
   const unscheduledJobs = useMemo(() => jobs.filter((job) => !job.date), [jobs]);
+  const listedJobs = useMemo(
+    () =>
+      [...jobs].sort(
+        (a, b) =>
+          `${a.date || "9999-12-31"}T${a.time || "23:59"}`.localeCompare(
+            `${b.date || "9999-12-31"}T${b.time || "23:59"}`
+          )
+      ),
+    [jobs]
+  );
 
   /** First of the month currently shown in month view. */
   const visibleMonth = useMemo(
@@ -232,15 +243,15 @@ export function CalendarScreen(_props: CalendarScreenProps) {
     [weekDays, jobsByDay, appointmentsByDay]
   );
 
-  const rangeLabel = `${formatDay(weekDays[0])} – ${formatDay(weekDays[6])}`;
+  const weekInfo = isoWeekInfo(weekDays[0]);
+  const weekLabel = `Week ${weekInfo.week} ${weekInfo.year}`;
 
   return (
     <Screen>
       <Header
-        title="Calendar"
+        title="Jobs"
         rightAction={
           <View className="flex-row items-center gap-2">
-            {!isLoading && <LiveBadge />}
             <Button
               testID="calendar-new-job"
               title="+"
@@ -260,20 +271,15 @@ export function CalendarScreen(_props: CalendarScreenProps) {
           </View>
         }
       />
-      <View className="flex-row items-start justify-between gap-3">
-        <View>
-          <Text variant="body" weight="semibold">
-            {viewMode === "week" ? rangeLabel : viewMode === "month" ? monthLabel : formatDay(selectedDate)}
-          </Text>
-          <Text variant="caption" color="secondary">
-            {viewMode === "week"
-              ? `${weekBookingCount} booking${weekBookingCount === 1 ? "" : "s"} this week`
-              : viewMode === "month"
-                ? `${monthBookingCount} booking${monthBookingCount === 1 ? "" : "s"} this month`
-                : `${dayEntries.length} booking${dayEntries.length === 1 ? "" : "s"}`}
-          </Text>
-        </View>
+      <View className="items-center">
         <View className="flex-row gap-1.5">
+          <Button
+            testID="jobs-list"
+            title="List"
+            size="sm"
+            variant={viewMode === "list" ? "primary" : "outline"}
+            onPress={() => setViewMode("list")}
+          />
           <Button
             testID="calendar-day"
             title="Day"
@@ -298,37 +304,60 @@ export function CalendarScreen(_props: CalendarScreenProps) {
         </View>
       </View>
 
-      <View className="mb-3 flex-row items-center gap-2">
-        <Button
-          testID="calendar-prev-week"
-          title="‹"
-          size="sm"
-          variant="outline"
-          onPress={() =>
-            viewMode === "month" ? setMonthOffset((n) => n - 1) : setWeekOffset((n) => n - 1)
-          }
-        />
-        <Button
-          testID="calendar-today"
-          title="Today"
-          size="sm"
-          variant={(viewMode === "month" ? monthOffset : weekOffset) === 0 ? "primary" : "outline"}
-          onPress={() => {
-            setWeekOffset(0);
-            setMonthOffset(0);
-            setSelectedDay((today.getDay() + 6) % 7);
-          }}
-        />
-        <Button
-          testID="calendar-next-week"
-          title="›"
-          size="sm"
-          variant="outline"
-          onPress={() =>
-            viewMode === "month" ? setMonthOffset((n) => n + 1) : setWeekOffset((n) => n + 1)
-          }
-        />
+      <View className="my-3 items-start">
+        {viewMode !== "list" && (
+          <Text variant="body" weight="semibold">
+            {viewMode === "week"
+              ? weekLabel
+              : viewMode === "month"
+                ? monthLabel
+                : formatDay(selectedDate)}
+          </Text>
+        )}
+        <Text variant="caption" color="secondary">
+          {viewMode === "list"
+            ? `${listedJobs.length} job${listedJobs.length === 1 ? "" : "s"}`
+            : viewMode === "week"
+              ? `${weekBookingCount} booking${weekBookingCount === 1 ? "" : "s"} this week`
+              : viewMode === "month"
+                ? `${monthBookingCount} booking${monthBookingCount === 1 ? "" : "s"} this month`
+                : `${dayEntries.length} booking${dayEntries.length === 1 ? "" : "s"}`}
+        </Text>
       </View>
+
+      {viewMode !== "list" && (
+        <View className="mb-3 flex-row items-center gap-2">
+          <Button
+            testID="calendar-prev-week"
+            title="‹"
+            size="sm"
+            variant="outline"
+            onPress={() =>
+              viewMode === "month" ? setMonthOffset((n) => n - 1) : setWeekOffset((n) => n - 1)
+            }
+          />
+          <Button
+            testID="calendar-today"
+            title="Today"
+            size="sm"
+            variant={(viewMode === "month" ? monthOffset : weekOffset) === 0 ? "primary" : "outline"}
+            onPress={() => {
+              setWeekOffset(0);
+              setMonthOffset(0);
+              setSelectedDay((today.getDay() + 6) % 7);
+            }}
+          />
+          <Button
+            testID="calendar-next-week"
+            title="›"
+            size="sm"
+            variant="outline"
+            onPress={() =>
+              viewMode === "month" ? setMonthOffset((n) => n + 1) : setWeekOffset((n) => n + 1)
+            }
+          />
+        </View>
+      )}
 
       {showScopeFilter && (
         <View className="mb-3 flex-row gap-1.5">
@@ -347,6 +376,52 @@ export function CalendarScreen(_props: CalendarScreenProps) {
             onPress={() => setScope("me")}
           />
         </View>
+      )}
+
+      {viewMode === "list" && (
+        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24, gap: 12 }}>
+          {listedJobs.map((job) => (
+            <Pressable
+              key={job.id}
+              testID={`job-list-${job.id}`}
+              onPress={() => router.push(`/(trade)/job/${job.id}`)}
+            >
+              <View className="flex-row items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4">
+                <View className="h-10 w-1 rounded bg-accent-500" />
+                <View className="flex-1">
+                  <Text variant="body" weight="semibold">
+                    {job.title}
+                  </Text>
+                  <Text variant="caption" color="secondary">
+                    {job.customerName} · {job.postcode}
+                  </Text>
+                  <Text variant="caption" color="secondary">
+                    {job.date
+                      ? `${formatDateNumericUK(job.date)}${job.time ? ` · ${job.time}` : ""}`
+                      : "Unscheduled"}
+                    {" · "}
+                    {job.status.replace("_", " ")}
+                  </Text>
+                </View>
+                {job.address || job.postcode ? (
+                  <IconButton
+                    testID={`job-list-navigate-${job.id}`}
+                    icon="navigate"
+                    size={20}
+                    color="#0F1E26"
+                    accessibilityLabel={`Get directions to ${job.title}`}
+                    onPress={() => void handleNavigate(job)}
+                  />
+                ) : null}
+              </View>
+            </Pressable>
+          ))}
+          {listedJobs.length === 0 && !isLoading && (
+            <Text variant="caption" color="secondary">
+              No jobs yet.
+            </Text>
+          )}
+        </ScrollView>
       )}
 
       {viewMode === "day" && (

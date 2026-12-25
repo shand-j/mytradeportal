@@ -15,7 +15,7 @@ function statusDetail(status: PaymentsStatus): string {
     return "Connect Stripe to take card payments on your invoices.";
   }
   if (status.chargesEnabled && status.payoutsEnabled) {
-    return "Your customers can pay invoices online by card.";
+    return "Your customers can pay invoices online by card, Apple Pay, or Google Pay.";
   }
   return "Stripe still needs a few details before payouts are enabled — finish setup to lift the restriction.";
 }

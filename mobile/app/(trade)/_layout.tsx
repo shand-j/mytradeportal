@@ -59,6 +59,7 @@ export default function TradeLayout() {
         <Stack.Screen name="invoices" />
         <Stack.Screen name="branding" />
         <Stack.Screen name="payment-details" />
+        <Stack.Screen name="accounting" />
         <Stack.Screen name="follow-ups" />
         <Stack.Screen name="manual-lead" />
         <Stack.Screen name="settings" />

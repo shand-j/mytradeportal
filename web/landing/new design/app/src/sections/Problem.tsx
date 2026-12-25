@@ -7,13 +7,13 @@ const PAINS = [
   },
   {
     title: 'Evenings eaten by admin',
-    body: 'Quotes, invoices and appointment juggling — all done at the kitchen table after a full day on the tools. Unpaid, every week.',
+    body: 'Quotes, invoices and appointment juggling - all done at the kitchen table after a full day on the tools. Unpaid, every week.',
     stat: '6hrs',
     statLabel: 'of weekly admin for the average sole trader',
   },
   {
     title: 'Reviews you never got',
-    body: 'Every finished job is a five-star review waiting to happen — but nobody remembers to ask, so your Google profile gathers dust.',
+    body: 'Every finished job is a five-star review waiting to happen - but nobody remembers to ask, so your Google profile gathers dust.',
     stat: '9/10',
     statLabel: 'of customers read reviews before calling',
   },
@@ -29,7 +29,7 @@ export default function Problem() {
           </h2>
           <p className="reveal mt-[var(--space-md)] text-[15.5px] leading-[1.75] text-[var(--paper-on-dark-muted)]" style={{ ['--i' as string]: 1 }}>
             Quotes buried in chat threads. Board photos mixed in with family pictures. Customers who
-            meant to leave a review but forgot. It's not a workload problem — it's a tooling problem.
+            meant to leave a review but forgot. You don't need more hours. You need a better way of handling it.
           </p>
         </div>
 

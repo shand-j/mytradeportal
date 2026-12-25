@@ -17,7 +17,7 @@ export default function Statement() {
         </p>
         <p className="reveal mt-[var(--space-lg)] max-w-[46ch] text-[15.5px] leading-[1.75] text-[var(--muted)]" style={{ ['--i' as string]: 1 }}>
           For ten years, British Gas and the nationals have sent job links, taken bookings and collected reviews
-          through their own apps — because they could afford the developers. MyTradePortal puts the same machine in
+          through their own apps - because they could afford the developers. MyTradePortal puts the same tools in
           your van, under your name, for the price of a tank of fuel.
         </p>
       </div>

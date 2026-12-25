@@ -12,11 +12,13 @@ type QuoteGenerationState = {
   phase: QuoteGenerationPhase | null;
   /** Quote id parsed from the quote_ready notification link, when known. */
   readyQuoteId: string | null;
+  /** Failed draft id parsed from the quote_failed notification link, when known. */
+  failedQuoteId: string | null;
   /** The tradesperson dismissed the banner for the current generation. */
   dismissed: boolean;
   start: () => void;
   markReady: (quoteId: string | null) => void;
-  markFailed: () => void;
+  markFailed: (quoteId: string | null) => void;
   dismiss: () => void;
   reset: () => void;
 };
@@ -24,11 +26,15 @@ type QuoteGenerationState = {
 export const useQuoteGenerationStore = create<QuoteGenerationState>((set) => ({
   phase: null,
   readyQuoteId: null,
+  failedQuoteId: null,
   dismissed: false,
 
-  start: () => set({ phase: "generating", readyQuoteId: null, dismissed: false }),
-  markReady: (quoteId) => set({ phase: "ready", readyQuoteId: quoteId, dismissed: false }),
-  markFailed: () => set({ phase: "failed", readyQuoteId: null, dismissed: false }),
+  start: () =>
+    set({ phase: "generating", readyQuoteId: null, failedQuoteId: null, dismissed: false }),
+  markReady: (quoteId) =>
+    set({ phase: "ready", readyQuoteId: quoteId, failedQuoteId: null, dismissed: false }),
+  markFailed: (quoteId) =>
+    set({ phase: "failed", readyQuoteId: null, failedQuoteId: quoteId, dismissed: false }),
   dismiss: () => set({ dismissed: true }),
-  reset: () => set({ phase: null, readyQuoteId: null, dismissed: false }),
+  reset: () => set({ phase: null, readyQuoteId: null, failedQuoteId: null, dismissed: false }),
 }));

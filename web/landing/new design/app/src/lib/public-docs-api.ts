@@ -1,6 +1,6 @@
 /**
  * Public quote/invoice client for the landing site's /quote/:token and
- * /invoice/:token pages — secure web views for customers without the app.
+ * /invoice/:token pages - secure web views for customers without the app.
  *
  * Same origin-resolution pattern as reset-api.ts: base URL from VITE_API_URL
  * (falling back to VITE_DEMO_API_URL); empty means same-origin. The API must
@@ -40,7 +40,7 @@ export interface PublicQuotePreference {
   time?: QuoteTimeWindow
 }
 
-/** Free/busy status of one date — deliberately coarse, no booking details. */
+/** Free/busy status of one date - deliberately coarse, no booking details. */
 export type AvailabilityDayStatus = 'available' | 'partial' | 'busy' | 'closed'
 
 export interface PublicAvailabilityDay {
@@ -93,7 +93,7 @@ const API: string = import.meta.env.VITE_API_URL ?? import.meta.env.VITE_DEMO_AP
 /**
  * Fetch the render payload for a document token. Any failure (unknown,
  * expired or revoked token) comes back from the API as the same 404, surfaced
- * here as `PublicDocsApiError` with status 404 — the page shows one generic
+ * here as `PublicDocsApiError` with status 404 - the page shows one generic
  * invalid-link state either way.
  */
 export async function fetchPublicDocument(
@@ -104,16 +104,16 @@ export async function fetchPublicDocument(
   try {
     res = await fetch(`${API}/public/${kind}/${encodeURIComponent(token)}`)
   } catch {
-    throw new PublicDocsApiError('Network error — check your connection and try again.', 0)
+    throw new PublicDocsApiError('Network error - check your connection and try again.', 0)
   }
   if (res.status === 404) {
     throw new PublicDocsApiError('This link is invalid or has expired.', 404)
   }
   if (res.status === 429) {
-    throw new PublicDocsApiError('Too many attempts — try again in a little while.', 429)
+    throw new PublicDocsApiError('Too many attempts - try again in a little while.', 429)
   }
   if (!res.ok) {
-    throw new PublicDocsApiError('Something went wrong — please try again.', res.status)
+    throw new PublicDocsApiError('Something went wrong - please try again.', res.status)
   }
   return (await res.json()) as PublicDocPayload
 }
@@ -131,22 +131,22 @@ async function postPublicQuoteAction(
       body: JSON.stringify(body),
     })
   } catch {
-    throw new PublicDocsApiError('Network error — check your connection and try again.', 0)
+    throw new PublicDocsApiError('Network error - check your connection and try again.', 0)
   }
   if (res.status === 404) {
     throw new PublicDocsApiError('This link is invalid or has expired.', 404)
   }
   if (res.status === 409) {
     throw new PublicDocsApiError(
-      'This quote has already been responded to — reload the page to see the latest state.',
+      'This quote has already been responded to - reload the page to see the latest state.',
       409,
     )
   }
   if (res.status === 429) {
-    throw new PublicDocsApiError('Too many attempts — try again in a little while.', 429)
+    throw new PublicDocsApiError('Too many attempts - try again in a little while.', 429)
   }
   if (!res.ok) {
-    throw new PublicDocsApiError('Something went wrong — please try again.', res.status)
+    throw new PublicDocsApiError('Something went wrong - please try again.', res.status)
   }
   return (await res.json()) as PublicDocPayload
 }
@@ -179,7 +179,7 @@ export function declinePublicQuote(token: string): Promise<PublicDocPayload> {
 }
 
 /**
- * Free/busy summary by date for the electrician behind a quote token —
+ * Free/busy summary by date for the electrician behind a quote token -
  * coarse statuses only, never booking details. Backs the availability-aware
  * calendar on the quote page.
  */
@@ -193,16 +193,16 @@ export async function fetchPublicQuoteAvailability(
       `${API}/public/quote/${encodeURIComponent(token)}/availability?days=${days}`,
     )
   } catch {
-    throw new PublicDocsApiError('Network error — check your connection and try again.', 0)
+    throw new PublicDocsApiError('Network error - check your connection and try again.', 0)
   }
   if (res.status === 404) {
     throw new PublicDocsApiError('This link is invalid or has expired.', 404)
   }
   if (res.status === 429) {
-    throw new PublicDocsApiError('Too many attempts — try again in a little while.', 429)
+    throw new PublicDocsApiError('Too many attempts - try again in a little while.', 429)
   }
   if (!res.ok) {
-    throw new PublicDocsApiError('Something went wrong — please try again.', res.status)
+    throw new PublicDocsApiError('Something went wrong - please try again.', res.status)
   }
   return (await res.json()) as PublicQuoteAvailability
 }
@@ -224,22 +224,22 @@ export async function submitPublicQuotePreferences(
       body: JSON.stringify({ preferences }),
     })
   } catch {
-    throw new PublicDocsApiError('Network error — check your connection and try again.', 0)
+    throw new PublicDocsApiError('Network error - check your connection and try again.', 0)
   }
   if (res.status === 404) {
     throw new PublicDocsApiError('This link is invalid or has expired.', 404)
   }
   if (res.status === 409) {
     throw new PublicDocsApiError(
-      'These dates can no longer be updated — contact your electrician directly.',
+      'These dates can no longer be updated - contact your electrician directly.',
       409,
     )
   }
   if (res.status === 429) {
-    throw new PublicDocsApiError('Too many attempts — try again in a little while.', 429)
+    throw new PublicDocsApiError('Too many attempts - try again in a little while.', 429)
   }
   if (!res.ok) {
-    throw new PublicDocsApiError('Something went wrong — please try again.', res.status)
+    throw new PublicDocsApiError('Something went wrong - please try again.', res.status)
   }
   return (await res.json()) as { accepted_dates: string[] }
 }

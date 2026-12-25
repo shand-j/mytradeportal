@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { parseServerDate } from "../lib/datetime";
 import { api } from "../lib/apiClient";
 
 export type PlanKey = "starter" | "pro" | "business";
@@ -108,7 +109,9 @@ export function isSubscriptionActive(subscription: SubscriptionRead | null | und
   if (!subscription) return false;
   if (!["trialing", "active", "past_due"].includes(subscription.status)) return false;
   if (subscription.status === "trialing" && subscription.trialEndsAt) {
-    return new Date(subscription.trialEndsAt).getTime() > Date.now();
+    const trialEndsAt = parseServerDate(subscription.trialEndsAt);
+    if (!trialEndsAt) return false;
+    return trialEndsAt.getTime() > Date.now();
   }
   return true;
 }

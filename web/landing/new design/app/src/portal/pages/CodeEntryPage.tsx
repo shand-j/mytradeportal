@@ -5,11 +5,11 @@ import { CodeEntry } from '../components/CodeEntry'
 
 /**
  * www-mode 6-digit code redemption page (/code). Portal home deliberately
- * has no code box — in portal mode you're already on the tenant's site.
+ * has no code box - in portal mode you're already on the tenant's site.
  */
 export default function CodeEntryPage() {
   usePageMeta(
-    'Find your electrician — My Trade Portal',
+    'Find your electrician - My Trade Portal',
     'Enter the 6-digit code from your electrician to reach their customer portal.',
   )
   return (
@@ -22,7 +22,7 @@ export default function CodeEntryPage() {
             Find your electrician's portal
           </h1>
           <p className="mt-[var(--space-md)] text-[14.5px] leading-relaxed text-[var(--muted)]">
-            Enter the 6-digit code from your electrician's card, van or sticker — we'll take you
+            Enter the 6-digit code from your electrician's card, van or sticker - we'll take you
             straight to their page, where you can request a quote, follow your job and pay online.
           </p>
           <div className="mt-[var(--space-lg)]">

@@ -1,5 +1,5 @@
 /* Hallmark · macrostructure: Workbench · tone: utilitarian
- * theme: custom brand lock — slate ink #0F1E26 (pressed #0A151B) · hi-vis #FFC107 (dark #CC8F00)
+ * theme: custom brand lock - slate ink #0F1E26 (pressed #0A151B) · hi-vis #FFC107 (dark #CC8F00)
  * display: Archivo · body: Inter · mono: IBM Plex Mono
  * H7 knobs: clip=right, ratio=16/10, frame=hairline · N7 knobs: border=2px, tracked-uppercase, CTA=filled-slab
  * Ft1 knobs: wordmark=2xl, tagline=roman, links=inline
@@ -27,7 +27,7 @@
   --paper-on-dark-muted: oklch(72% 0.008 210);
   --rule-on-dark: oklch(30% 0.01 210);
 
-  /* legacy aliases — older sections reference these */
+  /* legacy aliases - older sections reference these */
   --beige: var(--paper);
   --beige-soft: var(--paper-2);
   --beige-card: var(--paper-3);
@@ -121,7 +121,7 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
-/* mono spec label — small caps voice for captions, notes, table heads */
+/* mono spec label - small caps voice for captions, notes, table heads */
 .spec-label {
   font-family: var(--font-mono);
   font-size: 12px;
@@ -130,7 +130,7 @@ html {
   letter-spacing: 0.14em;
 }
 
-/* C1 · outlined chip — slab shape, square corners */
+/* C1 · outlined chip - slab shape, square corners */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -229,7 +229,7 @@ html {
 }
 } /* end @layer components */
 
-/* reveal-once — one quiet entrance, IntersectionObserver-driven */
+/* reveal-once - one quiet entrance, IntersectionObserver-driven */
 .reveal {
   opacity: 0;
   transform: translateY(8px);
@@ -243,7 +243,7 @@ html {
   transition-delay: calc(var(--i, 0) * 60ms);
 }
 
-/* hand-drawn underline wobble — kept as the brand's drawn accent */
+/* hand-drawn underline wobble - kept as the brand's drawn accent */
 .hand-underline path {
   stroke-dasharray: 1000;
   stroke-dashoffset: 1000;
@@ -254,13 +254,13 @@ html {
   stroke-dashoffset: 0;
 }
 
-/* focus ring — instant, visible, accent */
+/* focus ring - instant, visible, accent */
 :focus-visible {
   outline: 2px solid var(--accent-dark);
   outline-offset: 2px;
 }
 
-/* Try-the-AI demo skeleton — quiet grey placeholders while the quote generates */
+/* Quote demo skeleton: quiet grey placeholders while the quote generates */
 .demo-skeleton-bar {
   background: var(--paper-3);
   animation: demo-skeleton-pulse 1.6s var(--ease-in-out) infinite;
@@ -275,7 +275,7 @@ html {
   }
 }
 
-/* Demo phone screen scroll — tame the webkit scrollbar so it reads as part of
+/* Demo phone screen scroll - tame the webkit scrollbar so it reads as part of
    the "screen", and fade the bottom edge so it's obvious there's more content.
    (Touch devices show the native overlay scrollbar and don't need the fade.) */
 .demo-screen-scroll {

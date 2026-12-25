@@ -6,7 +6,6 @@ import { Button } from "../../components/ui/Button";
 import { Header } from "../../components/ui/Header";
 import { IconButton } from "../../components/ui/IconButton";
 import { Icon } from "../../components/ui/Icon";
-import { LiveBadge } from "../../components/ui/LiveBadge";
 import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
 import { LeadCard } from "../../components/trade/LeadCard";
@@ -18,6 +17,7 @@ import { useJobsList } from "../../api/jobs";
 import { useLeadsList } from "../../api/quoteRequests";
 import { useDashboardKpis } from "../../api/analytics";
 import { useInvoicesList } from "../../api/invoices";
+import { toLocalIsoDate } from "../../lib/datetime";
 import { Lead } from "../../types";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -121,7 +121,7 @@ export function DashboardScreen(_props: DashboardScreenProps) {
     }, [queryClient])
   );
 
-  const today = new Date();
+  const today = useMemo(() => new Date(), []);
   const nextDays = useMemo(() => {
     const days = [];
     for (let i = 0; i < 7; i++) {
@@ -134,10 +134,13 @@ export function DashboardScreen(_props: DashboardScreenProps) {
 
   const selectedDayLabel = `${DAY_LABELS[nextDays[selectedDateIndex].getDay()]} ${nextDays[selectedDateIndex].getDate()}`;
   const { jobs, isLoading: jobsLoading } = useJobsList();
-  const selectedDayJobs = useMemo(
-    () => jobs.filter((_, index) => index % 7 === selectedDateIndex),
-    [jobs, selectedDateIndex]
-  );
+  const selectedDayJobs = useMemo(() => {
+    const selectedDate = toLocalIsoDate(nextDays[selectedDateIndex]);
+    return jobs.filter(
+      (job) =>
+        job.date === selectedDate && (job.status === "confirmed" || job.status === "in_progress")
+    );
+  }, [jobs, nextDays, selectedDateIndex]);
   const visibleDayJobs = selectedDayJobs.slice(0, MAX_DAY_JOBS);
   const hiddenDayJobs = selectedDayJobs.length - visibleDayJobs.length;
 
@@ -159,8 +162,8 @@ export function DashboardScreen(_props: DashboardScreenProps) {
 
   // Customer-submitted requests drive the banner (manual entries excluded).
   const newCustomerLeads = useMemo(
-    () => newLeads.filter((lead) => lead.source !== "manual"),
-    [newLeads]
+    () => allLeads.filter((lead) => lead.status === "new" && lead.source !== "manual"),
+    [allLeads]
   );
   const newLeadsEstValue = useMemo(
     () => newCustomerLeads.reduce((sum, lead) => sum + leadEstimatedValue(lead), 0),
@@ -265,7 +268,6 @@ export function DashboardScreen(_props: DashboardScreenProps) {
                 <Text variant="caption" color="secondary">
                   Outstanding quotes
                 </Text>
-                {!outstandingLoading && <LiveBadge compact />}
               </View>
               {outstandingLoading ? (
                 <View className="mt-1 h-8 w-20 rounded bg-accent-100" />
@@ -375,7 +377,13 @@ export function DashboardScreen(_props: DashboardScreenProps) {
             />
           </View>
           {topNewQuotes.map((lead) => (
-            <LeadCard key={lead.id} lead={lead} onPress={() => router.push(`/(trade)/lead/${lead.id}`)} />
+            <LeadCard
+              key={lead.id}
+              lead={lead}
+              onPress={() =>
+                router.push(lead.quoteId ? `/(trade)/quote/${lead.quoteId}` : `/(trade)/lead/${lead.id}`)
+              }
+            />
           ))}
           {leadsLoading &&
             [0, 1].map((i) => (

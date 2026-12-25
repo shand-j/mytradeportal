@@ -122,7 +122,7 @@ export function NotificationWatcher({ role }: { role: NotificationRole }) {
       if (notification.type === "quote_ready") {
         useQuoteGenerationStore.getState().markReady(quoteIdFromLink(notification.link));
       } else if (notification.type === "quote_failed") {
-        useQuoteGenerationStore.getState().markFailed();
+        useQuoteGenerationStore.getState().markFailed(quoteIdFromLink(notification.link));
       }
       // A generated/updated quote changes the leads + quotes lists.
       queryClient.invalidateQueries({ queryKey: ["quotes"] });

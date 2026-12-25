@@ -12,10 +12,10 @@ export default function BlogPost() {
   const post = slug ? getPostBySlug(slug) : undefined
 
   usePageMeta(
-    post ? `${post.title} — My Trade Portal` : 'Blog — My Trade Portal',
+    post ? `${post.title} - My Trade Portal` : 'Blog - My Trade Portal',
     post
       ? post.description
-      : 'Practical, no-nonsense writing for UK tradespeople: AI in the trades, admin time, and honest software comparisons.',
+      : 'Practical, no-nonsense writing for UK tradespeople: quoting, saving time on admin and choosing the right tools.',
   )
 
   useEffect(() => {

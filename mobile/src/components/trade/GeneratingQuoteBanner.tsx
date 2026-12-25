@@ -12,7 +12,8 @@ import { useQuoteGenerationStore } from "../../stores/quoteGenerationStore";
  */
 export function GeneratingQuoteBanner() {
   const router = useRouter();
-  const { phase, readyQuoteId, dismissed, dismiss, reset } = useQuoteGenerationStore();
+  const { phase, readyQuoteId, failedQuoteId, dismissed, dismiss, reset } =
+    useQuoteGenerationStore();
 
   if (!phase || dismissed) return null;
 
@@ -54,27 +55,40 @@ export function GeneratingQuoteBanner() {
 
   if (phase === "failed") {
     return (
-      <View className="flex-row items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-        <View className="h-9 w-9 items-center justify-center rounded-full bg-amber-500">
-          <Icon name="warning" size={18} color="#FFFFFF" />
+      <Pressable
+        testID="quote-failed-banner"
+        disabled={!failedQuoteId}
+        onPress={() => {
+          if (failedQuoteId) {
+            reset();
+            router.push(`/(trade)/quote/${failedQuoteId}`);
+          }
+        }}
+      >
+        <View className="flex-row items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <View className="h-9 w-9 items-center justify-center rounded-full bg-amber-500">
+            <Icon name="warning" size={18} color="#FFFFFF" />
+          </View>
+          <View className="flex-1">
+            <Text variant="body" weight="semibold">
+              Quote generation failed
+            </Text>
+            <Text variant="caption" color="secondary">
+              {failedQuoteId
+                ? "Tap to open the draft and build it manually."
+                : "Please try again, or build the quote manually."}
+            </Text>
+          </View>
+          <Pressable
+            testID="quote-generating-dismiss"
+            onPress={reset}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Dismiss"
+          >
+            <Icon name="close" size={18} color="#6B7280" />
+          </Pressable>
         </View>
-        <View className="flex-1">
-          <Text variant="body" weight="semibold">
-            Quote generation failed
-          </Text>
-          <Text variant="caption" color="secondary">
-            Please try again, or build the quote manually.
-          </Text>
-        </View>
-        <Pressable
-          testID="quote-generating-dismiss"
-          onPress={reset}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityLabel="Dismiss"
-        >
-          <Icon name="close" size={18} color="#6B7280" />
-        </Pressable>
-      </View>
+      </Pressable>
     );
   }
 

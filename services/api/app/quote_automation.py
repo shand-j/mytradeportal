@@ -87,7 +87,9 @@ async def _notify_quote_ready(
             )
 
 
-async def _notify_quote_failed(db: AsyncSession, tenant_id: UUID) -> None:
+async def _notify_quote_failed(
+    db: AsyncSession, tenant_id: UUID, quote_id: UUID | None = None
+) -> None:
     """Record and push a quote_failed notification for the tenant's staff."""
     await set_tenant_in_session(db, tenant_id)
     await notify_staff(
@@ -96,7 +98,7 @@ async def _notify_quote_failed(db: AsyncSession, tenant_id: UUID) -> None:
         kind="quote_failed",
         title="Quote generation failed",
         body="Quote generation failed — please build it manually or retry.",
-        link=None,
+        link=f"/quotes/{quote_id}" if quote_id is not None else None,
     )
 
 
@@ -118,7 +120,9 @@ async def generate_quote_async_worker(tenant_id: UUID, data: QuoteGenerateReques
                     "async_generate_skipped", reason="tenant_not_found", tenant_id=str(tenant_id)
                 )
                 return
-            quote = await quotes_router._generate_quote_impl(data, tenant, None, db)
+            quote = await quotes_router._generate_quote_impl(
+                data, tenant, None, db, preserve_failed_draft=True
+            )
             await _notify_quote_ready(db, tenant_id, quote, data.quote_request_id)
             await db.commit()
             logger.info(
@@ -136,8 +140,11 @@ async def generate_quote_async_worker(tenant_id: UUID, data: QuoteGenerateReques
             error_type=type(exc).__name__,
         )
         try:
+            failed_quote_id = (
+                exc.quote_id if isinstance(exc, quotes_router.QuoteGenerationError) else None
+            )
             async with get_db_session() as db:
-                await _notify_quote_failed(db, tenant_id)
+                await _notify_quote_failed(db, tenant_id, failed_quote_id)
                 await db.commit()
         except Exception as notify_exc:
             logger.error(
@@ -166,6 +173,7 @@ async def auto_draft_quote_for_request(tenant_id: UUID, quote_request_id: UUID) 
                 return
             data = QuoteGenerateRequest(quote_request_id=quote_request_id)
             quote = await quotes_router._generate_quote_impl(data, tenant, None, db)
+            await _notify_quote_ready(db, tenant_id, quote, quote_request_id)
             logger.info(
                 "auto_draft_quote_created",
                 tenant_id=str(tenant_id),

@@ -3,7 +3,6 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { colors } from "@mtp/shared-ts";
 import { Button } from "../../components/ui/Button";
 import { Header } from "../../components/ui/Header";
-import { LiveBadge } from "../../components/ui/LiveBadge";
 import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
 import { useDashboardKpis } from "../../api/analytics";
@@ -14,8 +13,8 @@ export type AnalyticsScreenProps = {
 };
 
 export function AnalyticsScreen({ onBack }: AnalyticsScreenProps) {
-  const { kpi, isLoading: kpiLoading } = useDashboardKpis();
-  const { invoices: liveInvoices, isLoading: invoicesLoading } = useInvoicesList();
+  const { kpi } = useDashboardKpis();
+  const { invoices: liveInvoices } = useInvoicesList();
 
   const revenue = kpi?.revenueThisMonth ?? 0;
   const outstanding = useMemo(
@@ -28,11 +27,7 @@ export function AnalyticsScreen({ onBack }: AnalyticsScreenProps) {
 
   return (
     <Screen>
-      <Header
-        title="Revenue & costs"
-        onBack={onBack}
-        rightAction={!(kpiLoading || invoicesLoading) ? <LiveBadge /> : undefined}
-      />
+      <Header title="Revenue & costs" onBack={onBack} />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         <View style={styles.grid}>

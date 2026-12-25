@@ -71,7 +71,7 @@ DEMO_TENANT_SETTINGS: dict[str, Any] = {
 DEMO_VAT_RATE = Decimal("0.20")
 
 _MONEY_QUANTIZE = Decimal("0.01")
-_LLM_BUSY_MESSAGE = "The AI is busy right now — try again in a moment."
+_LLM_BUSY_MESSAGE = "The quote generator is busy right now. Try again in a moment."
 
 
 class _DemoLLMOverrides(TypedDict, total=False):

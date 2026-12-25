@@ -13,7 +13,7 @@ import { JobPhotoKind, MeasurementEntry } from "../../api/jobs";
 import { useQuoteRoundingIncrement } from "../../api/businesses";
 import { ApiError } from "../../lib/apiClient";
 import { parseServerDate, toLocalIsoDate } from "../../lib/datetime";
-import { formatMoneyGBP, roundUpToIncrement } from "../../lib/format";
+import { formatDateNumericUK, formatMoneyGBP, roundUpToIncrement } from "../../lib/format";
 import { openNavigation } from "../../lib/navigation";
 import { Job, JobStatus } from "../../types";
 
@@ -23,6 +23,20 @@ function pad(n: number): string {
 
 function toHHMM(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function scheduleDateToIso(value: string): string | null {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(value);
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null;
+  }
+  return `${year}-${pad(month)}-${pad(day)}`;
 }
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -314,7 +328,7 @@ export function JobDetailScreen({
   const openSchedulePicker = () => {
     const base = parseServerDate(scheduledStart) ?? new Date();
     setPendingSchedDate(base);
-    setSchedDate(toLocalIsoDate(base));
+    setSchedDate(formatDateNumericUK(base));
     setSchedTime(toHHMM(base));
     if (Platform.OS === "web") setShowSchedModal(true);
     else setShowSchedDatePicker(true);
@@ -326,13 +340,10 @@ export function JobDetailScreen({
 
   const saveSchedule = async (dateStr: string, timeStr: string) => {
     if (!onUpdateJob) return;
-    const start = new Date(`${dateStr}T${timeStr}:00`);
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(dateStr) ||
-      !/^\d{2}:\d{2}$/.test(timeStr) ||
-      Number.isNaN(start.getTime())
-    ) {
-      Alert.alert("That date/time isn't valid", "Use YYYY-MM-DD for the date and HH:MM for the time.");
+    const isoDate = scheduleDateToIso(dateStr);
+    const start = isoDate ? new Date(`${isoDate}T${timeStr}:00`) : new Date(NaN);
+    if (!isoDate || !/^\d{2}:\d{2}$/.test(timeStr) || Number.isNaN(start.getTime())) {
+      Alert.alert("That date/time isn't valid", "Use DD-MM-YYYY for the date and HH:MM for the time.");
       return;
     }
     const end = new Date(start.getTime() + scheduleDurationMs);
@@ -501,7 +512,7 @@ export function JobDetailScreen({
           {scheduledStart ? (
             <>
               <Text variant="body" weight="semibold">
-                {job.date}, {job.time}
+                {formatDateNumericUK(scheduledStart ?? job.date)}, {job.time}
                 {job.endTime ? ` – ${job.endTime}` : ""}
               </Text>
               <Text variant="caption" color="secondary">
@@ -1012,7 +1023,7 @@ export function JobDetailScreen({
                 label="Date"
                 value={schedDate}
                 onChangeText={setSchedDate}
-                placeholder="YYYY-MM-DD"
+                placeholder="DD-MM-YYYY"
                 autoCapitalize="none"
                 maxLength={10}
               />

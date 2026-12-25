@@ -2,14 +2,14 @@
  * Trade-account auth + billing client for the landing site's /subscribe page.
  *
  * Flow: POST /auth/token (same bare-domain email+password login the mobile
- * app uses — the API resolves the tenant from the email) → GET /billing/plans
+ * app uses - the API resolves the tenant from the email) → GET /billing/plans
  * (public catalog) → POST /billing/checkout with Authorization: Bearer +
  * X-Tenant-ID → browser follows the returned checkout_url (the Paddle
- * checkout host page — this page, with ?_ptxn appended by Paddle).
+ * checkout host page - this page, with ?_ptxn appended by Paddle).
  *
  * Base URL comes from VITE_API_URL (falling back to VITE_DEMO_API_URL), same
  * convention as reset-api.ts / invite-api.ts. The API must allow this origin
- * in CORS (ALLOWED_ORIGINS) — www.mytradeportal.co.uk is covered.
+ * in CORS (ALLOWED_ORIGINS) - www.mytradeportal.co.uk is covered.
  */
 
 export class SubscribeApiError extends Error {
@@ -43,11 +43,11 @@ async function parseError(res: Response): Promise<never> {
   try {
     detail = extractDetail(await res.json())
   } catch {
-    // non-JSON error body — fall through to the status-based message
+    // non-JSON error body - fall through to the status-based message
   }
   if (res.status === 401) throw new SubscribeApiError(detail || 'Invalid email or password.', 401)
-  if (res.status === 429) throw new SubscribeApiError('Too many attempts — try again later.', 429)
-  throw new SubscribeApiError(detail || 'Something went wrong — please try again.', res.status)
+  if (res.status === 429) throw new SubscribeApiError('Too many attempts - try again later.', 429)
+  throw new SubscribeApiError(detail || 'Something went wrong - please try again.', res.status)
 }
 
 /* ------------------------------------------------------------------ */
@@ -97,7 +97,7 @@ export async function loginTrade(email: string, password: string): Promise<Trade
 /* Billing                                                             */
 /* ------------------------------------------------------------------ */
 
-/** One tier from GET /billing/plans (public — mirrors app.plans). */
+/** One tier from GET /billing/plans (public - mirrors app.plans). */
 export interface BillingPlan {
   key: string
   name: string
@@ -135,7 +135,7 @@ function authedHeaders(session: TradeSession): HeadersInit {
   }
 }
 
-/** GET /billing/subscription — null when the tenant has no subscription row. */
+/** GET /billing/subscription - null when the tenant has no subscription row. */
 export async function fetchSubscription(session: TradeSession): Promise<SubscriptionState | null> {
   const res = await fetch(`${API}/billing/subscription`, { headers: authedHeaders(session) })
   if (!res.ok) await parseError(res)
@@ -152,7 +152,7 @@ export interface TenantProfile {
   postcode: string | null
 }
 
-/** GET /tenants/me — used to learn whether the tenant has a billing postcode. */
+/** GET /tenants/me - used to learn whether the tenant has a billing postcode. */
 export async function fetchTenantProfile(session: TradeSession): Promise<TenantProfile> {
   const res = await fetch(`${API}/tenants/me`, { headers: authedHeaders(session) })
   if (!res.ok) await parseError(res)
