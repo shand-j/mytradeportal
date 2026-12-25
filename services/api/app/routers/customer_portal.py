@@ -787,14 +787,28 @@ async def get_customer_deletion_disclosure(
             "are anonymised. The trade business keeps its financial records."
         ),
         retention_disclosure=(
-            "Invoices, accepted quotes and payment records are retained for six years as "
-            "required by UK tax law."
+            "Invoices, accepted quotes, payment records and any photos or documents attached "
+            "to those financial records are retained for six years as required by UK tax law. "
+            "All other uploaded media and non-financial messages are deleted."
         ),
     )
 
 
 # Quotes that have become financial records and therefore retain their media.
 _FINANCIAL_QUOTE_STATUSES = frozenset({"approved", "invoiced"})
+
+
+class CustomerDeletionMediaError(Exception):
+    """Raised when object-storage deletion fails during customer deletion.
+
+    The caller rolls the transaction back and returns a retryable error so
+    the account stays active and the media rows remain for a retry.
+    """
+
+    def __init__(self, failed_keys: list[str], reason: str) -> None:
+        self.failed_keys = failed_keys
+        self.reason = reason
+        super().__init__(reason)
 
 
 async def _anonymise_customer_data(
@@ -806,8 +820,12 @@ async def _anonymise_customer_data(
     """Clear eligible non-financial customer PII and delete orphaned media.
 
     Preserves accepted quote/invoice/payment records and any media attached to
-    those records. MinIO object deletion is best-effort and never blocks the
-    deletion transaction.
+    those records, including request-linked media that backs a financial quote.
+
+    Object-storage deletion happens *before* the corresponding MediaAsset rows
+    are removed. If any object deletion fails the whole operation aborts with
+    :class:`CustomerDeletionMediaError`, leaving the account active and the DB
+    rows intact so the customer can retry.
     """
     counts: dict[str, int] = {
         "quote_requests_anonymised": 0,
@@ -838,6 +856,7 @@ async def _anonymise_customer_data(
     )
     quote_request_ids = {qr.id for qr in quote_requests}
     financial_quote_ids: set[UUID] = set()
+    financial_quote_request_ids: set[UUID] = set()
     if quote_request_ids:
         linked_quotes = list(
             (
@@ -852,6 +871,72 @@ async def _anonymise_customer_data(
         for quote in linked_quotes:
             if quote.status in _FINANCIAL_QUOTE_STATUSES:
                 financial_quote_ids.add(quote.id)
+                if quote.quote_request_id is not None:
+                    financial_quote_request_ids.add(quote.quote_request_id)
+
+    # Select only media tied to the customer's quote requests (or quotes
+    # generated from those requests). Job media is never selected here: jobs are
+    # business records and their media is left untouched by customer deletion.
+    media_or_conditions: list[Any] = []
+    if quote_request_ids:
+        media_or_conditions.append(MediaAsset.quote_request_id.in_(quote_request_ids))
+        media_or_conditions.append(
+            MediaAsset.quote_id.in_(
+                select(Quote.id).where(
+                    Quote.tenant_id == customer.tenant_id,
+                    Quote.quote_request_id.in_(quote_request_ids),
+                )
+            )
+        )
+    eligible_media: list[MediaAsset] = []
+    if media_or_conditions:
+        eligible_media = list(
+            (
+                await db.scalars(
+                    select(MediaAsset).where(
+                        MediaAsset.tenant_id == customer.tenant_id,
+                        or_(*media_or_conditions),
+                    )
+                )
+            ).all()
+        )
+
+    media_ids_to_delete: set[UUID] = set()
+    object_keys_to_delete: list[str] = []
+    for media in eligible_media:
+        if media.quote_id is not None and media.quote_id in financial_quote_ids:
+            continue
+        if (
+            media.quote_request_id is not None
+            and media.quote_request_id in financial_quote_request_ids
+        ):
+            continue
+        media_ids_to_delete.add(media.id)
+        if media.file_key:
+            object_keys_to_delete.append(media.file_key)
+
+    # Remove objects from storage *before* deleting the DB rows. A storage
+    # failure is retryable and aborts the whole deletion so the rows stay as
+    # retry references and the account remains active.
+    if object_keys_to_delete:
+        from app.config import settings
+        from app.routers.files import s3_client
+
+        try:
+            client = s3_client()
+            for key in object_keys_to_delete:
+                client.delete_object(Bucket=settings.minio_bucket, Key=key)
+        except Exception as exc:
+            logger.warning(
+                "customer_deletion_media_object_failed",
+                customer_id=str(customer.id),
+                file_keys=object_keys_to_delete,
+                error=type(exc).__name__,
+            )
+            raise CustomerDeletionMediaError(
+                failed_keys=object_keys_to_delete,
+                reason=f"Media object deletion failed: {exc}",
+            ) from exc
 
     # Anonymise PII-bearing quote-request fields. The row itself is retained
     # when it backs a financial record.
@@ -898,71 +983,9 @@ async def _anonymise_customer_data(
     )
     counts["notifications_deleted"] = notif_result.rowcount or 0  # type: ignore[attr-defined]
 
-    # Delete media assets not required for an accepted financial record.
-    preserve_quote_ids = financial_quote_ids
-    media_or_conditions: list[Any] = []
-    if quote_request_ids:
-        media_or_conditions.append(MediaAsset.quote_request_id.in_(quote_request_ids))
-        media_or_conditions.append(
-            MediaAsset.quote_id.in_(
-                select(Quote.id).where(
-                    Quote.tenant_id == customer.tenant_id,
-                    Quote.quote_request_id.in_(quote_request_ids),
-                )
-            )
-        )
-    eligible_media: list[MediaAsset] = []
-    if media_or_conditions:
-        eligible_media = list(
-            (
-                await db.scalars(
-                    select(MediaAsset).where(
-                        MediaAsset.tenant_id == customer.tenant_id,
-                        or_(*media_or_conditions),
-                    )
-                )
-            ).all()
-        )
-    media_ids_to_delete: set[UUID] = set()
-    object_keys_to_delete: list[str] = []
-    for media in eligible_media:
-        if media.quote_id is not None and media.quote_id in preserve_quote_ids:
-            continue
-        if media.job_id is not None:
-            # Any job media is treated as part of the business record.
-            continue
-        media_ids_to_delete.add(media.id)
-        if media.file_key:
-            object_keys_to_delete.append(media.file_key)
-
     if media_ids_to_delete:
         await db.execute(delete(MediaAsset).where(MediaAsset.id.in_(media_ids_to_delete)))
         counts["media_assets_deleted"] = len(media_ids_to_delete)
-
-        # Best-effort MinIO object removal.
-        from app.config import settings
-        from app.routers.files import s3_client
-
-        try:
-            client = s3_client()
-            for key in object_keys_to_delete:
-                try:
-                    client.delete_object(Bucket=settings.minio_bucket, Key=key)
-                except Exception as exc:
-                    counts["media_objects_failed"] += 1
-                    logger.warning(
-                        "customer_deletion_media_object_failed",
-                        customer_id=str(customer.id),
-                        file_key=key,
-                        error=type(exc).__name__,
-                    )
-        except Exception as exc:
-            counts["media_objects_failed"] += len(object_keys_to_delete)
-            logger.warning(
-                "customer_deletion_s3_client_failed",
-                customer_id=str(customer.id),
-                error=type(exc).__name__,
-            )
 
     return counts
 
@@ -1045,9 +1068,21 @@ async def delete_current_customer(
         prop.notes = None
         prop.is_active = False
 
-    anonymisation_counts = await _anonymise_customer_data(
-        db, customer=customer, deleted_at=deleted_at
-    )
+    try:
+        anonymisation_counts = await _anonymise_customer_data(
+            db, customer=customer, deleted_at=deleted_at
+        )
+    except CustomerDeletionMediaError as exc:
+        # The transaction will be rolled back by FastAPI/SQLAlchemy; the
+        # customer account stays active and the media rows remain for retry.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "media_deletion_retryable",
+                "detail": "Media storage deletion failed. Please retry in a few moments.",
+                "failed_keys": exc.failed_keys,
+            },
+        ) from exc
 
     customer.email = f"deleted-{customer.id}@deleted.invalid"
     customer.full_name = "Former customer"

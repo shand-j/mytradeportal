@@ -1,11 +1,13 @@
 """Tests for the homeowner (customer) portal: register, login, history."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
-from app.models import Contact, Notification, Quote, QuoteRequest, Tenant
+import pytest
+from app.models import Contact, Invoice, Notification, Quote, QuoteRequest, Tenant
 from app.rls import bypass_rls_in_session, set_tenant_in_session
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -831,3 +833,226 @@ async def test_quote_to_accountless_contact_persists_flagged_unregistered(
     assert reg.status_code == 201, reg.text
     entry = await _lead_entry()
     assert entry["customer"]["has_account"] is True
+
+
+async def test_customer_attach_media_to_own_quote_request(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Customers can attach uploaded media to their own quote requests only."""
+    slug = f"cust-{uuid4().hex[:8]}"
+    await _create_tenant(db, slug)
+    email = f"jane-{uuid4().hex[:6]}@example.com"
+    reg = await client.post("/customer/register", json=_register_payload(slug, email))
+    assert reg.status_code == 201, reg.text
+    token = reg.json()["accessToken"]
+    auth = {"Authorization": f"Bearer {token}"}
+
+    submit = await client.post(
+        f"/businesses/{slug}/quote-requests",
+        headers=auth,
+        json={
+            "contact": {"name": "Homeowner Jane", "email": email},
+            "category": "eicr",
+            "title": "My linked EICR",
+        },
+    )
+    assert submit.status_code == 201, submit.text
+    quote_request_id = submit.json()["id"]
+
+    attach = await client.post(
+        f"/customer/quote-requests/{quote_request_id}/media",
+        headers=auth,
+        json={
+            "file_url": "https://cdn.example.com/photo.jpg",
+            "file_key": "quote-requests/photo.jpg",
+            "mime_type": "image/jpeg",
+            "size_bytes": 1024,
+            "source": "customer_upload",
+            "kind": "before",
+        },
+    )
+    assert attach.status_code == 201, attach.text
+    data = attach.json()
+    assert data["file_url"] == "https://cdn.example.com/photo.jpg"
+
+    # Another customer cannot attach media to someone else's request.
+    other_email = f"other-{uuid4().hex[:6]}@example.com"
+    other_reg = await client.post("/customer/register", json=_register_payload(slug, other_email))
+    other_auth = {"Authorization": f"Bearer {other_reg.json()['accessToken']}"}
+    nope = await client.post(
+        f"/customer/quote-requests/{quote_request_id}/media",
+        headers=other_auth,
+        json={
+            "file_url": "https://cdn.example.com/other.jpg",
+            "file_key": "quote-requests/other.jpg",
+            "mime_type": "image/jpeg",
+            "size_bytes": 512,
+        },
+    )
+    assert nope.status_code == 404
+
+
+def _fake_s3(store: dict[str, bytes]) -> MagicMock:
+    """In-memory stand-in for the boto3 MinIO client used by customer uploads."""
+    client = MagicMock()
+
+    def put_object(**kwargs: object) -> None:
+        store[kwargs["Key"]] = kwargs["Body"]  # type: ignore[index, assignment]
+
+    def get_object(**kwargs: object) -> dict[str, object]:
+        body = MagicMock()
+        body.iter_chunks.return_value = iter([store[kwargs["Key"]]])  # type: ignore[index]
+        return {"Body": body, "ContentType": "text/plain"}
+
+    client.put_object.side_effect = put_object
+    client.get_object.side_effect = get_object
+    return client
+
+
+async def test_customer_upload_and_download_roundtrip(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Customers can upload files through the portal and download them back."""
+    slug = f"cust-{uuid4().hex[:8]}"
+    await _create_tenant(db, slug)
+    email = f"jane-{uuid4().hex[:6]}@example.com"
+    reg = await client.post("/customer/register", json=_register_payload(slug, email))
+    assert reg.status_code == 201, reg.text
+    auth = {"Authorization": f"Bearer {reg.json()['accessToken']}"}
+
+    store: dict[str, bytes] = {}
+    with patch("app.routers.files.s3_client", return_value=_fake_s3(store)):
+        upload = await client.post(
+            "/customer/files/upload",
+            headers=auth,
+            files={"file": ("portal.txt", b"portal data", "text/plain")},
+        )
+        assert upload.status_code == 200, upload.text
+        data = upload.json()
+        assert data["key"].startswith("tenants/")
+
+        download = await client.get(f"/customer/files/download?key={data['key']}", headers=auth)
+        assert download.status_code == 200
+        assert download.content == b"portal data"
+
+
+async def test_customer_upload_rejects_oversize(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Portal upload enforces the same size cap as staff uploads."""
+    slug = f"cust-{uuid4().hex[:8]}"
+    await _create_tenant(db, slug)
+    email = f"jane-{uuid4().hex[:6]}@example.com"
+    reg = await client.post("/customer/register", json=_register_payload(slug, email))
+    auth = {"Authorization": f"Bearer {reg.json()['accessToken']}"}
+
+    monkeypatch.setattr("app.routers.files._MAX_UPLOAD_BYTES", 5)
+    upload = await client.post(
+        "/customer/files/upload",
+        headers=auth,
+        files={"file": ("big.txt", b"too big", "text/plain")},
+    )
+    assert upload.status_code == 413
+
+
+async def test_customer_upload_returns_503_on_storage_failure(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """A MinIO failure during customer upload surfaces as 503, not a traceback."""
+    slug = f"cust-{uuid4().hex[:8]}"
+    await _create_tenant(db, slug)
+    email = f"jane-{uuid4().hex[:6]}@example.com"
+    reg = await client.post("/customer/register", json=_register_payload(slug, email))
+    auth = {"Authorization": f"Bearer {reg.json()['accessToken']}"}
+
+    failing = MagicMock()
+    failing.put_object.side_effect = RuntimeError("MinIO down")
+    with patch("app.routers.files.s3_client", return_value=failing):
+        upload = await client.post(
+            "/customer/files/upload",
+            headers=auth,
+            files={"file": ("fail.txt", b"data", "text/plain")},
+        )
+        assert upload.status_code == 503
+
+
+async def test_customer_lists_and_creates_appointments(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Customers can list and create their own appointments."""
+    from datetime import timedelta
+
+    slug = f"cust-{uuid4().hex[:8]}"
+    tenant = await _create_tenant(db, slug)
+    email = f"jane-{uuid4().hex[:6]}@example.com"
+    reg = await client.post("/customer/register", json=_register_payload(slug, email))
+    assert reg.status_code == 201, reg.text
+    token = reg.json()["accessToken"]
+    auth = {"Authorization": f"Bearer {token}"}
+
+    await set_tenant_in_session(db, tenant.id)
+    contact = await db.scalar(
+        select(Contact).where(Contact.tenant_id == tenant.id, Contact.email == email)
+    )
+    assert contact is not None
+    start = datetime.utcnow() + timedelta(days=1)
+    end = start + timedelta(hours=2)
+    create = await client.post(
+        "/customer/appointments",
+        headers=auth,
+        json={
+            "title": "Site visit",
+            "start_at": start.isoformat(),
+            "end_at": end.isoformat(),
+        },
+    )
+    assert create.status_code == 201, create.text
+    assert create.json()["title"] == "Site visit"
+    assert create.json()["contact_id"] == str(contact.id)
+
+    listing = await client.get("/customer/appointments", headers=auth)
+    assert listing.status_code == 200, listing.text
+    assert len(listing.json()) == 1
+
+
+async def test_customer_lists_and_views_invoices(client: AsyncClient, db: AsyncSession) -> None:
+    """Customers can list and view their own invoices."""
+    from decimal import Decimal
+
+    slug = f"cust-{uuid4().hex[:8]}"
+    tenant = await _create_tenant(db, slug)
+    email = f"jane-{uuid4().hex[:6]}@example.com"
+    reg = await client.post("/customer/register", json=_register_payload(slug, email))
+    assert reg.status_code == 201, reg.text
+    token = reg.json()["accessToken"]
+    auth = {"Authorization": f"Bearer {token}"}
+
+    await set_tenant_in_session(db, tenant.id)
+    contact = await db.scalar(
+        select(Contact).where(Contact.tenant_id == tenant.id, Contact.email == email)
+    )
+    assert contact is not None
+    invoice = Invoice(
+        tenant_id=tenant.id,
+        contact_id=contact.id,
+        invoice_number=f"INV-{uuid4().hex[:8]}",
+        status="sent",
+        issue_date=datetime.utcnow(),
+        due_date=datetime.utcnow() + timedelta(days=14),
+        subtotal=Decimal("100.00"),
+        vat_rate=Decimal("0.20"),
+        vat_amount=Decimal("20.00"),
+        total=Decimal("120.00"),
+    )
+    db.add(invoice)
+    await db.commit()
+
+    listing = await client.get("/customer/invoices", headers=auth)
+    assert listing.status_code == 200, listing.text
+    rows = listing.json()
+    assert len(rows) == 1
+    assert rows[0]["invoice_number"] == invoice.invoice_number
+
+    detail = await client.get(f"/customer/invoices/{invoice.id}", headers=auth)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["total"] == "120.00"
