@@ -2176,7 +2176,7 @@ class QuoteRequestRead(BaseModel):
         status = rag.get("generation_status") if isinstance(rag, dict) else None
         if isinstance(value, dict):
             return {**value, "quote_generation_status": status}
-        setattr(value, "quote_generation_status", status)
+        value.quote_generation_status = status
         return value
 
 
