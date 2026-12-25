@@ -440,6 +440,89 @@ test.describe.serial("E — Trade job lifecycle + invoice", () => {
   });
 });
 
+test.describe.serial("E2 — Invoice deep links and staff detail", () => {
+  let tenant: Tenant;
+  let job: { id: string; title: string };
+  let invoiceId: string;
+
+  test.beforeAll(async () => {
+    tenant = await createTestTenant("invoice-deep-links");
+    job = await seedScheduledJob(tenant, { title: "E2E Deep-linked invoice" });
+  });
+
+  test("jobId-only create link resolves the contact and submits through the staff API", async ({
+    page,
+  }) => {
+    await loginAsTradeOwner(page, tenant);
+    const navigationWarnings: string[] = [];
+    page.on("console", (message) => {
+      if (["warning", "error"].includes(message.type())) navigationWarnings.push(message.text());
+    });
+
+    const jobResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === `/jobs/${job.id}`
+    );
+    await page.goto(`/(trade)/invoice/new?jobId=${encodeURIComponent(job.id)}`, {
+      waitUntil: "networkidle",
+    });
+    expect((await jobResponsePromise).status()).toBe(200);
+    await waitText(page, "New invoice");
+    await waitText(page, job.title);
+
+    await fill(page, "invoice-line-description-0", job.title);
+    await fill(page, "invoice-line-price-0", "120.00");
+    const createRequestPromise = page.waitForRequest(
+      (request) => request.method() === "POST" && new URL(request.url()).pathname === "/invoices"
+    );
+    await tap(page, "invoice-create-submit");
+    const createRequest = await createRequestPromise;
+    expect(createRequest.postDataJSON()).toMatchObject({
+      contact_id: expect.any(String),
+      job_id: job.id,
+    });
+    const createResponse = await createRequest.response();
+    expect(createResponse?.ok()).toBe(true);
+    invoiceId = ((await createResponse?.json()) as { id: string }).id;
+
+    await page.locator('[data-testid="invoice-send"]').waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
+    expect(
+      navigationWarnings.filter(
+        (warning) =>
+          /call navigate\(\).*useEffect/i.test(warning) || /Cannot update a component/i.test(warning)
+      )
+    ).toEqual([]);
+  });
+
+  test("staff invoice detail uses the tenant-scoped endpoint and renders", async ({ page }) => {
+    await loginAsTradeOwner(page, tenant);
+    const customerInvoiceRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/customer/invoices/")) {
+        customerInvoiceRequests.push(request.url());
+      }
+    });
+    const invoiceResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === `/invoices/${invoiceId}`
+    );
+
+    await page.goto(`/(trade)/invoice/${invoiceId}`, { waitUntil: "networkidle" });
+    expect((await invoiceResponsePromise).status()).toBe(200);
+    await page.locator('[data-testid="invoice-send"]').waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
+    await waitText(page, job.title);
+    expect(customerInvoiceRequests).toEqual([]);
+  });
+});
+
 test.describe.serial("F — In-app chat", () => {
   let tenant: Tenant;
   let customer: { email: string; fullName: string };
