@@ -1,5 +1,5 @@
 /**
- * MT monogram — vector-traced from the production iOS app icon
+ * MT monogram - vector-traced from the production iOS app icon
  * (mtp-icon-ios-1024.png). Slate-ink square optional; mark itself
  * is hi-vis yellow.
  */

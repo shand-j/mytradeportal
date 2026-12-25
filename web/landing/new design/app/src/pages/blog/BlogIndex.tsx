@@ -7,8 +7,8 @@ import { posts, formatDate } from '@/content/blog/posts'
 
 export default function BlogIndex() {
   usePageMeta(
-    'Blog — My Trade Portal',
-    'Practical, no-nonsense writing for UK tradespeople: AI in the trades, how much admin time you can reclaim, and honest software comparisons.',
+    'Blog - My Trade Portal',
+    'Practical, no-nonsense writing for UK tradespeople: quoting, saving time on admin and choosing the right tools.',
   )
 
   useEffect(() => {
@@ -30,9 +30,8 @@ export default function BlogIndex() {
             <span className="text-[var(--accent-dark)]">More evenings.</span>
           </h1>
           <p className="mt-[var(--space-lg)] max-w-[52ch] text-[16px] leading-[1.75] text-[var(--muted)]">
-            Honest, practical writing on AI in the trades, the admin that eats
-            your week, and how to choose software that actually fits a UK
-            electrician.
+            Honest, practical writing on quoting, the admin that eats your week,
+            and how to choose tools that actually fit a UK electrician.
           </p>
         </div>
       </section>
