@@ -1,5 +1,5 @@
 /**
- * Public "Try the AI" demo — typed contract for the demo quote endpoints.
+ * Public quote generator demo, using the demo quote endpoints.
  *
  * Base URL comes from VITE_DEMO_API_URL. In dev it is unset/empty and calls go
  * same-origin to `/demo/...`, which vite proxies to the API (see vite.config.ts).
@@ -98,9 +98,9 @@ function extractDetail(data: unknown): string {
 
 function fallbackMessage(status: number): string {
   if (status === 429) return "You've already tried the AI demo — download the app for unlimited quotes."
-  if (status === 502) return 'The AI is busy right now — try again in a moment.'
-  if (status >= 500) return 'Something went wrong on our side — please try again.'
-  return 'That did not work — check the description and try again.'
+  if (status === 502) return 'The quote generator is busy right now. Try again in a moment.'
+  if (status >= 500) return 'Something went wrong on our side - please try again.'
+  return 'That did not work - check the description and try again.'
 }
 
 async function postJson(path: string, body: unknown, signal?: AbortSignal): Promise<DemoQuote> {
@@ -124,7 +124,7 @@ async function postJson(path: string, body: unknown, signal?: AbortSignal): Prom
     })
   } catch (err) {
     if (timeout.signal.aborted && !signal?.aborted) {
-      throw new DemoApiError('That took too long — please try again.', 408)
+      throw new DemoApiError('That took too long - please try again.', 408)
     }
     throw err
   } finally {
@@ -137,7 +137,7 @@ async function postJson(path: string, body: unknown, signal?: AbortSignal): Prom
       try {
         detail = extractDetail(await res.json())
       } catch {
-        // non-JSON error body — fall through to the status-based message
+        // non-JSON error body - fall through to the status-based message
       }
       throw new DemoApiError(detail || fallbackMessage(res.status), res.status)
     }

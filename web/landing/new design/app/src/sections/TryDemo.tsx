@@ -16,7 +16,7 @@ const MAX_CHARS = 4000
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' })
 
 /* ------------------------------------------------------------------ */
-/* App-style primitives — mirror the real iOS app's visual language    */
+/* App-style primitives - mirror the real iOS app's visual language    */
 /* (white cards, rounded-2xl, slate borders, blue primary, soft pills) */
 /* ------------------------------------------------------------------ */
 
@@ -136,8 +136,8 @@ function IntakeScreen({
 
       <div className="rounded-2xl bg-blue-50 p-4">
         <p className="text-[11.5px] leading-snug text-slate-600">
-          The AI drafts guide-priced, ex-VAT line items from your description. In the
-          full app you can edit every line before it goes out.
+          Our quote generator turns your job description into labour and material
+          guide prices. In the full app you can edit every line before it goes out.
         </p>
       </div>
 
@@ -147,6 +147,8 @@ function IntakeScreen({
           {errorStatus === 429 && (
             <a
               href={TESTFLIGHT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="mt-2 inline-flex items-center justify-center rounded-xl bg-[#2563eb] px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm"
             >
               Join the beta
@@ -164,7 +166,7 @@ function IntakeScreen({
         {busy ? 'Generating…' : 'Generate quote'}
       </button>
       <p className="text-center text-[10.5px] leading-snug text-slate-500">
-        Guide prices only — no login, nothing saved.
+        Guide prices only - no login, nothing saved.
       </p>
     </div>
   )
@@ -188,7 +190,7 @@ function GeneratingScreen({ label = 'Generating quote…' }: { label?: string })
         <p className="text-[13.5px] font-semibold text-slate-900">{label}</p>
         <p className="text-[11px] text-slate-500">Typical UK domestic trade rates</p>
         <p className="max-w-[240px] text-center text-[10.5px] leading-snug text-slate-400">
-          This can take a minute or two — the AI is pricing real parts.
+          This can take a minute or two while we check parts and guide prices.
         </p>
       </div>
 
@@ -222,13 +224,13 @@ function ReviewScreen({
       {/* Job description + confidence pill */}
       <div className="space-y-1.5 rounded-xl bg-slate-100 p-3">
         <p className="text-[12.5px] font-semibold leading-snug text-slate-900">{quoteDescription}</p>
-        <p className="text-[11px] text-slate-500">AI draft · guide prices · ex-VAT lines</p>
+        <p className="text-[11px] text-slate-500">Draft quote · guide prices · before VAT</p>
         <span className="inline-block rounded-md bg-blue-100 px-2 py-1 text-[10.5px] font-medium text-blue-800">
-          AI confidence {confidencePct(quote.ai.confidence)}%
+          Quote check {confidencePct(quote.ai.confidence)}%
         </span>
       </div>
 
-      {/* Assumptions / warnings — amber card, app-style bullets */}
+      {/* Assumptions / warnings - amber card, app-style bullets */}
       {(quote.ai.assumptions.length > 0 || quote.ai.warnings.length > 0) && (
         <div className="space-y-1.5 rounded-xl bg-amber-50 p-3">
           {quote.ai.warnings.map((w, i) => (
@@ -254,7 +256,7 @@ function ReviewScreen({
         quote.line_items.map((item, i) => <LineItemCard key={`${i}-${item.description}`} item={item} index={i} />)
       )}
 
-      {/* Totals — Subtotal / VAT / Total, like the app's footer */}
+      {/* Totals - Subtotal / VAT / Total, like the app's footer */}
       <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         {refining ? (
           <div className="flex items-center justify-between" aria-hidden>
@@ -279,11 +281,10 @@ function ReviewScreen({
         )}
       </div>
 
-      {/* Refine with AI */}
       <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-900">
           <Sparkles className="text-[#d97706]" />
-          Refine with AI
+          Change the draft
         </p>
         <input
           type="text"
@@ -323,7 +324,7 @@ function LineItemCard({ item, index }: { item: DemoLineItem; index: number }) {
         {item.ai_generated && (
           <span className="flex items-center gap-1 text-[10px] font-medium text-amber-700">
             <Sparkles className="text-[#d97706]" />
-            AI
+            Draft
           </span>
         )}
       </div>
@@ -339,7 +340,7 @@ function LineItemCard({ item, index }: { item: DemoLineItem; index: number }) {
 }
 
 /**
- * TryDemo — public, login-free demo of the AI quote pipeline, presented
+ * TryDemo: public, login-free demo of the quote generator, presented
  * inside the realistic phone frame so it reads as the app itself. Screen
  * content mirrors the real app's quote-intake and review-quote screens.
  * Everything is ephemeral: nothing is stored, and only the demo endpoints
@@ -390,9 +391,9 @@ export default function TryDemo() {
         setError(err.message)
         setErrorStatus(err.status)
       } else if (err instanceof Error && err.name === 'AbortError') {
-        // unmounted or superseded — leave state untouched
+        // unmounted or superseded - leave state untouched
       } else {
-        setError('Network hiccup — please try again.')
+        setError('Network hiccup - please try again.')
         setErrorStatus(null)
       }
     } finally {

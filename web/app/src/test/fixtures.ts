@@ -48,7 +48,7 @@ export const mockDashboardData: DashboardData = {
       id: 'act-001',
       type: 'quote_accepted',
       title: 'Quote accepted',
-      description: 'Q-2025-0042 — £10,404',
+      description: 'Q-2025-0042 - £10,404',
       entityType: 'quote',
       entityId: 'quote-001',
       createdAt: '2025-06-15T10:23:00Z',

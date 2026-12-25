@@ -24,6 +24,20 @@ export function formatDateUK(value: string | Date | null | undefined): string {
   return dateFormatter.format(date);
 }
 
+const numericDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+/** Format a date as "02/09/2026". Returns "—" for missing/invalid input. */
+export function formatDateNumericUK(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : parseServerDate(value);
+  if (!date) return "—";
+  return numericDateFormatter.format(date).replaceAll("/", "-");
+}
+
 /** Format an amount as GBP with 2dp, e.g. £1,120.80. */
 export function formatMoneyGBP(amount: number): string {
   return gbpFormatter.format(amount);

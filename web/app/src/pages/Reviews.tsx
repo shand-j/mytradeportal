@@ -144,7 +144,7 @@ export function Reviews() {
                   <td className="px-4 py-3 max-w-xs">
                     <div className="text-sm text-[#57534E] truncate">{review.reviewText}</div>
                   </td>
-                  <td className="px-4 py-3 text-xs text-[#78716C]">{review.reviewDate ? new Date(review.reviewDate).toLocaleDateString('en-GB') : '—'}</td>
+                  <td className="px-4 py-3 text-xs text-[#78716C]">{review.reviewDate ? new Date(review.reviewDate).toLocaleDateString('en-GB') : '-'}</td>
                   <td className="px-4 py-3">
                     {review.responded ? (
                       <span className="inline-flex items-center gap-1 text-xs text-[#16A34A] font-medium">

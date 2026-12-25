@@ -25,7 +25,7 @@ function PortalConfigError({ onRetry }: { onRetry: () => void }) {
         <p className="spec-label text-[var(--muted)]">Customer portal</p>
         <div className="mt-[var(--space-lg)]" role="alert">
           <p className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-4 text-[14px] leading-relaxed">
-            Something went wrong loading this page — please try again.
+            Something went wrong loading this page - please try again.
           </p>
         </div>
         <button
@@ -42,7 +42,7 @@ function PortalConfigError({ onRetry }: { onRetry: () => void }) {
 
 /**
  * Portal-mode root: fetches the tenant's public config once, applies tenant
- * branding (the DocumentShell pattern — inline brand colours plus the
+ * branding (the DocumentShell pattern - inline brand colours plus the
  * --accent CSS var), marks the portal noindex, and renders a friendly
  * not-found page (with a code-entry box) for unknown slugs.
  */
@@ -89,7 +89,7 @@ export function PortalProvider({ slug, children }: { slug: string; children: Rea
     /* Lets CSS scope portal-only overrides (e.g. white text on accent hover). */
     root.classList.add('portal-mode')
     const previousTitle = document.title
-    document.title = `${config.name} — customer portal`
+    document.title = `${config.name} - customer portal`
     return () => {
       root.style.setProperty('--accent', previous)
       root.classList.remove('portal-mode')

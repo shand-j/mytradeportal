@@ -188,6 +188,7 @@ export function linkFromPushData(
   if (!type || !id) return null;
   switch (type) {
     case "quote_ready":
+    case "quote_failed":
     case "quote_sent":
     case "quote_accepted":
       return `/quotes/${id}`;

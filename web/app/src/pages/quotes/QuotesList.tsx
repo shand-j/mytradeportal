@@ -135,7 +135,7 @@ export function QuotesList() {
             className="h-9 px-4 flex items-center gap-2 rounded-lg bg-[#7C3AED] text-white text-xs font-semibold uppercase tracking-[0.05em] hover:bg-[#6D28D9] transition-colors"
           >
             <Wand2 className="w-4 h-4" />
-            Generate with AI
+            Use quote generator
           </button>
           <button
             onClick={() => { setCreateError(''); setIsDialogOpen(true); }}
@@ -182,7 +182,7 @@ export function QuotesList() {
                 <th className="text-right px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#78716C]">Value</th>
                 <th className="text-left px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#78716C]">Status</th>
                 <th className="text-left px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#78716C]">Date</th>
-                <th className="text-center px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#78716C]">AI</th>
+                <th className="text-center px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#78716C]">Draft</th>
                 <th className="text-center px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#78716C]">Actions</th>
               </tr>
             </thead>
@@ -218,12 +218,12 @@ export function QuotesList() {
                       <span
                         className="inline-flex"
                         title={quote.aiConfidence != null
-                          ? `AI generated — confidence ${Math.round(quote.aiConfidence * 100)}%`
-                          : 'AI generated'}
+                          ? `Draft quote - quote check ${Math.round(quote.aiConfidence * 100)}%`
+                          : 'Draft quote'}
                       >
-                        <Sparkles className="w-4 h-4 text-[#7C3AED]" aria-label="AI generated" />
+                        <Sparkles className="w-4 h-4 text-[#7C3AED]" aria-label="Draft quote" />
                       </span>
-                    ) : <span className="text-[#A8A29E]">—</span>}
+                    ) : <span className="text-[#A8A29E]">-</span>}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-center gap-1">
@@ -264,7 +264,7 @@ export function QuotesList() {
           onSubmit={(payload) =>
             generateQuote.mutate(payload, {
               onSuccess: (quote) => {
-                toast.success('AI draft generated');
+                toast.success('Draft quote created');
                 setIsAiDialogOpen(false);
                 navigate(`/quotes/${quote.id}`);
               },
@@ -423,7 +423,7 @@ function AiQuoteDialog({ contacts, onClose, onSubmit, isSubmitting }: AiQuoteDia
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Wand2 className="w-5 h-5 text-[#7C3AED]" />
-            <h3 className="text-lg font-semibold text-[#1C1917]">Generate Quote with AI</h3>
+            <h3 className="text-lg font-semibold text-[#1C1917]">Quote Generator</h3>
           </div>
           <button onClick={onClose} className="text-[#A8A29E] hover:text-[#1C1917]">
             <X className="w-5 h-5" />
@@ -431,8 +431,8 @@ function AiQuoteDialog({ contacts, onClose, onSubmit, isSubmitting }: AiQuoteDia
         </div>
 
         <p className="text-sm text-[#78716C]">
-          Describe the job in plain English. The AI will retrieve matching cost items and
-          draft line items for you to review.
+          Describe the job in plain English. We’ll suggest labour, materials and
+          guide prices for you to check.
         </p>
 
         <div className="space-y-3">

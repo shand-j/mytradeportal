@@ -53,6 +53,7 @@ FEATURE_QUOTE_REFINE = "quote_refine"
 # joins the refine's cost rows via trace_id for cost↔quality analytics.
 FEATURE_QUOTE_REFINE_RATING = "quote_refine_rating"
 FEATURE_TRIAGE_FOLLOWUP = "triage_followup"
+FEATURE_INTAKE_SUMMARY = "intake_summary"
 FEATURE_REMINDER_DRAFT = "reminder_draft"
 FEATURE_EMBEDDING = "embedding"
 FEATURE_MEDIA_OBSERVATION = "media_observation"

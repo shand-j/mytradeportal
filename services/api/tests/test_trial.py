@@ -485,3 +485,27 @@ async def test_expire_lapsed_trials_is_idempotent(client: AsyncClient, db: Async
     assert first >= 1
     assert second == 0
     assert (await _get_subscription(db, tenant_id)).status == TRIAL_EXPIRED_STATUS
+
+
+async def test_expire_lapsed_trials_skips_beta_comped_tenants(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """Comped tenants are not flipped to ``trial_expired`` by the sweep.
+
+    Regression: without this skip, a beta_comped tenant with a past
+    trial_ends_at gets a ``trial_expired`` row. The middleware then has to
+    second-guess the stored status; keeping the row ``trialing`` is honest.
+    """
+    tenant_id = await _signup_and_login(client, f"trial-{uuid4().hex[:8]}")
+    tenant = await db.get(Tenant, UUID(tenant_id))
+    assert tenant is not None
+    tenant.settings = {**tenant.settings, "beta_comped": True}
+    sub = await _get_subscription(db, tenant_id)
+    sub.trial_ends_at = datetime.utcnow() - timedelta(hours=1)
+    await db.commit()
+
+    expired = await expire_lapsed_trials(db)
+    await db.commit()
+
+    assert expired == 0
+    assert (await _get_subscription(db, tenant_id)).status == "trialing"

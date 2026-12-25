@@ -48,7 +48,7 @@ export const mockCustomers: Customer[] = [
     lifetimeValue: 0,
     reviewCount: 0,
     averageRating: null,
-    notes: 'New lead from AI voice agent',
+    notes: 'New lead from a call with our call assistant',
     avatarUrl: '/avatar-emma.jpg',
     createdAt: '2025-06-19T00:00:00Z',
   },

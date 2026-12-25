@@ -9,7 +9,7 @@ const JOBS = [
   'Smart lighting',
 ]
 
-/** Job-types band — fixed and fully visible on desktop; on mobile it becomes a
+/** Job-types band - fixed and fully visible on desktop; on mobile it becomes a
  *  single-line row the user swipes through (native scroll with snap points).
  *  No auto-rotation: anything that moves on its own felt cheap. */
 export default function Marquee() {

@@ -11,6 +11,7 @@ import { Text } from "../../components/ui/Text";
 import { VoiceInputButton } from "../../components/ui/VoiceInputButton";
 import { Lead } from "../../types";
 import { useContactsList } from "../../api/contacts";
+import { summariseForwardedMessages } from "../../api/quotes";
 import { useIntakeCustomerStore } from "../../stores/intakeCustomerStore";
 import { formatUrgency } from "../../lib/format";
 import { BEDROOMS, PROPERTY_TYPES, matchBedrooms, matchPropertyType } from "../../lib/property";
@@ -170,6 +171,10 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
   const [customerName, setCustomerName] = useState(contact?.name ?? "");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [description, setDescription] = useState("");
+  const [forwardedMessages, setForwardedMessages] = useState<string[]>([]);
+  const [messageDraft, setMessageDraft] = useState("");
+  const [summarising, setSummarising] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
   const [propertyType, setPropertyType] = useState(initial.propertyType);
   const [bedrooms, setBedrooms] = useState(initial.bedrooms);
   const [cuLocation, setCuLocation] = useState(initial.cuLocation);
@@ -222,6 +227,31 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
     router.push(
       `/(trade)/manual-lead?returnTo=quote-intake&name=${encodeURIComponent(customerName.trim())}`
     );
+  };
+
+  const addForwardedMessage = () => {
+    const message = messageDraft.trim();
+    if (!message) return;
+    setForwardedMessages((prev) => [...prev, message]);
+    setMessageDraft("");
+  };
+
+  const summariseMessages = async () => {
+    const messages = [...forwardedMessages];
+    if (messageDraft.trim()) messages.push(messageDraft.trim());
+    if (messages.length === 0 || summarising) return;
+    setSummarising(true);
+    setSummaryError(null);
+    try {
+      const summary = await summariseForwardedMessages(messages);
+      setDescription(summary);
+      setForwardedMessages(messages);
+      setMessageDraft("");
+    } catch (err) {
+      setSummaryError(err instanceof Error ? err.message : "Couldn't summarise these messages.");
+    } finally {
+      setSummarising(false);
+    }
   };
 
   const handleComplete = async () => {
@@ -348,6 +378,67 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
                     </View>
                   )}
                 </>
+              )}
+            </View>
+
+            <View className="rounded-2xl bg-slate-100 p-4 gap-3">
+              <Text variant="body" weight="semibold">
+                Forwarded messages
+              </Text>
+              <Text variant="caption" color="secondary">
+                Paste messages from WhatsApp, SMS, email or another channel. Add as many as you need,
+                then turn them into one editable job description.
+              </Text>
+              {forwardedMessages.map((message, index) => (
+                <View
+                  key={`${index}-${message.slice(0, 24)}`}
+                  className="flex-row items-start gap-2 rounded-xl border border-slate-200 bg-white p-3"
+                >
+                  <Text variant="caption" style={{ flex: 1 }} numberOfLines={2}>
+                    {index + 1}. {message}
+                  </Text>
+                  <Pressable
+                    testID={`intake-message-remove-${index}`}
+                    accessibilityLabel={`Remove message ${index + 1}`}
+                    onPress={() =>
+                      setForwardedMessages((prev) => prev.filter((_, item) => item !== index))
+                    }
+                  >
+                    <Text variant="caption" color="secondary">
+                      Remove
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
+              <TextInput
+                testID="intake-forwarded-message"
+                className="h-24 rounded-xl border border-slate-200 bg-white px-4 pt-3 text-base text-slate-900"
+                placeholder="Paste a customer message…"
+                value={messageDraft}
+                onChangeText={setMessageDraft}
+                multiline
+                textAlignVertical="top"
+              />
+              <Button
+                testID="intake-add-message"
+                title="Add message"
+                size="sm"
+                variant="outline"
+                disabled={!messageDraft.trim()}
+                onPress={addForwardedMessage}
+              />
+              <Button
+                testID="intake-summarise-messages"
+                title={summarising ? "Summarising…" : "Summarise with AI"}
+                size="sm"
+                variant="outline"
+                disabled={summarising || (!messageDraft.trim() && forwardedMessages.length === 0)}
+                onPress={() => void summariseMessages()}
+              />
+              {summaryError && (
+                <Text testID="intake-summary-error" variant="caption" color="warning">
+                  {summaryError}
+                </Text>
               )}
             </View>
 

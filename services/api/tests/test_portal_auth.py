@@ -353,7 +353,7 @@ async def test_reserved_slugs_rejected_on_tenant_create(
 ) -> None:
     for reserved in ("www", "api", "portal", "pay"):
         resp = await client.post("/tenants", json={"slug": reserved, "name": "Reserved Ltd"})
-        assert resp.status_code == 409, (reserved, resp.text)
+        assert resp.status_code == 400, (reserved, resp.text)
         assert "reserved" in resp.json()["detail"]
 
     slug = f"real-{uuid4().hex[:8]}"
