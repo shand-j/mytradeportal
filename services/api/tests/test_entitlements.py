@@ -64,11 +64,11 @@ def test_plan_catalog_matches_flat_pricing() -> None:
     assert set(by_key) == {"sole_trader", "pro", "team"}
 
     assert (by_key["sole_trader"].monthly_price_gbp, by_key["sole_trader"].annual_price_gbp) == (
-        25,
-        250,
+        39,
+        390,
     )
-    assert (by_key["pro"].monthly_price_gbp, by_key["pro"].annual_price_gbp) == (39, 390)
-    assert (by_key["team"].monthly_price_gbp, by_key["team"].annual_price_gbp) == (69, 690)
+    assert (by_key["pro"].monthly_price_gbp, by_key["pro"].annual_price_gbp) == (59, 590)
+    assert (by_key["team"].monthly_price_gbp, by_key["team"].annual_price_gbp) == (119, 1190)
     assert by_key["pro"].featured is True
 
     # Env var NAMES are referenced, never actual Paddle IDs.
@@ -309,12 +309,12 @@ async def test_plans_endpoint_returns_flat_tier_catalog(client: AsyncClient) -> 
     assert by_key["sole_trader"]["seats"] == 1
     assert by_key["pro"]["seats"] == 5
     assert by_key["team"]["seats"] == 15
-    assert by_key["sole_trader"]["monthly_price_gbp"] == 25
-    assert by_key["sole_trader"]["annual_price_gbp"] == 250
-    assert by_key["pro"]["monthly_price_gbp"] == 39
-    assert by_key["pro"]["annual_price_gbp"] == 390
-    assert by_key["team"]["monthly_price_gbp"] == 69
-    assert by_key["team"]["annual_price_gbp"] == 690
+    assert by_key["sole_trader"]["monthly_price_gbp"] == 39
+    assert by_key["sole_trader"]["annual_price_gbp"] == 390
+    assert by_key["pro"]["monthly_price_gbp"] == 59
+    assert by_key["pro"]["annual_price_gbp"] == 590
+    assert by_key["team"]["monthly_price_gbp"] == 119
+    assert by_key["team"]["annual_price_gbp"] == 1190
     assert by_key["pro"]["featured"] is True
     assert "drawing_analysis" in by_key["pro"]["features"]
     assert "drawing_analysis" not in by_key["sole_trader"]["features"]
