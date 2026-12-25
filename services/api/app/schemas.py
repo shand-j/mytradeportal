@@ -2155,10 +2155,29 @@ class QuoteRequestRead(BaseModel):
     # registered push token). Unreachable leads need a phone/email follow-up.
     contact_preferred_method: str | None = None
     customer_reachable: bool = False
+    quote_generation_status: str | None = None
     customer: ContactRead | None = Field(
         default=None, validation_alias="contact", serialization_alias="customer"
     )
     quote: QuoteRead | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _extract_quote_generation_status(cls, value: Any) -> Any:
+        quote = value.get("quote") if isinstance(value, dict) else getattr(value, "quote", None)
+        if quote is None:
+            return value
+        extra_data = (
+            quote.get("extra_data")
+            if isinstance(quote, dict)
+            else getattr(quote, "extra_data", None)
+        ) or {}
+        rag = extra_data.get("rag") if isinstance(extra_data, dict) else None
+        status = rag.get("generation_status") if isinstance(rag, dict) else None
+        if isinstance(value, dict):
+            return {**value, "quote_generation_status": status}
+        setattr(value, "quote_generation_status", status)
+        return value
 
 
 class QuoteRequestMediaCreate(BaseModel):

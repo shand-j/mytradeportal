@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { Text } from "../../../components/ui/Text";
+import { launchImageLibrary } from "../../../lib/imageLibrary";
 import { MediaItem, StepPropsWithBusiness } from "./types";
 
 export function MediaCaptureStep({ formData, updateFormData, onNext }: StepPropsWithBusiness) {
@@ -12,28 +13,32 @@ export function MediaCaptureStep({ formData, updateFormData, onNext }: StepProps
 
   const addPhotos = async () => {
     setError(null);
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setError("Photo library access denied");
-      return;
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setError("Photo library access denied");
+        return;
+      }
+      const result = await launchImageLibrary({
+        mediaTypes: ["images"],
+        quality: 0.7,
+        allowsMultipleSelection: true,
+      });
+      if (result.canceled || result.assets.length === 0) return;
+      const stamp = Date.now();
+      const picked: MediaItem[] = result.assets.map((asset, index) => ({
+        id: `${stamp}-${index}`,
+        label: asset.fileName ?? `Photo ${media.length + index + 1}`,
+        type: "image",
+        localUri: asset.uri,
+        fileName: asset.fileName ?? `photo-${stamp}-${index}.jpg`,
+        mimeType: asset.mimeType ?? "image/jpeg",
+        sizeBytes: asset.fileSize,
+      }));
+      setMedia((prev) => [...prev, ...picked]);
+    } catch {
+      setError("We couldn't open your photo library. Please try again.");
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.7,
-      allowsMultipleSelection: true,
-    });
-    if (result.canceled || result.assets.length === 0) return;
-    const stamp = Date.now();
-    const picked: MediaItem[] = result.assets.map((asset, index) => ({
-      id: `${stamp}-${index}`,
-      label: asset.fileName ?? `Photo ${media.length + index + 1}`,
-      type: "image",
-      localUri: asset.uri,
-      fileName: asset.fileName ?? `photo-${stamp}-${index}.jpg`,
-      mimeType: asset.mimeType ?? "image/jpeg",
-      sizeBytes: asset.fileSize,
-    }));
-    setMedia((prev) => [...prev, ...picked]);
   };
 
   const removePhoto = (id: string) => {
@@ -45,6 +50,8 @@ export function MediaCaptureStep({ formData, updateFormData, onNext }: StepProps
     onNext();
   };
 
+  // #483: required-photo validation stays independent of the AI notice in #476.
+  const photosRequired = ["consumer_unit", "ev_charger", "other"].includes(formData.category);
   const requiredLabel =
     formData.category === "consumer_unit"
       ? "Consumer unit photo required"
@@ -100,7 +107,12 @@ export function MediaCaptureStep({ formData, updateFormData, onNext }: StepProps
 
       <Button title="Video upload coming soon" variant="outline" disabled />
 
-      <Button testID="quote-media-continue" title="Continue" onPress={handleNext} />
+      <Button
+        testID="quote-media-continue"
+        title="Continue"
+        onPress={handleNext}
+        disabled={photosRequired && media.length === 0}
+      />
     </View>
   );
 }

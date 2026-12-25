@@ -491,6 +491,15 @@ async def test_draft_quote_hidden_until_electrician_sends(
     assert history.status_code == 200, history.text
     entry = history.json()[0]
     assert entry["quote"] is None
+    assert entry["quote_generation_status"] is None
+
+    await set_tenant_in_session(db, tenant.id)
+    quote.extra_data = {"rag": {"generation_status": "failed"}}
+    await db.commit()
+    failed_history = await client.get("/customer/quote-requests", headers=headers)
+    failed_entry = failed_history.json()[0]
+    assert failed_entry["quote"] is None
+    assert failed_entry["quote_generation_status"] == "failed"
 
     # Accepting a draft is refused: the quote is not findable while pending.
     accept = await client.post(f"/customer/quotes/{quote.id}/accept", headers=headers)

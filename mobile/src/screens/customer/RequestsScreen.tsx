@@ -643,6 +643,19 @@ function CustomerRequestCard({
       <Text variant="caption" color="secondary">
         Submitted {parseServerDate(request.createdAt)?.toLocaleDateString() ?? "—"}
       </Text>
+      {request.generationStatus === "failed" ? (
+        <View
+          testID={`request-generation-failed-${request.id}`}
+          className="gap-1 rounded-xl border border-warning-200 bg-warning-50 p-3"
+        >
+          <Text variant="caption" weight="semibold" color="warning">
+            Quote generation needs attention
+          </Text>
+          <Text variant="caption" color="secondary">
+            Your electrician has been notified and can prepare your quote manually or retry.
+          </Text>
+        </View>
+      ) : null}
       <AddRequestPhotos requestId={request.id} />
     </View>
   );
@@ -745,7 +758,9 @@ export function RequestsScreen({ navigation }: RequestsScreenProps) {
   const generatingCount = useMemo(
     () =>
       liveRequests.filter(
-        (req) => !req.quote || effectiveStatus(req.quote) === "awaiting_review"
+        (req) =>
+          req.generationStatus !== "failed" &&
+          (!req.quote || effectiveStatus(req.quote) === "awaiting_review")
       ).length,
     [liveRequests]
   );

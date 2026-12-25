@@ -7,6 +7,7 @@ import { Text } from "../../components/ui/Text";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusiness } from "../../theme/ThemeProvider";
 import { ApiError } from "../../lib/apiClient";
+import { onboardingDraftStorage } from "../../lib/onboardingDraftStorage";
 import { uploadTenantLogo, type LogoAsset } from "../../api/businesses";
 import {
   RegisterBusinessInput,
@@ -85,7 +86,7 @@ function buildRegisterInput(data: Record<string, unknown>): RegisterBusinessInpu
 
 export function OnboardingStepperScreen() {
   const { business } = useBusiness();
-  const { logout, finishRegistration, completeOnboarding, loading } = useAuth();
+  const { logout, finishRegistration, completeOnboarding, startRegistration, loading } = useAuth();
   const router = useRouter();
   const { resume } = useLocalSearchParams<{ resume?: string }>();
   // Resume mode: user logged back in with a tenant that never finished
@@ -104,6 +105,7 @@ export function OnboardingStepperScreen() {
   // read-only (App Store 3.1.1: subscriptions are sold on the website), so no
   // billing calls happen in-app.
   const [registered, setRegistered] = useState(isResume);
+  const [draftHydrated, setDraftHydrated] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   // Registration at the review step is 7 sequential network calls; without a
   // guard a second tap fires a parallel registration that 409s against the
@@ -115,6 +117,27 @@ export function OnboardingStepperScreen() {
   const finalizingRef = useRef(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
   const finalizeNavigationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (isResume) {
+      setDraftHydrated(true);
+      return;
+    }
+    void onboardingDraftStorage.load().then((draft) => {
+      if (draft) {
+        const reviewIndex = STEPS.findIndex((step) => step.key === "review");
+        setStepIndex(Math.max(0, Math.min(draft.stepIndex, reviewIndex)));
+        setData(draft.data);
+      }
+      startRegistration("trade");
+      setDraftHydrated(true);
+    });
+  }, [isResume, startRegistration]);
+
+  useEffect(() => {
+    if (!draftHydrated || isResume || registered) return;
+    void onboardingDraftStorage.save({ stepIndex, data });
+  }, [data, draftHydrated, isResume, registered, stepIndex]);
 
   // Prefill the wizard from the server-side onboarding progress so the review
   // summary (and any back-navigation) shows what was already captured.
@@ -185,6 +208,7 @@ export function OnboardingStepperScreen() {
         } else if (isResume) {
           await completeOnboardingSteps(merged);
         }
+        await onboardingDraftStorage.clear();
         setRegistered(true);
         // A logo staged during the branding step can only upload now — the
         // tenant did not exist before registration. Best-effort: a failed
@@ -250,6 +274,7 @@ export function OnboardingStepperScreen() {
     // Errors belong to the step that raised them; don't trail them backwards.
     setError(null);
     if (isFirst) {
+      void onboardingDraftStorage.clear();
       logout();
       router.replace("/");
     } else {
@@ -302,24 +327,30 @@ export function OnboardingStepperScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <StepComponent
-            key={stepIndex}
-            // Steps normally receive only their own slice of the wizard state.
-            // ReviewLaunchStep is the exception: it summarises earlier steps,
-            // so it needs the root state (compliance/services/etc.) plus the
-            // resume flag (its checklist marks the account complete when the
-            // tenant already exists server-side).
-            data={
-              (STEPS[stepIndex].key === "review"
-                ? { ...data, __resume: isResume }
-                : data[STEPS[stepIndex].key]) as Record<string, unknown>
-            }
-            emailTaken={emailConflict}
-            isFinalizing={isFinalizing && isLast}
-            onNext={(stepData?: Record<string, unknown>) => {
-              void goNext(stepData);
-            }}
-          />
+          {!draftHydrated ? (
+            <Text testID="onboarding-draft-loading" variant="body" color="secondary">
+              Restoring your setup…
+            </Text>
+          ) : (
+            <StepComponent
+              key={stepIndex}
+              // Steps normally receive only their own slice of the wizard state.
+              // ReviewLaunchStep is the exception: it summarises earlier steps,
+              // so it needs the root state (compliance/services/etc.) plus the
+              // resume flag (its checklist marks the account complete when the
+              // tenant already exists server-side).
+              data={
+                (STEPS[stepIndex].key === "review"
+                  ? { ...data, __resume: isResume }
+                  : data[STEPS[stepIndex].key]) as Record<string, unknown>
+              }
+              emailTaken={emailConflict}
+              isFinalizing={isFinalizing && isLast}
+              onNext={(stepData?: Record<string, unknown>) => {
+                void goNext(stepData);
+              }}
+            />
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
