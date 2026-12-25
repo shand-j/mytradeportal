@@ -5,7 +5,7 @@
 - Audited base: `647a36cd10de5e67821eb2a7a5a8674fe88502bd` (`origin/main`)
 - Issues: #460, #461, #462, #463, #464; supporting #457/#459 and PRD #450
 - Method: static source, configuration, asset, documentation and issue review. No TestFlight build, production account, live provider, purchase, enrolment, submission, or destructive operation was used.
-- Overall result: **NOT READY / E2E NOT RUN**. The current base has no IAP implementation or in-app deletion UI, no trial-expiry email path, and no implemented certificate/deposit journey to review. Owner-only fields remain **BLOCKED** below.
+- Original static result: **NOT READY / E2E NOT RUN**. At audited base `647a36c`, there was no IAP implementation or in-app deletion UI, no trial-expiry email path, and no implemented certificate/deposit journey to review. Owner-only fields remain **BLOCKED** below. See the appended independent verification for the current local E2E result and later head.
 - Preservation: sanitized copy of `/tmp/qa-launch-report.md`; local account credentials and the local customer identifier were intentionally removed. Independent verification results are appended below.
 
 ## Reviewer Demo Accounts
@@ -188,7 +188,7 @@ The audit covered `web/landing/new design/app/src` and `web/app/src`. Findings b
 
 ## Clean-Device TestFlight E2E Script
 
-**Execution status: NOT RUN.** No physical-device TestFlight session or live provider was used. Every row is therefore unverified; `BLOCKED` identifies the prerequisite, not a pass. Record build number, iOS version, device, storefront, backend release, tester, timestamps, screenshots and sanitized logs for each executed run.
+**Original static execution status: NOT RUN.** No physical-device TestFlight session or live provider was used in that review. The appended independent run used local web builds, not TestFlight; native/provider steps remain blocked. Record build number, iOS version, device, storefront, backend release, tester, timestamps, screenshots and sanitized logs for each executed device run.
 
 ### Preconditions — all BLOCKED
 
@@ -253,3 +253,56 @@ Supporting grep outcomes are listed in Marketing Claims Audit: setup times, acco
 2. Owner completes every **BLOCKED — OWNER** action above, including credentials, legal/DSA, support/privacy/terms, Small Business Program, final tiers and declarations.
 3. QA inspects the final merged plist/SDK inventory, repeats scoped greps, captures valid iPhone/iPad screenshots, and executes E01–E10 on physical TestFlight devices with sandbox providers.
 4. Only after those results are attached can this report’s **NOT READY / NOT RUN** status be changed and the issues be considered for closure.
+
+
+---
+
+## Independent local verification — 2026-12-25
+
+- Run: `reports/qa/2026-12-25T00-05-02/`; machine-readable results: `metadata.json`; detailed summary: `summary.md`.
+- Targets: mobile Expo web build at `http://localhost:8090`, production-built landing/portal SPA at `http://localhost:3000`, local FastAPI at `http://localhost:8000`, and local Mailpit.
+- Method: fresh synthetic tenant/customer, browser interactions with screenshots and fresh accessibility snapshots, quoted API/Mailpit output, and focused API integration tests. No production account, live provider, real card, purchase, submission, or physical-device operation was used.
+- The original static audit was `647a36c`. The worktree advanced externally to `90e59d0` during the run; that head includes the preserved report and newer trial-email/pricing changes. E07 is therefore **BLOCKED**, rather than failed against the obsolete missing-email finding. No merge was performed by QA.
+- **Current result: NO-GO. PASS 1 / FAIL 5 / BLOCKED 4 / UNVERIFIED 0.** The only scenario-level pass is the local E05 quote-acceptance journey using a manual quote fixture.
+
+### Updated E01–E10 matrix
+
+| ID | Status | Quoted evidence | Notes |
+|---|---|---|---|
+| E01 Signup/verification | **FAIL** | `generic [ref=f4e36]: Invalid email or password.` ([snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-24-then-signin-resume.yml)) | Uninterrupted signup and post-completion sign-in pass (`Dashboard`, [step 39](../../reports/qa/2026-12-25T00-05-02/evidence/step-39-then-dashboard.yml); [step 46](../../reports/qa/2026-12-25T00-05-02/evidence/step-46-then-relogin.yml)). Reload after the Account step reset the wizard and sign-in returned 401 because provisioning occurs later at Review. No verification gate was presented. TestFlight remains unexecuted. |
+| E02 Onboarding | **FAIL** | `generic [ref=f2e30]: "Step 1 of 12: Welcome"` ([snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-17-then-onboarding-resume.yml)) | All 12 wizard steps completed and Settings showed the six-digit code `420656` ([step 40](../../reports/qa/2026-12-25T00-05-02/evidence/step-40-when-settings.yml)). Reload at Tax returned to Welcome and reopened Account with empty fields, so resume fails. Native permission checks remain device-blocked. |
+| E03 AI quote | **FAIL** | `Quote generation failed` and `Please try again, or build the quote manually.` ([snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-78-then-ai-started.yml)); `Could not store file: Could not connect to the endpoint URL` ([upload response](../../reports/qa/2026-12-25T00-05-02/evidence/photo-upload-response.txt)) | Lead `799214CD` and job details reached staff. AI fail-open messaging is accurate. Photo selection raised an uncaught `removeChild` browser error and upload returned 503 while local object storage was down. No point-of-use third-party AI notice was present in the full intake snapshot. AI refine/manual-line preservation was unverified because no draft was produced. The customer request still said `1 quote generating` after failure ([step 102](../../reports/qa/2026-12-25T00-05-02/evidence/step-102-then-ipad-customer.yml)). |
+| E04 Customer code/magic link | **FAIL** | `[POST] http://localhost:8000/customer/auth/magic => [200] OK` ([clean replay requests](../../reports/qa/2026-12-25T00-05-02/evidence/magic-replay-requests.txt)) | Code lookup, password registration, Mailpit delivery and first consumption pass. The same consumed token succeeded again in a separate clean browser and rendered the customer Quotes page ([step 61](../../reports/qa/2026-12-25T00-05-02/evidence/step-61-then-magic-replay-clean.yml)); expected single-use rejection/resend did not occur. |
+| E05 Quote acceptance | **PASS** | `Accepted` ([customer snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-87-then-quote-accepted.yml)); `2026-12-29, 09:00 – 13:00` ([job snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-90-then-booking-confirmed.yml)); `"linkedCount":1` ([API output](../../reports/qa/2026-12-25T00-05-02/evidence/quote-job-count.txt)); `1 booking` ([calendar snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-94-then-calendar-29.yml)) | Manual £600 quote used because no LLM draft was available. Staff/customer totals agree. Ranked dates `2026-12-29, 2026-12-30` persisted; first choice became the confirmed four-hour job. Exactly one linked job appears. Mailpit records quote, acceptance, booking and invoice emails, including `Date Tuesday 29 December 2026 Time 09:00 - 13:00` ([email evidence](../../reports/qa/2026-12-25T00-05-02/evidence/my-customer-emails.json)). This is a local web pass, not a TestFlight or live-AI pass. |
+| E06 Invoice + Stripe test payment | **FAIL** | `[GET] http://localhost:8000/customer/invoices/b9ef3d1d-0a2f-46aa-ae6e-d9d43a8c86e4 => [401] Unauthorized` ([requests](../../reports/qa/2026-12-25T00-05-02/evidence/invoice-detail-requests.txt)) | Job-linked `INV-001` mirrored the £600 quote and the customer portal showed the correct bank-transfer reference. Staff invoice detail stayed blank and incorrectly called the customer endpoint with a staff session ([blank screenshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-97-then-invoice-created.png)). Stripe test card/webhook and deposit steps were not run. No live card was used. |
+| E07 Trial extension/expiry email → Paddle | **BLOCKED** | `14 passed, 1 warning in 7.20s` ([pytest output](../../reports/qa/2026-12-25T00-05-02/evidence/trial-tests.txt)) | Trial creation, three-sent-AI-quote extension, expiry state and access gates pass integration tests. Head `90e59d0` now contains trial-expiry email code, but no controlled scheduler/email delivery run was performed. Paddle sandbox checkout/reactivation requires provider configuration. |
+| E08 IAP subscribe/restore/cancel | **BLOCKED** | `mobile/app/(trade)/billing.tsx` declares `no purchase surface in-app`; `mobile/src/api/billing.ts` describes web-managed subscriptions | StoreKit/IAP purchase, restore, cancel and Apple server entitlement are absent. Apple sandbox owner/device and Paddle multiplatform verification were not available. |
+| E09 Account deletion | **BLOCKED** | `7 passed in 4.04s` ([offboarding pytest output](../../reports/qa/2026-12-25T00-05-02/evidence/offboarding-tests.txt)) | API offboarding integration tests pass. Settings ends at `Log out` with no `Delete account` control ([snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-40-when-settings.yml)), so the in-app flow remains unexecutable. Disposable-tenant owner/provider reconciliation is not signed off. |
+| E10 Final clean-session smoke | **BLOCKED** | `QA Launch Electrical 000502` ([iPad staff snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-101-then-ipad-staff.yml)); `Consumer unit` ([iPad customer snapshot](../../reports/qa/2026-12-25T00-05-02/evidence/step-102-then-ipad-customer.yml)) | Fresh staff/customer sessions and 390px/1024px web layouts render core data. Physical TestFlight reinstall, stale Keychain, IAP restore, native denied permissions, offline/error behaviour and APNs checks remain unexecuted; earlier E01–E06 failures also block final sign-off. |
+
+### Newly observed failures and blockers
+
+1. **Mid-signup persistence:** reload after Account returned to Welcome, discarded entered values, and the credentials could not sign in because tenant provisioning happens at Review.
+2. **Magic-link replay:** two independent clean browser sessions exchanged the same token successfully (`200` each), contradicting the single-use requirement.
+3. **Photo pipeline:** Expo web selection raised `Failed to execute 'removeChild' on 'Node'`; the staged upload returned 503 while local RustFS/MinIO was unavailable. The request could continue despite `Consumer unit photo required` copy.
+4. **AI state/disclosure:** the intake lacked a point-of-use third-party AI notice; after generation failure, staff saw the correct failure banner but the customer request still said `1 quote generating`.
+5. **Staff invoice detail:** blank screen plus 401 from `/customer/invoices/{id}` under a valid staff session.
+6. **Invoice-create deep link:** `/invoice/new?jobId=…` emitted a React render-time navigation warning and did not render the form. The API creation path succeeded with required `contact_id` + `job_id`.
+7. **Portal analytics:** authenticated portal quote detail emitted `POST /analytics/events => 403 Forbidden` while the quote itself loaded with 200.
+8. **Local full-stack build:** `docker compose up -d` failed because `web/app/package.json` requests Vite `^7.3.7` but `pnpm-lock.yaml` records `^7.2.4`; frozen-lockfile installation rejected it.
+9. **Local object storage:** existing `mtp_minio` (RustFS) repeatedly logged `[FATAL] Server runtime failed: File access denied`; this is a local infrastructure blocker contributing to the photo 503.
+10. **Local magic-link harness:** Vite dev and preview both proxied `/auth/magic` to FastAPI, producing a JSON 404. Serving the production-built SPA with a plain static SPA server allowed the real browser flow to run; this was a test-harness workaround, not a product-code change.
+
+### Owner/provider/legal gates still BLOCKED
+
+| Gate | Why it remains blocked |
+|---|---|
+| Real-card payment against live Stripe keys | No live key, real card, or owner/provider verification was used. Even the Stripe test-mode payment remains unexecuted. |
+| Live SMS delivery to a real handset | No provisioned SMS Works delivery and physical handset verification occurred. |
+| Background push on a physical device | No TestFlight/APNs physical-device run occurred. |
+| Legal pages with final owner details and solicitor approval | [Production Terms](https://www.mytradeportal.co.uk/terms) still says `The approved Terms of Service are pending publication.` [Privacy](https://www.mytradeportal.co.uk/privacy) exists, but final legal/company/contact approval is not evidenced. |
+| App Store submission/approval | No owner submission or Apple approval occurred. Review estate, final binary metadata, screenshots, declarations and IAP also remain open. |
+
+### Verification audit
+
+The run metadata was reopened and audited programmatically. All **15 passed Then steps** have existing on-disk evidence containing the exact quoted text; there are **0 violations and 0 downgrades**. Grouped step totals are **23 passed / 6 failed / 2 unverified / 10 skipped** across 41 steps. `BLOCKED` in this matrix covers the four scenarios whose remaining work is dominated by provider/device prerequisites; no owner-only gate is marked passed from code completion or green tests.
