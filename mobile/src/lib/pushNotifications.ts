@@ -84,8 +84,8 @@ async function reportDiagnostic(message: string, context: Record<string, unknown
 }
 
 /**
- * On first launch after login, request notification + location permissions
- * (once per install). On every call — including later launches — register the
+ * On first launch after login, request notification permissions once per
+ * install. On every call — including later launches — register the
  * Expo push token with the backend whenever notification permission is
  * granted, so a registration that previously failed is retried.
  * Safe to call on every screen mount.
@@ -95,17 +95,11 @@ export async function requestFirstLaunchPermissions(role: "trade" | "customer"):
   try {
     const prompted = await getFlag(PROMPTED_KEY);
 
-    const [Notifications, Location] = await Promise.all([
-      import("expo-notifications"),
-      import("expo-location"),
-    ]);
+    const Notifications = await import("expo-notifications");
 
     if (!prompted) {
       await Notifications.requestPermissionsAsync().catch((err) => {
         console.log("Notification permission request failed:", err);
-      });
-      await Location.requestForegroundPermissionsAsync().catch((err) => {
-        console.log("Location permission request failed:", err);
       });
 
       await setFlag(PROMPTED_KEY, "1");
