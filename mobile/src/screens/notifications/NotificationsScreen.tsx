@@ -48,8 +48,8 @@ export function NotificationsScreen({ role, onBack }: NotificationsScreenProps) 
     if (!notification.readAt) {
       markRead.mutate(notification.id);
     }
-    // Unresolvable targets (e.g. quote_failed, customer invoices) navigate
-    // nowhere — the row just marks read instead of erroring.
+    // Unresolvable targets navigate nowhere — the row just marks read instead
+    // of erroring.
     const target = routeForNotificationLink(role, notification.link, notification.type);
     if (target) {
       router.push(target as never);

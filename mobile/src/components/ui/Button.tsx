@@ -33,7 +33,7 @@ export function Button({
   const containerStyle: ViewStyle = {
     backgroundColor,
     borderColor,
-    borderWidth: variant === "outline" ? 1 : 0,
+    borderWidth: 1,
     borderRadius: radii.lg,
     paddingHorizontal,
     paddingVertical,

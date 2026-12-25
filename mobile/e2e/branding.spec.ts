@@ -70,4 +70,37 @@ test.describe.serial("R — Review URL capture & share", () => {
     // on web — the button's enabled state encodes the URL is ready).
     await expect(page.locator('[data-testid="qr-share-link"]')).toBeEnabled();
   });
+
+  test("subdomain field detects duplicates and saves an available address", async ({ page }) => {
+    const duplicate = await createTestTenant("branding-duplicate");
+    await loginAsTradeOwner(page, tenant);
+    await tap(page, "dashboard-more");
+    await waitText(page, "Customer code");
+    await tapText(page, "Business profile & branding");
+    await waitText(page, "Branding");
+
+    await fill(page, "branding-subdomain", duplicate.slug.toUpperCase());
+    await waitText(page, "This subdomain is already in use");
+    await expect(page.locator('[data-testid="branding-save"]')).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    const friendly = `friendly-${Date.now()}`;
+    await fill(page, "branding-subdomain", friendly);
+    await waitText(page, "This subdomain is available");
+    await expect(page.locator('[data-testid="branding-save"]')).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    await tap(page, "branding-save");
+    await waitText(page, "Customer code", 30_000);
+
+    const me = (await api(tenant, "/tenants/me")) as { slug: string };
+    expect(me.slug).toBe(friendly);
+    const config = (await api(tenant, `/businesses/${friendly}/public-config`, {
+      auth: false,
+    })) as { slug: string };
+    expect(config.slug).toBe(friendly);
+  });
 });

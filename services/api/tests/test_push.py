@@ -377,7 +377,8 @@ async def test_notify_quote_failed_sends_push(
     await _seed_push_token(db, tenant_id, "staff", uuid4(), "ExponentPushToken[staff1]")
     calls = _stub_expo(monkeypatch, _FakeExpoResponse(payload={"data": [{"status": "ok"}]}))
 
-    await _notify_quote_failed(db, tenant_id)
+    quote_id = uuid4()
+    await _notify_quote_failed(db, tenant_id, quote_id)
     await db.flush()
 
     assert len(calls) == 1
@@ -385,7 +386,8 @@ async def test_notify_quote_failed_sends_push(
     assert message["to"] == "ExponentPushToken[staff1]"
     assert message["title"] == "Quote generation failed"
     assert message["data"]["type"] == "quote_failed"
-    assert message["data"]["id"] == ""
+    assert message["data"]["id"] == str(quote_id)
+    assert message["data"]["link"] == f"/quotes/{quote_id}"
     assert message["sound"] == "default"
 
     row = await db.scalar(
@@ -394,7 +396,7 @@ async def test_notify_quote_failed_sends_push(
         )
     )
     assert row is not None
-    assert row.link is None
+    assert row.link == f"/quotes/{quote_id}"
 
 
 async def test_send_expo_push_schedules_receipt_check_for_ok_tickets(

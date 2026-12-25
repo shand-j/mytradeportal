@@ -17,7 +17,7 @@ import { PayShell } from '../portal/pay/PayShell'
 export default function PayInvoice() {
   const [searchParams] = useSearchParams()
   const hasIntentParams = Boolean(searchParams.get('pi') && searchParams.get('cs'))
-  // A bare /pay/:token link (no PaymentIntent params) is not invalid — fall
+  // A bare /pay/:token link (no PaymentIntent params) is not invalid - fall
   // back to the invoice view: summary, paid state, and the bank-transfer /
   // pay-link block, with card payment only once the intent params are present.
   if (!hasIntentParams) return <ViewInvoice />
@@ -25,7 +25,7 @@ export default function PayInvoice() {
 }
 
 function PayInvoiceCard() {
-  usePageMeta('Pay your invoice — My Trade Portal', 'Pay the invoice your electrician sent you, securely by card.')
+  usePageMeta('Pay your invoice - My Trade Portal', 'Pay the invoice your electrician sent you, securely by card.')
   useNoIndex()
   const { token = '' } = useParams()
   const [searchParams] = useSearchParams()
@@ -77,7 +77,7 @@ function PayInvoiceCard() {
           <PayShell {...shellProps}>
             <div className="mt-[var(--space-lg)]" role="alert">
               <p className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-4 text-[14px] leading-relaxed">
-                Card payments aren't available right now — please try again later or contact{' '}
+                Card payments aren't available right now - please try again later or contact{' '}
                 {doc.tenant.name} directly.
               </p>
             </div>
@@ -90,7 +90,7 @@ function PayInvoiceCard() {
               className="mt-[var(--space-lg)] border-2 border-[var(--ink)] p-4 text-[14px] font-semibold leading-relaxed text-white"
               style={{ backgroundColor: 'var(--brand)' }}
             >
-              Thank you — your payment is being confirmed. This page will show the invoice as
+              Thank you - your payment is being confirmed. This page will show the invoice as
               paid shortly.
             </p>
             <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
@@ -106,7 +106,7 @@ function PayInvoiceCard() {
               className="mt-[var(--space-lg)] border-2 border-[var(--ink)] p-4 text-[14px] font-semibold leading-relaxed text-white"
               style={{ backgroundColor: 'var(--brand)' }}
             >
-              This invoice is already paid — thank you.
+              This invoice is already paid - thank you.
             </p>
             <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
               <Link to={`/invoice/${token}`} className="link-arrow">

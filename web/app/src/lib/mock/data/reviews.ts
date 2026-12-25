@@ -17,7 +17,7 @@ export const mockReviews: Review[] = [
     platform: 'google', rating: 4,
     reviewText: 'Great boiler installation work. Slight delay on the first day but Mike communicated well and the final result is excellent. Boiler working perfectly.',
     reviewerName: 'James Brown', responded: true,
-    responseText: 'Thanks James! Apologies for the slight delay on day one — supply chain issues. Glad the boiler is keeping you warm!',
+    responseText: 'Thanks James! Apologies for the slight delay on day one - supply chain issues. Glad the boiler is keeping you warm!',
     respondedAt: '2025-06-13T10:00:00Z', reviewDate: '2025-06-12',
   },
   {
@@ -30,7 +30,7 @@ export const mockReviews: Review[] = [
   {
     id: 'rev-004', customerId: 'cust-006', customer: getCustomer('cust-006'),
     platform: 'google', rating: 5,
-    reviewText: 'Best plumber in South London without a doubt! Mike has done multiple jobs for us over the years — always reliable, fairly priced, and top quality work. Cannot recommend highly enough.',
+    reviewText: 'Best plumber in South London without a doubt! Mike has done multiple jobs for us over the years - always reliable, fairly priced, and top quality work. Cannot recommend highly enough.',
     reviewerName: 'Tom Harris', responded: true,
     responseText: 'Tom, you are too kind! Always a pleasure helping you out. Thanks for being such a loyal customer.',
     respondedAt: '2025-06-06T09:00:00Z', reviewDate: '2025-06-05',

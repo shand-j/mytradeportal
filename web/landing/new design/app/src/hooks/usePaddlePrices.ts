@@ -28,7 +28,7 @@ const lineItems = getLineItems()
 /**
  * Fetches formatted price amounts (per price ID) from Paddle PricePreview,
  * localised to the visitor's country. Tolerates unconfigured price IDs and
- * fetch failure — `prices` simply stays empty and `loading` becomes false.
+ * fetch failure - `prices` simply stays empty and `loading` becomes false.
  */
 export function usePaddlePrices(
   paddle: Paddle | undefined,

@@ -1,5 +1,6 @@
 """Tenant management endpoints."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID, uuid4
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, U
 from mtp_shared import get_settings
 from pydantic import EmailStr
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import paddle_client, stripe_client
@@ -43,6 +45,7 @@ from app.schemas import (
     TenantOffboardRead,
     TenantOffboardRequest,
     TenantRead,
+    TenantSlugAvailabilityRead,
     TenantUpdate,
     UserRead,
 )
@@ -78,6 +81,20 @@ RESERVED_SLUGS = frozenset(
         "pay",
     }
 )
+
+_SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def _normalise_slug(value: str) -> tuple[str, str | None]:
+    slug = value.strip().lower()
+    if len(slug) < 2 or not _SLUG_RE.fullmatch(slug):
+        return (
+            slug,
+            "Use 2-63 lowercase letters, numbers or hyphens, starting and ending with a letter or number",
+        )
+    if slug in RESERVED_SLUGS:
+        return slug, "This subdomain is reserved"
+    return slug, None
 
 
 def _require_setup_token(provided: str | None) -> None:
@@ -125,11 +142,10 @@ async def create_tenant(
     so a fresh tenant is immediately able to log in.
     """
     _require_setup_token(x_setup_token)
-    if data.slug.lower() in RESERVED_SLUGS:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Slug '{data.slug}' is reserved and cannot be used for a business",
-        )
+    slug, slug_error = _normalise_slug(data.slug)
+    if slug_error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=slug_error)
+    data.slug = slug
     existing = await db.execute(select(Tenant).where(Tenant.slug == data.slug))
     if existing.scalar_one_or_none() is not None:
         raise HTTPException(
@@ -262,6 +278,32 @@ async def check_email_availability(
     return EmailAvailabilityRead(email=str(email), available=existing_user is None)
 
 
+@router.get("/slug-availability")
+@limiter.limit("30/minute")
+async def check_slug_availability(
+    request: Request,
+    slug: Annotated[str, Query()],
+    current_user: ActiveUserDep,
+    db: DbDep,
+) -> TenantSlugAvailabilityRead:
+    """Return whether the current staff user's tenant can use this subdomain."""
+    normalised, error = _normalise_slug(slug)
+    if error:
+        return TenantSlugAvailabilityRead(slug=normalised, available=False, reason=error)
+    await bypass_rls_for_transaction(db)
+    existing = await db.scalar(
+        select(Tenant.id).where(
+            func.lower(Tenant.slug) == normalised,
+            Tenant.id != current_user.tenant_id,
+        )
+    )
+    return TenantSlugAvailabilityRead(
+        slug=normalised,
+        available=existing is None,
+        reason="This subdomain is already in use" if existing is not None else None,
+    )
+
+
 @router.get("/me")
 async def get_current_tenant(tenant: TenantDep) -> TenantRead:
     """Return the tenant identified by the X-Tenant-ID header."""
@@ -271,6 +313,7 @@ async def get_current_tenant(tenant: TenantDep) -> TenantRead:
 @router.patch("/me")
 async def update_current_tenant(
     data: TenantUpdate,
+    request: Request,
     tenant: TenantDep,
     current_user: ActiveUserDep,
     db: DbDep,
@@ -283,6 +326,30 @@ async def update_current_tenant(
         )
 
     update_data = data.model_dump(exclude_unset=True, by_alias=False)
+
+    slug_update = update_data.pop("slug", None)
+    if slug_update is not None:
+        if current_user.role != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the business admin can change the subdomain",
+            )
+        normalised, slug_error = _normalise_slug(slug_update)
+        if slug_error:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=slug_error)
+        if normalised != tenant.slug:
+            await bypass_rls_for_transaction(db)
+            duplicate = await db.scalar(
+                select(Tenant.id).where(func.lower(Tenant.slug) == normalised)
+            )
+            if duplicate is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This subdomain is already in use",
+                )
+            tenant.slug = normalised
+            if (tenant.settings or {}).get("logo_key"):
+                update_data["logo_url"] = _logo_public_url(request, normalised, uuid4().hex)
 
     # Flatten top-level settings fields into the JSONB settings dict.
     settings_fields = {
@@ -322,7 +389,14 @@ async def update_current_tenant(
     if "name" in update_data:
         tenant.name = update_data.pop("name")
 
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This subdomain is already in use",
+        ) from exc
     await write_audit_log(
         db,
         tenant_id=tenant.id,
@@ -348,8 +422,8 @@ _LOGO_CONTENT_TYPES = {
 }
 
 
-def _logo_public_url(request: Request, slug: str) -> str:
-    """Absolute URL of the public logo route, for embedding in settings.
+def _logo_public_url(request: Request, slug: str, version: str) -> str:
+    """Absolute, per-upload-versioned URL of the public logo route.
 
     Portal/landing pages and the app render ``logo_url`` as an ``<img>`` src
     from origins other than the API's, so a relative path would not resolve.
@@ -360,7 +434,7 @@ def _logo_public_url(request: Request, slug: str) -> str:
     from app.config import PUBLIC_API_BASE_URL
 
     base = (PUBLIC_API_BASE_URL or str(request.base_url)).rstrip("/")
-    return f"{base}/businesses/{slug}/logo"
+    return f"{base}/businesses/{slug}/logo?v={version}"
 
 
 def _store_logo(tenant_id: UUID, content_type: str, content: bytes) -> str:
@@ -443,7 +517,7 @@ async def upload_current_tenant_logo(
     tenant.settings = {
         **(tenant.settings or {}),
         "logo_key": key,
-        "logo_url": _logo_public_url(request, tenant.slug),
+        "logo_url": _logo_public_url(request, tenant.slug, uuid4().hex),
     }
     await db.commit()
     await db.refresh(tenant)

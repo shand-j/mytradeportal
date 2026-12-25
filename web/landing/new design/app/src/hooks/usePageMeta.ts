@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 /**
  * Sets document.title and the meta[name="description"] tag for the current
- * page. Restores nothing on unmount — every routed page sets its own.
+ * page. Restores nothing on unmount - every routed page sets its own.
  */
 export function usePageMeta(title: string, description: string) {
   useEffect(() => {

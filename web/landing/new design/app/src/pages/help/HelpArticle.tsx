@@ -11,7 +11,7 @@ export default function HelpArticle() {
   const article = slug ? getArticleBySlug(slug) : undefined
 
   usePageMeta(
-    article ? `${article.title} — My Trade Portal help` : 'Help & guides — My Trade Portal',
+    article ? `${article.title} - My Trade Portal help` : 'Help & guides - My Trade Portal',
     article
       ? article.summary
       : 'Plain-English guides for electricians using My Trade Portal, and for their customers.',
@@ -84,7 +84,7 @@ export default function HelpArticle() {
             </p>
             <p className="mt-[var(--space-xs)] max-w-[46ch] text-[14.5px] leading-[1.6] text-[var(--muted)]">
               Reply to any email we’ve sent you, or use the message thread in the
-              app — a real person reads it.
+              app - a real person reads it.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-[var(--space-sm)]">

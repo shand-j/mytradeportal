@@ -57,7 +57,8 @@ async def test_logo_upload_sets_settings_and_serves_publicly(
         assert data["logoUrl"]
         slug = data["slug"]
         logo_url = data["logoUrl"]
-        assert logo_url.endswith(f"/businesses/{slug}/logo")
+        assert logo_url.split("?")[0].endswith(f"/businesses/{slug}/logo")
+        assert "?v=" in logo_url
         # Absolute URL: portal/landing pages render it from other origins.
         assert logo_url.startswith("http")
 
@@ -142,6 +143,7 @@ async def test_logo_reupload_replaces_object(admin_client: AsyncClient) -> None:
             "/tenants/me/logo", files={"file": ("logo.jpg", b"jpeg-bytes", "image/jpeg")}
         )
         assert second.status_code == 200
+        assert second.json()["logoUrl"] != first.json()["logoUrl"]
         # The previous object is deleted so storage does not accumulate orphans.
         fake.delete_object.assert_called_once()
         assert len(store) == 1

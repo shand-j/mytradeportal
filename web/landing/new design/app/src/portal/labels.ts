@@ -3,7 +3,7 @@
  *
  * The API exposes raw enum keys (e.g. `consumer_unit`, and older tenants may
  * carry the SHOUTY_CASE form `CONSUMER_UNIT`). Never render those to
- * customers — map them through here. Labels mirror the mobile app's intake
+ * customers - map them through here. Labels mirror the mobile app's intake
  * option sets (`mobile/src/screens/onboarding/steps/ServicesStep.tsx`).
  */
 

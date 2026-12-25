@@ -74,7 +74,7 @@ function AcceptPanel({
       )
       onDone(updated)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+      setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
       setSubmitting(false)
     }
   }
@@ -83,7 +83,7 @@ function AcceptPanel({
     <div className="mt-[var(--space-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-5">
       <p className="text-[14px] font-semibold">Accept this quote</p>
       <p className="mt-1 text-[13px] leading-relaxed text-[var(--muted)]">
-        Optionally suggest the dates that suit you — your electrician will confirm the visit.
+        Optionally suggest the dates that suit you - your electrician will confirm the visit.
       </p>
       <div className="mt-[var(--space-sm)] flex flex-wrap items-center gap-2">
         {dates.map((date) => (
@@ -181,7 +181,7 @@ function DiscussPanel({ quote }: { quote: CustomerQuote }) {
   if (!quote.quote_request_id) {
     return (
       <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
-        Chat isn't available on this quote — please call or email instead.
+        Chat isn't available on this quote - please call or email instead.
       </p>
     )
   }
@@ -201,7 +201,7 @@ function DiscussPanel({ quote }: { quote: CustomerQuote }) {
         onSend={async (body) => {
           if (!quote.quote_request_id) return {}
           await postCommunication(slug, quote.quote_request_id, body)
-          // No synchronous reply on this channel — the team answers
+          // No synchronous reply on this channel - the team answers
           // asynchronously; refresh picks new messages up.
           load()
           return {}
@@ -236,7 +236,7 @@ function QuoteDetail({ id }: { id: string }) {
       })
       .catch((err) => {
         if (cancelled || err instanceof SessionExpiredError) return
-        setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+        setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
         setStatus('error')
       })
     return () => {
@@ -271,7 +271,7 @@ function QuoteDetail({ id }: { id: string }) {
       setQuote(updated)
       setPanel('none')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+      setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
     } finally {
       setActionPending(false)
     }
@@ -302,7 +302,7 @@ function QuoteDetail({ id }: { id: string }) {
 
         {quote.status === 'approved' && (
           <p className="mt-[var(--space-md)] border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-white" role="status">
-            Booking request sent — {config.name} will confirm your visit.
+            Booking request sent - {config.name} will confirm your visit.
           </p>
         )}
         {quote.status === 'rejected' && (
@@ -422,7 +422,22 @@ function QuoteDetail({ id }: { id: string }) {
             </button>
           </div>
         )}
-        {panel === 'discuss' && <DiscussPanel quote={quote} />}
+        {panel === 'discuss' && (
+          <div className="mt-[var(--space-md)]">
+            <a
+              href="https://calendly.com/mytradeportal/30min"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="chip chip--fill justify-center"
+            >
+              Book a 30-minute call
+            </a>
+            <p className="mt-2 text-[12.5px] text-[var(--muted)]">
+              Prefer to talk it through? Book a call with Calendly, or leave a message below.
+            </p>
+            <DiscussPanel quote={quote} />
+          </div>
+        )}
 
         <div className="mt-[var(--space-xl)] flex flex-wrap gap-2 border-t-2 border-[var(--rule)] pt-[var(--space-lg)]">
           {config.phone && (
@@ -432,7 +447,7 @@ function QuoteDetail({ id }: { id: string }) {
           )}
           {config.reply_email && (
             <a
-              href={`mailto:${config.reply_email}?subject=${encodeURIComponent(`Re: your quote — ${quote.title}`)}`}
+              href={`mailto:${config.reply_email}?subject=${encodeURIComponent(`Re: your quote - ${quote.title}`)}`}
               className="chip justify-center"
             >
               Email us
@@ -447,7 +462,7 @@ function QuoteDetail({ id }: { id: string }) {
 export default function PortalQuoteDetail() {
   const { config } = usePortal()
   const { id = '' } = useParams()
-  usePageMeta(`Your quote — ${config.name}`, `Quote from ${config.name}.`)
+  usePageMeta(`Your quote - ${config.name}`, `Quote from ${config.name}.`)
   return (
     <PortalShell>
       <p className="mb-[var(--space-sm)] text-[13px]">

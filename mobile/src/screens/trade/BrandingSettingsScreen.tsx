@@ -9,6 +9,7 @@ import { Header } from "../../components/ui/Header";
 import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
 import {
+  checkTenantSlugAvailability,
   fetchCurrentTenant,
   removeTenantLogo,
   updateCurrentTenant,
@@ -74,6 +75,11 @@ export function BrandingSettingsScreen({ onClose }: BrandingSettingsScreenProps)
   const [error, setError] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
+  const [subdomain, setSubdomain] = useState("");
+  const [slugStatus, setSlugStatus] = useState<{
+    state: "idle" | "checking" | "available" | "unavailable";
+    message: string | null;
+  }>({ state: "idle", message: null });
 
   const pickLogo = async () => {
     setLogoError(null);
@@ -146,7 +152,38 @@ export function BrandingSettingsScreen({ onClose }: BrandingSettingsScreenProps)
     setPrimaryColor((prev) => prev || tenant.primaryColor || "");
     setHexInput((prev) => prev || (tenant.primaryColor ?? "").toUpperCase());
     setReviewUrl((prev) => prev || tenant.reviewUrl || "");
+    setSubdomain((prev) => prev || tenant.slug || "");
   }, [tenant]);
+
+  useEffect(() => {
+    const value = subdomain.trim().toLowerCase();
+    if (!value || !tenant || value === tenant.slug) {
+      setSlugStatus({ state: "idle", message: null });
+      return;
+    }
+
+    const controller = new AbortController();
+    setSlugStatus({ state: "checking", message: "Checking availability…" });
+    const timer = setTimeout(async () => {
+      try {
+        const result = await checkTenantSlugAvailability(value, controller.signal);
+        setSlugStatus({
+          state: result.available ? "available" : "unavailable",
+          message: result.available ? "This subdomain is available" : result.reason,
+        });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setSlugStatus({
+          state: "unavailable",
+          message: err instanceof Error ? err.message : "Couldn't check this subdomain. Try again.",
+        });
+      }
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [subdomain, tenant?.slug]);
 
   const saveMutation = useMutation({
     mutationFn: updateCurrentTenant,
@@ -159,6 +196,9 @@ export function BrandingSettingsScreen({ onClose }: BrandingSettingsScreenProps)
       if (err instanceof NetworkError) {
         setError("Can't reach the server. Check your connection and try again.");
       } else if (err instanceof ApiError) {
+        if (err.status === 409) {
+          setSlugStatus({ state: "unavailable", message: err.detail });
+        }
         setError(err.detail);
       } else {
         setError("Couldn't save branding. Please try again.");
@@ -171,6 +211,7 @@ export function BrandingSettingsScreen({ onClose }: BrandingSettingsScreenProps)
     if (hexError) return;
     saveMutation.mutate({
       name: name.trim() || undefined,
+      slug: subdomain.trim().toLowerCase() || undefined,
       phone: phone.trim() || undefined,
       address: address.trim() || undefined,
       primaryColor: primaryColor || undefined,
@@ -191,6 +232,33 @@ export function BrandingSettingsScreen({ onClose }: BrandingSettingsScreenProps)
       >
         <View className="rounded-2xl bg-slate-100 p-4 gap-3">
           <FormField label="Business name" value={name} onChangeText={setName} placeholder="Business name" />
+          <FormField
+            testID="branding-subdomain"
+            label="Customer portal subdomain"
+            value={subdomain}
+            onChangeText={(value) => setSubdomain(value.toLowerCase())}
+            placeholder="your-business"
+            autoCapitalize="none"
+          />
+          <Text variant="caption" color="secondary">
+            {subdomain.trim()
+              ? `https://${subdomain.trim().toLowerCase()}.mytradeportal.co.uk`
+              : "Choose the address your customers will use."}
+          </Text>
+          {slugStatus.message && (
+            <Text
+              testID="branding-subdomain-status"
+              variant="caption"
+              color={slugStatus.state === "unavailable" ? "warning" : "secondary"}
+            >
+              {slugStatus.message}
+            </Text>
+          )}
+          {tenant && subdomain.trim().toLowerCase() !== tenant.slug && (
+            <Text variant="caption" color="warning">
+              Changing this address will stop previously shared portal links from working.
+            </Text>
+          )}
           <FormField
             label="Contact phone"
             value={phone}
@@ -330,7 +398,11 @@ export function BrandingSettingsScreen({ onClose }: BrandingSettingsScreenProps)
         <Button
           testID="branding-save"
           title={saveMutation.isPending ? "Saving…" : "Save branding"}
-          disabled={saveMutation.isPending}
+          disabled={
+            saveMutation.isPending ||
+            slugStatus.state === "checking" ||
+            slugStatus.state === "unavailable"
+          }
           onPress={save}
         />
       </View>

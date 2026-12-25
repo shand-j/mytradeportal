@@ -92,81 +92,114 @@ export function SettingsScreen() {
 
   const sections = [
     {
-      title: "Revenue & costs",
-      subtitle: "Paid revenue, outstanding, profit",
-      onPress: () => router.push("/(trade)/analytics"),
+      title: "Workspace",
+      items: [
+        {
+          title: "Customers",
+          subtitle: "Customer records and contact details",
+          onPress: () => router.push("/(trade)/customers"),
+        },
+        {
+          title: "Messages",
+          subtitle: "Customer conversations",
+          onPress: () => router.push("/(trade)/inbox"),
+        },
+        {
+          title: "Share your booking page",
+          subtitle: "QR code + link for customers",
+          onPress: () => setShowQrSheet(true),
+        },
+      ],
     },
     {
-      title: "Invoices",
-      subtitle: "Raise, track & mark paid",
-      onPress: () => router.push("/(trade)/invoices"),
-    },
-    // Business profile and Branding share the same underlying edit screen for
-    // beta.
-    {
-      title: "Business profile & branding",
-      subtitle: business?.name ?? "Name, logo, colour, quote PDF",
-      onPress: () => router.push("/(trade)/branding"),
-    },
-    {
-      title: "Team",
-      subtitle: "Invite users, see pending invites",
-      onPress: () => router.push("/(trade)/team"),
-    },
-    {
-      title: "Payment details",
-      subtitle: "Bank transfer details shown on invoices",
-      onPress: () => router.push("/(trade)/payment-details"),
+      title: "Business",
+      items: [
+        {
+          title: "Revenue & costs",
+          subtitle: "Paid revenue, outstanding, profit",
+          onPress: () => router.push("/(trade)/analytics"),
+        },
+        {
+          title: "Business profile & branding",
+          subtitle: business?.name ?? "Name, logo, colour, quote PDF",
+          onPress: () => router.push("/(trade)/branding"),
+        },
+        {
+          title: "Team",
+          subtitle: "Invite users, see pending invites",
+          onPress: () => router.push("/(trade)/team"),
+        },
+      ],
     },
     {
-      title: "Payments",
-      subtitle: "Card payments via Stripe, payouts",
-      onPress: () => router.push("/(trade)/payments"),
+      title: "Money",
+      items: [
+        {
+          title: "Invoices",
+          subtitle: "Raise, track & mark paid",
+          onPress: () => router.push("/(trade)/invoices"),
+        },
+        {
+          title: "Payment details",
+          subtitle: "Bank transfer details shown on invoices",
+          onPress: () => router.push("/(trade)/payment-details"),
+        },
+        {
+          title: "Payments",
+          subtitle: "Card payments via Stripe, payouts",
+          onPress: () => router.push("/(trade)/payments"),
+        },
+        {
+          title: "Accounting",
+          subtitle: "Xero & QuickBooks connections",
+          onPress: () => router.push("/(trade)/accounting"),
+        },
+      ],
     },
     {
-      title: "Follow-up settings",
-      subtitle: "Reminders, quote rounding, AI quote style",
-      onPress: () => router.push("/(trade)/follow-ups"),
-    },
-    {
-      title: "Working hours",
-      subtitle: "Working day times & days for scheduling",
-      onPress: () => router.push("/(trade)/working-hours"),
-    },
-    {
-      title: "Share your booking page",
-      subtitle: "QR code + link for customers",
-      onPress: () => setShowQrSheet(true),
-    },
-    {
-      title: "Help & guides",
-      subtitle: "Step-by-step guides for every feature",
-      onPress: () => void openInAppBrowser(config.helpUrl),
-    },
-    {
-      title: "Terms of Service",
-      subtitle: "Platform terms",
-      onPress: () => void openInAppBrowser(config.termsUrl),
-    },
-    {
-      title: "Privacy notice",
-      subtitle: "How My Trade Portal handles data",
-      onPress: () => void openInAppBrowser(config.privacyUrl),
-    },
-    {
-      title: "Fair-use policy",
-      subtitle: "AI and platform fair-use terms",
-      onPress: () => void openInAppBrowser(config.fairUseUrl),
+      title: "Preferences & support",
+      items: [
+        {
+          title: "Follow-up settings",
+          subtitle: "Reminders, quote rounding, AI quote style",
+          onPress: () => router.push("/(trade)/follow-ups"),
+        },
+        {
+          title: "Working hours",
+          subtitle: "Working day times & days for scheduling",
+          onPress: () => router.push("/(trade)/working-hours"),
+        },
+        {
+          title: "Help & guides",
+          subtitle: "Step-by-step guides for every feature",
+          onPress: () => void openInAppBrowser(config.helpUrl),
+        },
+        {
+          title: "Terms of Service",
+          subtitle: "Platform terms",
+          onPress: () => void openInAppBrowser(config.termsUrl),
+        },
+        {
+          title: "Privacy notice",
+          subtitle: "How My Trade Portal handles data",
+          onPress: () => void openInAppBrowser(config.privacyUrl),
+        },
+        {
+          title: "Fair-use policy",
+          subtitle: "AI and platform fair-use terms",
+          onPress: () => void openInAppBrowser(config.fairUseUrl),
+        },
+      ],
     },
   ];
 
   return (
     <Screen>
-      <Header title="Settings" onBack={() => router.back()} />
+      <Header title="More" />
 
       <ScrollView className="flex-1" contentContainerClassName="gap-4 pb-4">
         <Text variant="body" color="secondary">
-          Business profile, branding, pricing, and team.
+          Customers, messages, business tools, and settings in one place.
         </Text>
 
         <View className="rounded-2xl bg-slate-100 p-4 gap-2">
@@ -201,23 +234,31 @@ export function SettingsScreen() {
 
         <SubscriptionSection />
 
-        <View className="rounded-2xl bg-slate-100 p-4 gap-3">
-          <Text variant="body" weight="semibold">
-            Settings
-          </Text>
-          {sections.map((section, index) => (
-            <Pressable key={section.title} onPress={section.onPress}>
-              <View className={`py-3 ${index !== sections.length - 1 ? "border-b border-slate-200" : ""}`}>
-                <Text variant="body" weight="semibold">
-                  {section.title}
-                </Text>
-                <Text variant="caption" color="secondary">
-                  {section.subtitle}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
-        </View>
+        {sections.map((group) => (
+          <View key={group.title} className="rounded-2xl bg-slate-100 p-4 gap-3">
+            <Text variant="body" weight="semibold">
+              {group.title}
+            </Text>
+            <View>
+              {group.items.map((section, index) => (
+                <Pressable
+                  key={section.title}
+                  testID={`more-${section.title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`}
+                  onPress={section.onPress}
+                >
+                  <View className={`py-3 ${index !== group.items.length - 1 ? "border-b border-slate-200" : ""}`}>
+                    <Text variant="body" weight="semibold">
+                      {section.title}
+                    </Text>
+                    <Text variant="caption" color="secondary">
+                      {section.subtitle}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ))}
 
         <Pressable
           testID="settings-calendar-subscription"

@@ -281,7 +281,9 @@ async def test_demo_generate_returns_502_when_llm_unavailable(client: AsyncClien
             json={"description": DESCRIPTION},
         )
     assert response.status_code == 502
-    assert response.json() == {"detail": "The AI is busy right now — try again in a moment."}
+    assert response.json() == {
+        "detail": "The quote generator is busy right now. Try again in a moment."
+    }
 
 
 @pytest.mark.asyncio

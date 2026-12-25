@@ -14,12 +14,12 @@ export function AiInsights() {
   const demandForecastingEnabled = featureFlags?.demandForecasting === true;
 
   useEffect(() => {
-    setPageTitle('AI Insights');
+    setPageTitle('Business Insights');
   }, [setPageTitle]);
 
   if (isLoading) return <div className="space-y-4"><div className="bg-white rounded-xl h-64 animate-pulse" /><div className="bg-white rounded-xl h-64 animate-pulse" /></div>;
 
-  if (error) return <div className="text-center py-12 text-[#DC2626]">Failed to load AI insights</div>;
+  if (error) return <div className="text-center py-12 text-[#DC2626]">Failed to load business insights</div>;
 
   if (!data) return <div className="space-y-4"><div className="bg-white rounded-xl h-64 animate-pulse" /><div className="bg-white rounded-xl h-64 animate-pulse" /></div>;
 
@@ -29,14 +29,14 @@ export function AiInsights() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Sparkles className="w-6 h-6 text-[#7C3AED]" />
-        <h1 className="text-xl font-semibold text-[#1C1917]">AI Insights</h1>
-        <span className="px-2 py-0.5 bg-[#F5F3FF] rounded-full text-[11px] font-medium text-[#7C3AED]">Powered by AI</span>
+        <h1 className="text-xl font-semibold text-[#1C1917]">Business Insights</h1>
+        <span className="px-2 py-0.5 bg-[#F5F3FF] rounded-full text-[11px] font-medium text-[#7C3AED]">Your business at a glance</span>
       </div>
 
       {/* Quote Performance */}
       <div className="bg-white rounded-xl border border-[#E7E5E4] p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-[#1C1917]">AI Quote Performance</h3>
+          <h3 className="text-lg font-semibold text-[#1C1917]">Quote Performance</h3>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
           <div className="text-center p-3 bg-[#F5F4F0] rounded-lg">
@@ -58,7 +58,7 @@ export function AiInsights() {
           {aiQuotePerformance.editRate != null && (
             <div className="text-center p-3 bg-[#F5F4F0] rounded-lg">
               <div className="text-2xl font-bold text-[#1C1917]">{Math.round(aiQuotePerformance.editRate * 100)}%</div>
-              <div className="text-[11px] text-[#78716C] uppercase tracking-[0.05em]">AI Drafts Edited</div>
+              <div className="text-[11px] text-[#78716C] uppercase tracking-[0.05em]">Drafts Edited</div>
             </div>
           )}
           {aiQuotePerformance.avgPriceDriftPct != null && (
@@ -75,7 +75,7 @@ export function AiInsights() {
               <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#78716C' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 12, fill: '#78716C' }} axisLine={false} tickLine={false} />
               <Tooltip contentStyle={{ background: 'white', border: '1px solid #E7E5E4', borderRadius: '8px' }} />
-              <Bar dataKey="aiQuotes" fill="#7C3AED" radius={[4, 4, 0, 0]} name="AI Quotes" />
+              <Bar dataKey="aiQuotes" fill="#7C3AED" radius={[4, 4, 0, 0]} name="Draft Quotes" />
               <Bar dataKey="manualQuotes" fill="#E7E5E4" radius={[4, 4, 0, 0]} name="Manual Quotes" />
             </BarChart>
           </ResponsiveContainer>

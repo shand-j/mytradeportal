@@ -1699,9 +1699,13 @@ async def test_generate_async_failure_creates_quote_failed_notification(
     # The ack is unaffected by the background failure.
     assert response.status_code == 202, response.text
 
-    # No quote was created, but staff were told to build it manually.
+    # The failed attempt leaves an empty draft that staff can build manually.
     quotes = await client.get("/quotes", headers={"X-Tenant-ID": tenant["id"]})
-    assert quotes.json() == []
+    quote_rows = quotes.json()
+    assert len(quote_rows) == 1
+    quote = quote_rows[0]
+    assert quote["status"] == "draft"
+    assert quote["line_items"] == []
 
     notifications = await _tenant_notifications(db, tenant["id"])
     assert len(notifications) == 1
@@ -1710,6 +1714,7 @@ async def test_generate_async_failure_creates_quote_failed_notification(
     assert notification.title == "Quote generation failed"
     assert notification.recipient_type == "staff"
     assert notification.recipient_id is None
+    assert notification.link == f"/quotes/{quote['id']}"
     assert "manually or retry" in notification.body
 
 
@@ -1722,6 +1727,40 @@ async def test_generate_async_rejects_unknown_quote_request(client: AsyncClient)
         json={"quote_request_id": str(uuid4()), "use_ocerp": False},
     )
     assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_summarise_forwarded_messages_combines_all_messages(client: AsyncClient) -> None:
+    tenant = await _create_tenant(client, f"sparky-{uuid4().hex[:8]}")
+    summary = "Replace the hallway consumer unit and investigate why the shower circuit trips."
+    with patch(
+        "app.routers.quotes.summarise_forwarded_messages",
+        new=AsyncMock(return_value=summary),
+    ) as summarise:
+        response = await client.post(
+            "/quotes/summarise-messages",
+            headers={"X-Tenant-ID": tenant["id"]},
+            json={"messages": ["Consumer unit is in the hallway", "It trips when the shower runs"]},
+        )
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"description": summary}
+    assert summarise.await_args is not None
+    assert summarise.await_args.args[0] == [
+        "Consumer unit is in the hallway",
+        "It trips when the shower runs",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_summarise_forwarded_messages_rejects_empty_input(client: AsyncClient) -> None:
+    tenant = await _create_tenant(client, f"sparky-{uuid4().hex[:8]}")
+    response = await client.post(
+        "/quotes/summarise-messages",
+        headers={"X-Tenant-ID": tenant["id"]},
+        json={"messages": ["  "]},
+    )
+    assert response.status_code == 422
 
 
 # ---------------------------------------------------------------------------

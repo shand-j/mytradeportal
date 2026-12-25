@@ -22,7 +22,7 @@ function bounceTarget(next: string | null): string | null {
 /**
  * Stripe Connect onboarding bounce. Stripe's AccountLink API only accepts
  * http(s) return/refresh URLs, but the mobile app needs to end up back inside
- * itself — so the API hands Stripe this https page with the app's deep link
+ * itself - so the API hands Stripe this https page with the app's deep link
  * (mtp://…) encoded in `next`. We immediately navigate to it; the in-app
  * auth-session browser (expo-web-browser openAuthSessionAsync) intercepts
  * that navigation and closes, returning the tradie to the app. The link is
@@ -30,7 +30,7 @@ function bounceTarget(next: string | null): string | null {
  */
 export default function StripeBounce() {
   usePageMeta(
-    'Returning to the app — My Trade Portal',
+    'Returning to the app - My Trade Portal',
     'Finishing your card payments setup and returning you to the My Trade Portal app.',
   )
 

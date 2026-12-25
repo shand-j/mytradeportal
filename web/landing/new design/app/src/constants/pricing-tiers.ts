@@ -7,16 +7,17 @@ export interface Tier {
   highlight: string
   features: string[]
   featured: boolean
-  /** Future launch prices used only as indicative, non-purchasable pricing. */
+  /** Static launch prices used when Paddle isn't configured or preview fails. */
   fallbackPrice: { month: string; year: string }
-  /** Reserved for a future Paddle catalog; currently not presented as purchasable beta pricing. */
+  /** Monthly/yearly Paddle price IDs - empty string when not configured. */
   priceId: { month: string; year: string }
 }
 
 /**
- * Future launch planning: flat per business with seat-capped tiers (Sole Trader
- * 1 user, Pro up to 5, Team up to 15). This surface is free during beta and
- * these prices do not create a checkout or trial.
+ * Launch pricing: flat per business with seat-capped tiers (Sole Trader 1
+ * user, Pro up to 5, Team up to 15 - mirrors GET /billing/plans), with the
+ * quote generator included on every plan (subject to /fair-use).
+ * Provisional until the launch pricing review.
  */
 export const PricingTiers: Tier[] = [
   {
@@ -27,12 +28,12 @@ export const PricingTiers: Tier[] = [
     highlight: 'Everything you need to quote, win the job, and get paid.',
     features: [
       '1 user',
-      'Customer portal',
-      'AI quote drafting',
-      'AI intake briefs',
-      'Quote & payment chase sequences',
+      'Your customer page',
+      'Quote generator',
+      'Job request summaries',
+      'Automatic quote & payment reminders',
       'Online card payments',
-      'Data export',
+      'Download your data',
     ],
     featured: false,
     fallbackPrice: { month: '£39', year: '£390' },
@@ -44,15 +45,18 @@ export const PricingTiers: Tier[] = [
   {
     name: 'Pro',
     id: 'pro',
-    tagline: 'Busy sparks who want the whole pipeline.',
+    tagline: 'Busy sparks who want everything in one place.',
     audience: 'Most popular for working electricians',
-    highlight: 'Adds the AI that does the looking — photos, drawings, and customer chat.',
+    highlight: 'Help with photos, drawings and customer messages.',
     features: [
       'Everything in Sole Trader',
       'Up to 5 users',
-      'Photo & drawing analysis',
-      'Customer-facing AI chat assistant',
-      'Priority AI models',
+      'Check photos & drawings',
+      'Customer chat assistant',
+      'Certificates',
+      'Deposits & optional quote lines',
+      'Works without signal',
+      'Priority support',
     ],
     featured: true,
     fallbackPrice: { month: '£59', year: '£590' },
@@ -66,14 +70,14 @@ export const PricingTiers: Tier[] = [
     id: 'team',
     tagline: 'Firms with multiple jobs on the go.',
     audience: 'For growing firms with people to coordinate',
-    highlight: 'Runs the whole firm — up to 15 users included at no extra cost.',
+    highlight: 'Runs the whole firm - up to 15 users included at no extra cost.',
     features: [
       'Everything in Pro',
       'Up to 15 users',
-      'Multi-user scheduling',
-      'Roles & permissions',
-      'Shared customer portal',
-      'Team reporting',
+      'Shared team calendar',
+      'Choose what staff can do',
+      'Shared customer page',
+      'Team reports',
     ],
     featured: false,
     fallbackPrice: { month: '£119', year: '£1,190' },

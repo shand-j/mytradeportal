@@ -40,7 +40,7 @@ export function usePublicDocument(kind: 'quote' | 'invoice') {
         if (err instanceof PublicDocsApiError && err.status === 404) {
           setStatus('invalid')
         } else {
-          setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+          setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
           setStatus('error')
         }
       })

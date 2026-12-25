@@ -8,15 +8,15 @@ import { renderPage } from '@/test/test-utils';
 describe('VoiceAgentWidget', () => {
   it('renders the closed floating action button', () => {
     renderPage(<VoiceAgentWidget />);
-    expect(screen.getByRole('button', { name: /open voice ai agent/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /open call assistant/i })).toBeInTheDocument();
   });
 
   it('opens the widget and shows the call log', async () => {
     const user = userEvent.setup();
     renderPage(<VoiceAgentWidget />);
 
-    await user.click(screen.getByRole('button', { name: /open voice ai agent/i }));
-    expect(screen.getByText('Voice AI Agent')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /open call assistant/i }));
+    expect(screen.getByText('Call Assistant')).toBeInTheDocument();
     expect(screen.getByText('Call Log')).toBeInTheDocument();
     expect(screen.getByText('Emma Wilson')).toBeInTheDocument();
     expect(screen.getByText('David Smith')).toBeInTheDocument();
@@ -26,7 +26,7 @@ describe('VoiceAgentWidget', () => {
     const user = userEvent.setup();
     renderPage(<VoiceAgentWidget />);
 
-    await user.click(screen.getByRole('button', { name: /open voice ai agent/i }));
+    await user.click(screen.getByRole('button', { name: /open call assistant/i }));
     await user.click(screen.getByText('Emma Wilson'));
 
     expect(screen.getByText(/Back to calls/i)).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe('VoiceAgentWidget', () => {
     const user = userEvent.setup();
     renderPage(<VoiceAgentWidget />);
 
-    await user.click(screen.getByRole('button', { name: /open voice ai agent/i }));
+    await user.click(screen.getByRole('button', { name: /open call assistant/i }));
     await user.click(screen.getByRole('button', { name: /new call/i }));
     expect(screen.getByText('Start Voice Call')).toBeInTheDocument();
 
@@ -55,7 +55,7 @@ describe('VoiceAgentWidget', () => {
     const user = userEvent.setup();
     const { container } = renderPage(<VoiceAgentWidget />);
 
-    await user.click(screen.getByRole('button', { name: /open voice ai agent/i }));
+    await user.click(screen.getByRole('button', { name: /open call assistant/i }));
     await user.click(screen.getByRole('button', { name: /expand/i }));
 
     const panel = container.querySelector('[class*="w-[480px]"]') || container.querySelector('[class*="w-[380px]"]');

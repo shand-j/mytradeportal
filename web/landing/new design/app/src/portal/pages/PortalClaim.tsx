@@ -12,7 +12,7 @@ type Status = 'ready' | 'submitting' | 'success' | 'invalid' | 'sending' | 'sent
 
 const MIN_PASSWORD_LENGTH = 8
 
-/** Light strength hint — "Good" (the minimum) is enough to submit. */
+/** Light strength hint - "Good" (the minimum) is enough to submit. */
 function passwordStrength(password: string): 'Good' | 'Strong' | null {
   if (password.length < MIN_PASSWORD_LENGTH) return null
   const hasVariety = /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password)
@@ -20,7 +20,7 @@ function passwordStrength(password: string): 'Good' | 'Strong' | null {
 }
 
 /**
- * /claim — one-shot account-claim link from the booking-confirmation email
+ * /claim - one-shot account-claim link from the booking-confirmation email
  * (?token=…&next=/quotes). The customer sets a password, we exchange the
  * token for a portal session (same storage as the magic-link flow) and show
  * a thank-you screen with the app-store link. Invalid/expired/used tokens
@@ -29,7 +29,7 @@ function passwordStrength(password: string): 'Good' | 'Strong' | null {
 export default function PortalClaim() {
   const { slug, config } = usePortal()
   usePageMeta(
-    `Create your account — ${config.name}`,
+    `Create your account - ${config.name}`,
     `Create your ${config.name} customer portal account.`,
   )
   const [searchParams] = useSearchParams()
@@ -45,7 +45,7 @@ export default function PortalClaim() {
 
   const next = (() => {
     const target = searchParams.get('next') ?? '/quotes'
-    // Only allow same-origin paths — never an open redirect.
+    // Only allow same-origin paths - never an open redirect.
     return target.startsWith('/') && !target.startsWith('//') ? target : '/quotes'
   })()
 
@@ -75,7 +75,7 @@ export default function PortalClaim() {
       if (err instanceof PortalApiError && err.status === 401) {
         setStatus('invalid')
       } else {
-        setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+        setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
         setStatus('ready')
       }
     }
@@ -196,7 +196,7 @@ export default function PortalClaim() {
               Your account is ready
             </h1>
             <p className="mt-[var(--space-sm)] border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-white">
-              Welcome{customerName ? `, ${customerName}` : ''} — you’re signed in to your{' '}
+              Welcome{customerName ? `, ${customerName}` : ''} - you’re signed in to your{' '}
               {config.name} customer portal.
             </p>
             <ul className="mt-[var(--space-md)] list-disc space-y-1 pl-5 text-[14.5px] leading-relaxed">
@@ -225,7 +225,7 @@ export default function PortalClaim() {
           <div role="status">
             <p className="spec-label text-[var(--muted)]">Secure sign-in</p>
             <p className="mt-[var(--space-lg)] border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-white">
-              Check your inbox — we've emailed you a new sign-in link.
+              Check your inbox - we've emailed you a new sign-in link.
             </p>
           </div>
         ) : (
@@ -237,7 +237,7 @@ export default function PortalClaim() {
                   className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-4 text-[14px] leading-relaxed"
                   role="alert"
                 >
-                  This link has expired or has already been used. Account links are single-use —
+                  This link has expired or has already been used. Account links are single-use -
                   we'll email you a fresh sign-in link instead.
                 </p>
                 <form
