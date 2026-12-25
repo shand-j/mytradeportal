@@ -2,16 +2,25 @@
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
 from app.models import (
+    AuditLog,
+    Communication,
     Contact,
     Customer,
     CustomerPortalToken,
     Invoice,
+    Job,
+    MediaAsset,
+    Notification,
     PasswordResetToken,
+    Property,
+    Quote,
+    QuoteRequest,
     StripeAccount,
     Subscription,
     SubscriptionEntitlement,
@@ -629,3 +638,385 @@ async def test_customer_deletion_requires_auth(client: AsyncClient) -> None:
         },
     )
     assert response.status_code == 401
+
+
+async def _seed_customer_pii(
+    db: AsyncSession,
+    tenant: Tenant,
+    customer: Customer,
+    *,
+    with_accepted_quote: bool = True,
+    with_job: bool = True,
+) -> dict[str, UUID]:
+    """Create a full set of customer PII for deletion regression tests."""
+    contact = Contact(
+        tenant_id=tenant.id,
+        name="Deletion Customer",
+        email="customer@example.com",
+        phone="07123456789",
+        postcode="SW1A 1AA",
+        notes="Private note",
+    )
+    db.add(contact)
+    await db.flush()
+    customer.contact_id = contact.id
+
+    prop = Property(
+        tenant_id=tenant.id,
+        customer_id=customer.id,
+        address="1 High Street",
+        postcode="SW1A 1AA",
+        lat=Decimal("51.5014"),
+        lng=Decimal("-0.1419"),
+        notes="Ring the bell",
+    )
+    db.add(prop)
+    await db.flush()
+
+    quote_request = QuoteRequest(
+        tenant_id=tenant.id,
+        customer_id=customer.id,
+        contact_id=contact.id,
+        property_id=prop.id,
+        source="web_form",
+        raw_text="Replace the consumer unit in the kitchen",
+        structured_data={"circuits": "8", "faults": "Old fuse wire"},
+        ai_extracted_summary="Consumer unit replacement",
+        media_urls=["https://cdn.example.com/qr-photo.jpg"],
+        preferred_dates=[{"date": "2026-12-26", "window": "morning"}],
+        triage_flags=["electrical_safety"],
+        ai_confidence=Decimal("0.9234"),
+    )
+    db.add(quote_request)
+    await db.flush()
+
+    communication = Communication(
+        tenant_id=tenant.id,
+        contact_id=contact.id,
+        quote_request_id=quote_request.id,
+        channel="in_app",
+        sender_role="customer",
+        subject="More details",
+        body="The consumer unit is under the stairs",
+        ai_metadata={"extracted_facts": ["under stairs"]},
+    )
+    db.add(communication)
+
+    notification = Notification(
+        tenant_id=tenant.id,
+        recipient_type="customer",
+        recipient_id=customer.id,
+        type="quote_ready",
+        title="Your quote is ready",
+        body="Please review your quote",
+        link="/quote/abc123",
+    )
+    db.add(notification)
+
+    qr_media = MediaAsset(
+        tenant_id=tenant.id,
+        quote_request_id=quote_request.id,
+        file_url="https://cdn.example.com/qr-photo.jpg",
+        file_key="quote-requests/qr-photo.jpg",
+        mime_type="image/jpeg",
+        size_bytes=1024,
+    )
+    db.add(qr_media)
+    await db.flush()
+
+    result: dict[str, UUID] = {
+        "contact": contact.id,
+        "property": prop.id,
+        "quote_request": quote_request.id,
+        "communication": communication.id,
+        "notification": notification.id,
+        "qr_media": qr_media.id,
+    }
+
+    if with_accepted_quote:
+        quote = Quote(
+            tenant_id=tenant.id,
+            contact_id=contact.id,
+            quote_request_id=quote_request.id,
+            title="Consumer unit replacement",
+            status="approved",
+            subtotal=Decimal("500.00"),
+            vat_amount=Decimal("100.00"),
+            total=Decimal("600.00"),
+        )
+        db.add(quote)
+        await db.flush()
+
+        quote_media = MediaAsset(
+            tenant_id=tenant.id,
+            quote_id=quote.id,
+            file_url="https://cdn.example.com/quote-photo.jpg",
+            file_key="quotes/quote-photo.jpg",
+            mime_type="image/jpeg",
+            size_bytes=2048,
+        )
+        db.add(quote_media)
+        await db.flush()
+        result["quote"] = quote.id
+        result["quote_media"] = quote_media.id
+
+        if with_job:
+            job = Job(
+                tenant_id=tenant.id,
+                contact_id=contact.id,
+                quote_id=quote.id,
+                title="Consumer unit replacement",
+                status="scheduled",
+                address="1 High Street",
+                postcode="SW1A 1AA",
+            )
+            db.add(job)
+            await db.flush()
+
+            job_media = MediaAsset(
+                tenant_id=tenant.id,
+                job_id=job.id,
+                file_url="https://cdn.example.com/job-photo.jpg",
+                file_key="jobs/job-photo.jpg",
+                mime_type="image/jpeg",
+                size_bytes=3072,
+            )
+            db.add(job_media)
+            await db.flush()
+            result["job"] = job.id
+            result["job_media"] = job_media.id
+
+    await db.commit()
+    return result
+
+
+async def test_customer_deletion_anonymises_quote_request_and_communication(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, customer, token = await _register_customer(
+        client, db, slug=f"customer-delete-pii-{uuid4().hex[:8]}"
+    )
+    ids = await _seed_customer_pii(db, tenant, customer, with_accepted_quote=False)
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+    auth = {"Authorization": f"Bearer {token}"}
+
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "password": "customer-password-123",
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["quote_requests_anonymised"] == 1
+    assert body["communications_anonymised"] == 1
+    assert body["notifications_deleted"] == 1
+    assert body["media_assets_deleted"] == 1
+
+    qr = await db.get(QuoteRequest, ids["quote_request"])
+    assert qr is not None
+    assert qr.raw_text is None
+    assert qr.structured_data == {}
+    assert qr.ai_extracted_summary is None
+    assert qr.media_urls == []
+    assert qr.preferred_dates == []
+    assert qr.triage_flags == []
+    assert qr.ai_confidence is None
+
+    comm = await db.get(Communication, ids["communication"])
+    assert comm is not None
+    assert comm.subject is None
+    assert comm.body is None
+    assert comm.ai_metadata == {}
+
+    notif = await db.get(Notification, ids["notification"])
+    assert notif is None
+
+
+async def test_customer_deletion_deletes_eligible_media_and_preserves_financial_media(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, customer, token = await _register_customer(
+        client, db, slug=f"customer-delete-media-{uuid4().hex[:8]}"
+    )
+    ids = await _seed_customer_pii(db, tenant, customer)
+
+    deleted_keys: list[str] = []
+
+    def fake_s3_client() -> object:
+        class Client:
+            def delete_object(self, **kwargs: Any) -> None:
+                deleted_keys.append(kwargs["Key"])
+
+        return Client()
+
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+    monkeypatch.setattr("app.routers.files.s3_client", fake_s3_client)
+    auth = {"Authorization": f"Bearer {token}"}
+
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "password": "customer-password-123",
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["media_assets_deleted"] == 1
+    assert body["media_objects_failed"] == 0
+    assert "quote-requests/qr-photo.jpg" in deleted_keys
+
+    assert await db.get(MediaAsset, ids["qr_media"]) is None
+    assert await db.get(MediaAsset, ids["quote_media"]) is not None
+    assert await db.get(MediaAsset, ids["job_media"]) is not None
+
+
+async def test_customer_deletion_media_object_storage_failure_is_fail_open(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, customer, token = await _register_customer(
+        client, db, slug=f"customer-delete-media-fail-{uuid4().hex[:8]}"
+    )
+    ids = await _seed_customer_pii(db, tenant, customer, with_accepted_quote=False)
+
+    def fake_s3_client() -> object:
+        class Client:
+            def delete_object(self, **kwargs: Any) -> None:
+                raise RuntimeError("MinIO unavailable")
+
+        return Client()
+
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+    monkeypatch.setattr("app.routers.files.s3_client", fake_s3_client)
+    auth = {"Authorization": f"Bearer {token}"}
+
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "password": "customer-password-123",
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["media_assets_deleted"] == 1
+    assert body["media_objects_failed"] == 1
+    assert await db.get(MediaAsset, ids["qr_media"]) is None
+
+
+async def test_customer_deletion_does_not_touch_other_tenants(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_a, customer_a, token_a = await _register_customer(
+        client, db, slug=f"tenant-a-{uuid4().hex[:8]}"
+    )
+    ids_a = await _seed_customer_pii(db, tenant_a, customer_a, with_accepted_quote=False)
+
+    tenant_b, customer_b, _token_b = await _register_customer(
+        client, db, slug=f"tenant-b-{uuid4().hex[:8]}"
+    )
+    ids_b = await _seed_customer_pii(db, tenant_b, customer_b, with_accepted_quote=False)
+
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+    auth = {"Authorization": f"Bearer {token_a}"}
+
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer_a.email,
+            "password": "customer-password-123",
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    # Tenant A's data is gone/anonymised.
+    qr_a = await db.get(QuoteRequest, ids_a["quote_request"])
+    assert qr_a is not None and qr_a.raw_text is None
+    assert await db.get(MediaAsset, ids_a["qr_media"]) is None
+
+    # Tenant B's identical data is untouched.
+    qr_b = await db.get(QuoteRequest, ids_b["quote_request"])
+    assert qr_b is not None
+    assert qr_b.raw_text == "Replace the consumer unit in the kitchen"
+    assert await db.get(MediaAsset, ids_b["qr_media"]) is not None
+    comm_b = await db.get(Communication, ids_b["communication"])
+    assert comm_b is not None
+    assert comm_b.body == "The consumer unit is under the stairs"
+    notif_b = await db.get(Notification, ids_b["notification"])
+    assert notif_b is not None
+
+
+async def test_customer_deletion_writes_pii_free_audit_log(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, customer, token = await _register_customer(
+        client, db, slug=f"customer-delete-audit-{uuid4().hex[:8]}"
+    )
+    await _seed_customer_pii(db, tenant, customer, with_accepted_quote=False)
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+    auth = {"Authorization": f"Bearer {token}"}
+
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "password": "customer-password-123",
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    entry = await db.scalar(
+        select(AuditLog)
+        .where(
+            AuditLog.tenant_id == tenant.id,
+            AuditLog.action == "customer.deleted",
+            AuditLog.entity_type == "customer",
+            AuditLog.entity_id == customer.id,
+        )
+        .order_by(AuditLog.created_at.desc())
+    )
+    assert entry is not None
+    assert entry.actor_id is None
+    payload = entry.payload
+    assert payload["quote_requests_anonymised"] == 1
+    assert payload["communications_anonymised"] == 1
+    assert payload["notifications_deleted"] == 1
+    assert payload["media_assets_deleted"] == 1
+    assert "email" not in payload
+    assert "name" not in payload

@@ -1815,6 +1815,11 @@ class CustomerDeletionRead(BaseModel):
     deleted_at: datetime
     tokens_revoked: int
     confirmation_email_sent: bool
+    quote_requests_anonymised: int = 0
+    communications_anonymised: int = 0
+    notifications_deleted: int = 0
+    media_assets_deleted: int = 0
+    media_objects_failed: int = 0
 
 
 # ---------------------------------------------------------------------------
