@@ -56,6 +56,7 @@ async def test_send_email_uses_resend_when_api_key_is_set(monkeypatch: MonkeyPat
         subject="Hello",
         html_body="<b>Hi</b>",
         text_body="Hi",
+        idempotency_key="trial-expiry/test-key",
     )
 
     assert result["provider_message_id"] == "resend-msg-123"
@@ -69,6 +70,7 @@ async def test_send_email_uses_resend_when_api_key_is_set(monkeypatch: MonkeyPat
     assert "Test Sender" in payload["from"]
     assert "noreply@test.local" in payload["from"]
     assert headers["Authorization"] == "Bearer re_dev_test"
+    assert headers["Idempotency-Key"] == "trial-expiry/test-key"
 
 
 @pytest.mark.asyncio

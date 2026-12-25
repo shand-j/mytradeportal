@@ -270,7 +270,10 @@ sweeps lapsed trials: `app/trial.py::expire_lapsed_trials` flips `trialing`
 subscription rows past `trial_ends_at` to `trial_expired` so the stored status
 matches what `is_subscription_active` enforces (the same UPDATE runs at deploy
 time in `scripts/init_db.py::run_data_migrations` — idempotent data fixes for
-existing rows belong there). Per-tenant
+existing rows belong there). `app/trial.py::send_pending_trial_expiry_emails`
+then emails the active tenant admin a Paddle upgrade link, skipping comped and
+inactive tenants. Row locks, durable delivery state and a stable Resend
+idempotency key prevent duplicate sends across concurrent ticks and retries. Per-tenant
 cadence lives in the tenant `settings` JSONB (`quote_reminders_enabled`,
 `quote_reminder_max`, `quote_reminder_interval_days`,
 `invoice_reminders_enabled`, `invoice_reminder_interval_days`) and is edited
