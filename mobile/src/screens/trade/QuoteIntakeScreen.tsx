@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
+import { AiProcessingNotice } from "../../components/ui/AiProcessingNotice";
 import { Header } from "../../components/ui/Header";
 import { OptionChips } from "../../components/ui/OptionChips";
 import { PhotoAsset, PhotoPicker } from "../../components/ui/PhotoPicker";
@@ -476,6 +477,7 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
         </ScrollView>
 
         <View className="border-t border-slate-200 bg-white pt-4 pb-2 gap-3">
+          <AiProcessingNotice context="generate" />
           <Button
             testID="intake-generate-quote"
             title={submitting ? "Starting…" : "Generate AI quote"}

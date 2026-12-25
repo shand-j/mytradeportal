@@ -149,6 +149,7 @@ test.describe.serial("B — Customer quote request + account creation", () => {
     await tap(page, "quote-consumer-unit-continue");
 
     // Media
+    await expect(page.getByTestId("ai-processing-photos")).toBeVisible();
     await tap(page, "quote-media-continue");
 
     // Urgency
@@ -159,6 +160,7 @@ test.describe.serial("B — Customer quote request + account creation", () => {
     await tap(page, "quote-budget-continue");
 
     // Consents
+    await expect(page.getByTestId("ai-processing-intake")).toBeVisible();
     await tap(page, "quote-consent-terms");
     await tap(page, "quote-consent-contact");
     await tap(page, "quote-submit");
@@ -281,6 +283,7 @@ test.describe.serial("C — AI quote generation and send", () => {
     await tap(page, "intake-cu-location-hallway");
     await fill(page, "intake-parking", "Driveway parking");
     await fill(page, "intake-access", "Key safe code 1234");
+    await expect(page.getByTestId("ai-processing-generate")).toBeVisible();
     await tap(page, "intake-generate-quote");
 
     // Poll backend until a draft quote linked to the lead exists.
@@ -704,6 +707,7 @@ test.describe.serial("H — Refine quote round-trip", () => {
 
     // Capture the baseline total from the DB then submit a refine.
     const before = (await api(tenant, `/quotes/${quoteId}`)) as { total: string };
+    await expect(page.getByTestId("ai-processing-refine")).toBeVisible();
     await fill(page, "refine-instructions", "Add a second RCBO on the new circuit for redundancy.");
     await tap(page, "refine-submit");
 

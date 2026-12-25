@@ -1,5 +1,5 @@
 /**
- * Electrical-trade vocabulary hints for on-device speech recognition
+ * Electrical-trade vocabulary hints for speech recognition
  * (`contextualStrings` on SFSpeechRecognitionRequest). Brands and categories
  * are seeded from the cost-item catalogue (services/api/scripts/seed_cost_items.py);
  * the rest is a curated list of UK domestic electrical jargon.
