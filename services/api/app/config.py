@@ -182,3 +182,21 @@ EXPO_ACCESS_TOKEN: str = os.environ.get("EXPO_ACCESS_TOKEN", "").strip()
 PUSH_RECEIPT_CHECK_DELAY_SECONDS: float = float(
     os.environ.get("PUSH_RECEIPT_CHECK_DELAY_SECONDS", "300")
 )
+
+# --- Accounting integrations (Xero, QuickBooks Online) -----------------------
+# OAuth client credentials and redirect URIs. Empty disables the corresponding
+# provider: the staff endpoints answer 503 ``provider_not_configured``.
+# ACCOUNTING_TOKEN_ENCRYPTION_KEY encrypts refresh/access tokens at rest.
+# In development it may fall back to a hash of AUTH_SECRET_KEY; production
+# deployments must set an explicit key.
+ACCOUNTING_TOKEN_ENCRYPTION_KEY: str = os.environ.get("ACCOUNTING_TOKEN_ENCRYPTION_KEY", "").strip()
+XERO_CLIENT_ID: str = os.environ.get("XERO_CLIENT_ID", "").strip()
+XERO_CLIENT_SECRET: str = os.environ.get("XERO_CLIENT_SECRET", "").strip()
+XERO_REDIRECT_URI: str = os.environ.get(
+    "XERO_REDIRECT_URI", "https://api.mytradeportal.co.uk/accounting/xero/callback"
+).strip()
+QUICKBOOKS_CLIENT_ID: str = os.environ.get("QUICKBOOKS_CLIENT_ID", "").strip()
+QUICKBOOKS_CLIENT_SECRET: str = os.environ.get("QUICKBOOKS_CLIENT_SECRET", "").strip()
+QUICKBOOKS_REDIRECT_URI: str = os.environ.get(
+    "QUICKBOOKS_REDIRECT_URI", "https://api.mytradeportal.co.uk/accounting/quickbooks/callback"
+).strip()

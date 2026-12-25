@@ -3,7 +3,6 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
 import { Header } from "../../components/ui/Header";
-import { LiveBadge } from "../../components/ui/LiveBadge";
 import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
 import { LeadCard } from "../../components/trade/LeadCard";
@@ -18,10 +17,10 @@ type FilterKey = "all" | "new" | "flagged" | "sent" | "accepted";
 
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: "all", label: "All" },
-  { key: "new", label: "New" },
-  { key: "flagged", label: "Flagged" },
+  { key: "new", label: "Needs action" },
   { key: "sent", label: "Sent" },
   { key: "accepted", label: "Accepted" },
+  { key: "flagged", label: "Flagged" },
 ];
 
 const URGENCY_ORDER: Record<string, number> = {
@@ -74,13 +73,13 @@ export function QuotesScreen(_props: QuotesScreenProps) {
   }, [params.filter]);
   const fifo = params.sort === "fifo";
 
-  const { quotes: liveQuotes, isLoading: quotesLoading } = useQuotesList();
-  const { leads: liveLeads, isLoading: leadsLoading } = useLeadsList();
+  const { quotes: liveQuotes } = useQuotesList();
+  const { leads: liveLeads } = useLeadsList();
 
   const sortedLeads = useMemo(
     () =>
       [...liveLeads]
-        .filter((lead) => lead.status !== "dead")
+        .filter((lead) => lead.status !== "dead" && !(lead.status === "converted" && lead.quoteId))
         .sort((a, b) => (URGENCY_ORDER[a.urgency] ?? 99) - (URGENCY_ORDER[b.urgency] ?? 99)),
     [liveLeads]
   );
@@ -117,6 +116,7 @@ export function QuotesScreen(_props: QuotesScreenProps) {
 
   const filteredQuotes = useMemo(() => {
     if (activeFilter === "all") return sortedQuotes;
+    if (activeFilter === "new") return sortedQuotes.filter((q) => q.status === "draft");
     if (activeFilter === "sent") return sortedQuotes.filter((q) => q.status === "sent");
     if (activeFilter === "accepted") return sortedQuotes.filter((q) => q.status === "accepted");
     return [];
@@ -130,24 +130,17 @@ export function QuotesScreen(_props: QuotesScreenProps) {
     [filteredLeads, filteredQuotes]
   );
 
-  const isLoading = quotesLoading || leadsLoading;
-
   return (
     <Screen>
       <Header
         title="Quotes"
-        rightAction={
-          <View className="flex-row items-center gap-1">
-            {!isLoading && <LiveBadge />}
-            <SettingsMenuButton />
-          </View>
-        }
+        rightAction={<SettingsMenuButton />}
       />
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24, gap: 16 }}>
         <GeneratingQuoteBanner />
 
         <Text variant="body" color="secondary">
-          All quotes in one place, sorted by urgency.
+          Requests and quotes that need your attention, without duplicates.
         </Text>
 
         <View className="flex-row flex-wrap gap-2">
@@ -185,7 +178,11 @@ export function QuotesScreen(_props: QuotesScreenProps) {
         {items.length === 0 && (
           <View className="gap-3 rounded-2xl bg-gray-100 p-6">
             <Text variant="body" align="center" color="secondary">
-              No {activeFilter === "all" ? "" : activeFilter} items yet.
+              {activeFilter === "all"
+                ? "No quotes or requests yet."
+                : activeFilter === "new"
+                  ? "Nothing needs action right now."
+                  : `No ${activeFilter} items yet.`}
             </Text>
             <Text variant="caption" align="center" color="secondary">
               Share your QR code or link to start receiving leads.

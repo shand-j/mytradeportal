@@ -1,5 +1,5 @@
 /**
- * Portal session — the customer JWT minted by the magic-link flow.
+ * Portal session - the customer JWT minted by the magic-link flow.
  *
  * The token is kept in memory and mirrored to localStorage under a per-slug
  * key (`mtp_portal_{slug}`) so portal sessions on different tenant
@@ -41,7 +41,7 @@ export function saveSession(slug: string, session: StoredSession): void {
   try {
     window.localStorage.setItem(storageKey(slug), JSON.stringify(session))
   } catch {
-    // Private browsing / storage disabled — the in-memory copy still works.
+    // Private browsing / storage disabled - the in-memory copy still works.
   }
   emitSessionChanged()
 }
@@ -79,7 +79,7 @@ export function clearSession(slug: string): void {
   emitSessionChanged()
 }
 
-/* Global session-expired signal — one subscriber (PortalProvider) in
+/* Global session-expired signal - one subscriber (PortalProvider) in
    practice, but kept as a set so pages could listen too. */
 const listeners = new Set<() => void>()
 

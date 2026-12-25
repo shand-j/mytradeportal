@@ -41,11 +41,11 @@ async function parseError(res: Response): Promise<never> {
   try {
     detail = extractDetail(await res.json())
   } catch {
-    // non-JSON error body — fall through to the status-based message
+    // non-JSON error body - fall through to the status-based message
   }
   if (res.status === 401) throw new InviteApiError(detail || 'Invalid or expired invite link', 401)
-  if (res.status === 429) throw new InviteApiError('Too many attempts — try again later.', 429)
-  throw new InviteApiError(detail || 'Something went wrong — please try again.', res.status)
+  if (res.status === 429) throw new InviteApiError('Too many attempts - try again later.', 429)
+  throw new InviteApiError(detail || 'Something went wrong - please try again.', res.status)
 }
 
 /** Accept an invite: set the account password. Consumes the token on success. */

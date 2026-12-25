@@ -1,5 +1,5 @@
 /**
- * Decorative QR-style tile — deterministic pseudo-random module grid with
+ * Decorative QR-style tile - deterministic pseudo-random module grid with
  * the three finder squares, so it reads as a real code at a glance.
  */
 export default function QrCode({ size = 84, className = '' }: { size?: number; className?: string }) {

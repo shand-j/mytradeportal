@@ -15,7 +15,7 @@ const MIN_PASSWORD_LENGTH = 8
  */
 export function ResetPasswordPanel() {
   usePageMeta(
-    'Reset your password — My Trade Portal',
+    'Reset your password - My Trade Portal',
     'Choose a new password for your My Trade Portal account.',
   )
 
@@ -63,7 +63,7 @@ export function ResetPasswordPanel() {
       await confirmPasswordReset(token, password)
       setStatus('success')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong — please try again.')
+      setError(err instanceof Error ? err.message : 'Something went wrong - please try again.')
       setStatus('ready')
     }
   }
@@ -85,7 +85,7 @@ export function ResetPasswordPanel() {
       {status === 'invalid' && (
         <div className="mt-[var(--space-lg)]" role="alert">
           <p className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-4 text-[14px] leading-relaxed">
-            This reset link is invalid or has expired. Links are single-use and last 30 minutes —
+            This reset link is invalid or has expired. Links are single-use and last 30 minutes -
             request a fresh one from the app’s forgotten-password screen.
           </p>
           <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">

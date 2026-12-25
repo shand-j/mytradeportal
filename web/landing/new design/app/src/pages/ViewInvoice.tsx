@@ -52,7 +52,7 @@ function BankTransferBlock({ doc, secondary }: { doc: PublicDocPayload; secondar
 }
 
 export default function ViewInvoice() {
-  usePageMeta('Your invoice — My Trade Portal', 'View and pay the invoice your electrician sent you.')
+  usePageMeta('Your invoice - My Trade Portal', 'View and pay the invoice your electrician sent you.')
   useNoIndex()
   const { status, error, doc } = usePublicDocument('invoice')
   const portal = isPortalMode()
@@ -62,7 +62,7 @@ export default function ViewInvoice() {
   const heading = doc?.invoice_number ? `Invoice ${doc.invoice_number}` : 'Invoice'
   const unpaid = doc != null && doc.status !== 'paid' && doc.status !== 'cancelled'
   // Returning from the Stripe checkout while the webhook is still settling:
-  // the pay CTA must be hidden — offering it again invites a double payment.
+  // the pay CTA must be hidden - offering it again invites a double payment.
   const paymentInFlight = paymentReturning && unpaid
   const canPay = unpaid && doc.payment_url && !paymentInFlight
 
@@ -95,14 +95,14 @@ export default function ViewInvoice() {
                 className="mt-[var(--space-xl)] border-2 border-[var(--ink)] p-4 text-[14px] font-semibold leading-relaxed text-white"
                 style={{ backgroundColor: 'var(--brand)' }}
               >
-                Thank you — your payment is being confirmed. This page will show the invoice as
+                Thank you - your payment is being confirmed. This page will show the invoice as
                 paid shortly.
               </p>
             )}
             {canPay && (
               <div className="mt-[var(--space-xl)] border-2 border-[var(--rule)] bg-[var(--paper-2)] p-5">
                 <p className="text-[14px] leading-relaxed">
-                  Pay securely online by card — you'll get a receipt from our payment provider.
+                  Pay securely online by card - you'll get a receipt from our payment provider.
                 </p>
                 <a
                   href={doc.payment_url ?? '#'}
@@ -122,7 +122,7 @@ export default function ViewInvoice() {
                 className="mt-[var(--space-xl)] border-2 border-[var(--ink)] p-4 text-[14px] font-semibold leading-relaxed text-white"
                 style={{ backgroundColor: 'var(--brand)' }}
               >
-                This invoice is paid — thank you.
+                This invoice is paid - thank you.
               </p>
             )}
           </DocumentShell>

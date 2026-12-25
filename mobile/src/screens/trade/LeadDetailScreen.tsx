@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { Alert, Linking, ScrollView, View } from "react-native";
+import { Alert, Linking, Platform, ScrollView, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
@@ -90,7 +90,7 @@ export type LeadDetailScreenProps = {
   onBack: () => void;
   onGenerateQuote: (lead: Lead) => void;
   onOpenChat?: (lead: Lead) => void;
-  onMarkDead?: (lead: Lead) => void;
+  onMarkDead?: (lead: Lead) => void | Promise<void>;
 };
 
 export function LeadDetailScreen({
@@ -102,6 +102,8 @@ export function LeadDetailScreen({
 }: LeadDetailScreenProps) {
   const router = useRouter();
   const [dead, setDead] = useState(false);
+  const [deadBusy, setDeadBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const { business } = useBusiness();
 
   // Latest AI message may carry suggested questions for the electrician's call.
@@ -148,17 +150,31 @@ export function LeadDetailScreen({
     }
   };
 
+  const markDead = async () => {
+    setActionError(null);
+    setDeadBusy(true);
+    try {
+      await onMarkDead?.(lead);
+      setDead(true);
+      onBack();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Couldn't close this lead. Try again.");
+    } finally {
+      setDeadBusy(false);
+    }
+  };
+
   const handleMarkDead = () => {
+    if (Platform.OS === "web") {
+      void markDead();
+      return;
+    }
     Alert.alert("Mark as dead?", "This lead will be hidden from the list.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Mark dead",
         style: "destructive",
-        onPress: () => {
-          setDead(true);
-          onMarkDead?.(lead);
-          onBack();
-        },
+        onPress: () => void markDead(),
       },
     ]);
   };
@@ -270,7 +286,17 @@ export function LeadDetailScreen({
               onPress={handleCall}
             />
           )}
-          <Button testID="lead-generate-quote" title="Generate AI quote" onPress={() => onGenerateQuote(lead)} />
+          <Button
+            testID="lead-generate-quote"
+            title={lead.quoteId ? "Review draft quote" : "Generate AI quote"}
+            onPress={() => {
+              if (lead.quoteId) {
+                router.push(`/(trade)/quote/${lead.quoteId}`);
+              } else {
+                onGenerateQuote(lead);
+              }
+            }}
+          />
           {chatUnavailable ? (
             // No app account: in-app chat is never delivered to this customer,
             // so offer phone/email follow-up instead of the chat actions.
@@ -309,7 +335,17 @@ export function LeadDetailScreen({
               onPress={handleInvite}
             />
           )}
-          <Button title="Mark as dead" variant="outline" onPress={handleMarkDead} />
+          <Button
+            title={deadBusy ? "Closing…" : "Mark as dead"}
+            variant="outline"
+            disabled={deadBusy}
+            onPress={handleMarkDead}
+          />
+          {actionError && (
+            <Text testID="lead-action-error" variant="caption" color="warning">
+              {actionError}
+            </Text>
+          )}
         </View>
       </ScrollView>
     </Screen>

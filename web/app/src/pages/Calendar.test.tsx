@@ -119,7 +119,7 @@ describe('Calendar', () => {
     expect(screen.getByText('19:00')).toBeInTheDocument();
     // appt-001 starts Mon 2025-06-23 09:00 → rendered as a positioned block.
     expect(screen.getByText(/09:00–17:00 Smart Home Installation/)).toBeInTheDocument();
-    expect(screen.getByText(/14:00–16:00 Emergency — RCD Fault/)).toBeInTheDocument();
+    expect(screen.getByText(/14:00–16:00 Emergency - RCD Fault/)).toBeInTheDocument();
   });
 
   it('renders the day view for /calendar/day as a single time column', () => {

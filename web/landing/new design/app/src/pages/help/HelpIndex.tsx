@@ -7,8 +7,8 @@ import { AUDIENCES, articlesFor } from '@/content/help/articles'
 
 export default function HelpIndex() {
   usePageMeta(
-    'Help & guides — My Trade Portal',
-    'Plain-English guides for electricians using My Trade Portal — quotes, jobs, invoices, team and branding — and for their customers.',
+    'Help & guides - My Trade Portal',
+    'Plain-English guides for electricians using My Trade Portal - quotes, jobs, invoices, team and branding - and for their customers.',
   )
 
   useEffect(() => {
@@ -25,13 +25,13 @@ export default function HelpIndex() {
             Help &amp; guides
           </p>
           <h1 className="mt-[var(--space-sm)] max-w-[18ch] font-display text-[clamp(2.4rem,6vw,4.5rem)] font-extrabold uppercase leading-[0.98] tracking-[-0.02em] text-[var(--ink)]">
-            How to do
+            How to get
             <br />
-            <span className="text-[var(--accent-dark)]">the thing.</span>
+            <span className="text-[var(--accent-dark)]">started?</span>
           </h1>
           <p className="mt-[var(--space-lg)] max-w-[52ch] text-[16px] leading-[1.75] text-[var(--muted)]">
             Short, plain-English guides: no jargon, no forty-minute videos. For
-            electricians running their business on My Trade Portal — and for the
+            electricians running their business on My Trade Portal - and for the
             homeowners they work for.
           </p>
         </div>

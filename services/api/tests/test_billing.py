@@ -1,6 +1,6 @@
 """Tests for the tenant-subscription billing endpoints."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
 from uuid import UUID
@@ -550,6 +550,34 @@ async def test_paywall_allows_incomplete_subscription_when_paddle_billing_off(
     _disable_paddle_billing(monkeypatch)
     tenant_id = admin_client.headers["X-Tenant-ID"]
     db.add(Subscription(tenant_id=tenant_id, plan_key="pro", status="incomplete"))
+    await db.commit()
+
+    response = await admin_client.get("/quotes")
+    assert response.status_code == 200
+
+
+async def test_paywall_allows_beta_comped_tenant_with_lapsed_subscription(
+    admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    """A beta_comped tenant keeps app access even after its trialing row lapses.
+
+    Regression: the C22 gate must honor the same beta_comped override that
+    GET /auth/tenant-status reports, otherwise comped TestFlight/demo accounts
+    see an "expired trial" paywall as soon as the lapsed-trial sweep flips
+    their row to ``trial_expired``.
+    """
+    tenant_id = UUID(admin_client.headers["X-Tenant-ID"])
+    tenant = await db.get(Tenant, tenant_id)
+    assert tenant is not None
+    tenant.settings = {**tenant.settings, "beta_comped": True}
+    db.add(
+        Subscription(
+            tenant_id=tenant_id,
+            plan_key="pro",
+            status="trialing",
+            trial_ends_at=datetime.utcnow() - timedelta(days=1),
+        )
+    )
     await db.commit()
 
     response = await admin_client.get("/quotes")

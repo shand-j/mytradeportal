@@ -18,14 +18,14 @@ import {
 
 type Phase = 'form' | 'submitting' | 'chat' | 'done'
 
-/** Hard ceiling on the submitting view — the customer always lands somewhere. */
+/** Hard ceiling on the submitting view - the customer always lands somewhere. */
 const SUBMIT_TIMEOUT_MS = 15_000
 const MAX_PHOTOS = 5
 
-/** Loose UK postcode shape — soft hint only, never blocks submission. */
+/** Loose UK postcode shape - soft hint only, never blocks submission. */
 const POSTCODE_RE = /^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/
 
-/* Property profile options — mirror the mobile app's intake option sets. */
+/* Property profile options - mirror the mobile app's intake option sets. */
 const PROPERTY_TYPES = [
   { key: 'detached', label: 'Detached' },
   { key: 'semi', label: 'Semi-detached' },
@@ -158,7 +158,7 @@ function NumberSelect({
         onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
         className="mt-[var(--space-2xs)] w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[15px] focus:outline-none"
       >
-        <option value="">—</option>
+        <option value="">-</option>
         {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
           <option key={n} value={n}>
             {n}
@@ -177,7 +177,7 @@ interface GuestThread {
 
 export default function PortalHome() {
   const { slug, config } = usePortal()
-  usePageMeta(`${config.name} — request a quote`, `Request a quote from ${config.name}.`)
+  usePageMeta(`${config.name} - request a quote`, `Request a quote from ${config.name}.`)
   const [searchParams] = useSearchParams()
 
   const [phase, setPhase] = useState<Phase>('form')
@@ -249,7 +249,7 @@ export default function PortalHome() {
       try {
         mediaUrls = await uploadQuoteRequestImages(slug, photos)
       } catch (err) {
-        // The public upload endpoint is new — if it isn't deployed yet,
+        // The public upload endpoint is new - if it isn't deployed yet,
         // submit without photos rather than blocking the request.
         const status = err instanceof PortalApiError ? err.status : 0
         if (status !== 404 && status !== 501 && status !== 405) throw err
@@ -303,7 +303,7 @@ export default function PortalHome() {
           requestId: result.id,
           threadToken: result.ai_check.thread_token,
           firstQuestion:
-            result.ai_check.question ?? 'Thanks — a couple of quick questions about the job.',
+            result.ai_check.question ?? 'Thanks - a couple of quick questions about the job.',
         })
         setPhase('chat')
       } else {
@@ -312,10 +312,10 @@ export default function PortalHome() {
     } catch (err) {
       if (err instanceof PortalApiError) {
         setSubmitError(
-          err.status === 0 ? PORTAL_NETWORK_ERROR : err.message || 'Something went wrong — please try again.',
+          err.status === 0 ? PORTAL_NETWORK_ERROR : err.message || 'Something went wrong - please try again.',
         )
       } else {
-        setSubmitError('Something went wrong — please try again.')
+        setSubmitError('Something went wrong - please try again.')
       }
       setPhase('form')
     }
@@ -408,7 +408,7 @@ export default function PortalHome() {
                   className="mt-[var(--space-2xs)] w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[15px] focus:outline-none"
                 />
                 <p className="mt-[var(--space-2xs)] text-[12px] text-[var(--muted)]">
-                  Your quote is sent here — double-check it.
+                  Your quote is sent here - double-check it.
                 </p>
               </div>
             </div>
@@ -509,7 +509,7 @@ export default function PortalHome() {
                 />
                 {postcodeLooksOff && (
                   <p className="mt-[var(--space-2xs)] text-[12px] text-[var(--accent-dark)]">
-                    That doesn't look like a UK postcode — worth a double-check.
+                    That doesn't look like a UK postcode - worth a double-check.
                   </p>
                 )}
               </div>
@@ -541,7 +541,7 @@ export default function PortalHome() {
                 <span>
                   <span className="spec-label block text-[var(--ink)]">About your property</span>
                   <span className="mt-1 block text-[12px] normal-case tracking-normal text-[var(--muted)]">
-                    Optional — helps us quote faster and more accurately.
+                    Optional - helps us quote faster and more accurately.
                   </span>
                 </span>
                 <span aria-hidden className="text-[18px] font-bold text-[var(--muted)]">
@@ -743,7 +743,7 @@ export default function PortalHome() {
             {phase === 'submitting' && (
               <p className="flex items-center gap-2 text-[12.5px] text-[var(--muted)]" role="status">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--rule)] border-t-[var(--ink)]" />
-                Checking the details with our assistant — usually a few seconds.
+                Checking the details with our assistant - usually a few seconds.
               </p>
             )}
           </form>
@@ -763,7 +763,7 @@ export default function PortalHome() {
               return { reply: result.ai_reply?.body, closed: result.closed }
             }}
             onEnd={() => setPhase('done')}
-            endLabel="No more questions — done"
+            endLabel="No more questions - done"
           />
         </section>
       )}
@@ -774,7 +774,7 @@ export default function PortalHome() {
           <p className="spec-label text-[var(--muted)]">Request received</p>
           <div className="mt-[var(--space-md)]" role="status">
             <p className="border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14.5px] font-semibold leading-relaxed text-white">
-              We're on it — you'll get an email when your quote is ready.
+              We're on it - you'll get an email when your quote is ready.
             </p>
             {ack?.reference && (
               <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">

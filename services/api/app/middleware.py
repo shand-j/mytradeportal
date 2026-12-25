@@ -97,10 +97,12 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
     """Block staff API access when the tenant's subscription is inactive.
 
     Beta semantics: tenants with NO subscription row are allowed (beta is
-    free; legacy/seed tenants predate billing). A row exists once the tenant
-    reached the plan step; from then on the subscription must be in a live
-    state (trialing/active/past_due grace) — an abandoned or lapsed checkout
-    gets 402 ``subscription_required`` and the app shows the paywall.
+    free; legacy/seed tenants predate billing), and tenants with an explicit
+    ``beta_comped`` flag in their settings bypass the gate even if they carry
+    a lapsed subscription row. A row exists once the tenant reached the plan
+    step; from then on the subscription must be in a live state
+    (trialing/active/past_due grace) — an abandoned or lapsed checkout gets
+    402 ``subscription_required`` and the app shows the paywall.
 
     Post-beta flip: treat "no row" as gated too, then route all new tenants
     through checkout before the dashboard.
@@ -149,7 +151,7 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         from app.database import get_db, get_db_session
-        from app.models import Subscription
+        from app.models import Subscription, Tenant
         from app.routers.billing import is_subscription_active
 
         try:
@@ -163,27 +165,47 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
             override = request.app.dependency_overrides.get(get_db)
             if override is not None:
                 async with asynccontextmanager(override)() as db:
-                    result = await db.scalar(
-                        select(Subscription).where(Subscription.tenant_id == tenant_id)
+                    return cast(
+                        "Subscription | None",
+                        await db.scalar(
+                            select(Subscription).where(Subscription.tenant_id == tenant_id)
+                        ),
                     )
-                    return cast("Subscription | None", result)
             async with get_db_session() as db:
-                result = await db.scalar(
-                    select(Subscription).where(Subscription.tenant_id == tenant_id)
+                return cast(
+                    "Subscription | None",
+                    await db.scalar(
+                        select(Subscription).where(Subscription.tenant_id == tenant_id)
+                    ),
                 )
-                return cast("Subscription | None", result)
+
+        async def _is_beta_comped() -> bool:
+            override = request.app.dependency_overrides.get(get_db)
+            if override is not None:
+                async with asynccontextmanager(override)() as db:
+                    tenant = await db.get(Tenant, tenant_id)
+                    return bool((tenant.settings or {}).get("beta_comped")) if tenant else False
+            async with get_db_session() as db:
+                tenant = await db.get(Tenant, tenant_id)
+                return bool((tenant.settings or {}).get("beta_comped")) if tenant else False
 
         subscription = await _read_subscription()
-        if subscription is not None and not is_subscription_active(subscription):
-            logger.info(
-                "paywall_blocked",
-                method=request.method,
-                path=path,
-                tenant_id=str(tenant_id),
-                subscription_status=subscription.status,
-            )
-            return JSONResponse(
-                {"detail": "subscription_required"},
-                status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            )
-        return await call_next(request)
+        if subscription is None or is_subscription_active(subscription):
+            return await call_next(request)
+
+        # Subscription exists but is inactive. Allow beta-comped tenants to keep
+        # app access despite a lapsed row, matching GET /auth/tenant-status.
+        if await _is_beta_comped():
+            return await call_next(request)
+
+        logger.info(
+            "paywall_blocked",
+            method=request.method,
+            path=path,
+            tenant_id=str(tenant_id),
+            subscription_status=subscription.status,
+        )
+        return JSONResponse(
+            {"detail": "subscription_required"},
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+        )
