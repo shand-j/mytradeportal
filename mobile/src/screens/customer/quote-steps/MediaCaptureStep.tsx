@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Button } from "../../../components/ui/Button";
+import { AiProcessingNotice } from "../../../components/ui/AiProcessingNotice";
 import { Icon } from "../../../components/ui/Icon";
 import { Text } from "../../../components/ui/Text";
 import { launchImageLibrary } from "../../../lib/imageLibrary";
@@ -76,6 +77,8 @@ export function MediaCaptureStep({ formData, updateFormData, onNext }: StepProps
           {requiredLabel}
         </Text>
       </View>
+
+      <AiProcessingNotice context="photos" />
 
       <View style={styles.mediaGrid}>
         {media.map((item) => (

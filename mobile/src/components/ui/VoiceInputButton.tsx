@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Animated, Platform, Pressable, StyleSheet, View } from "react-native";
 import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
@@ -18,7 +18,7 @@ export type VoiceInputButtonProps = {
 };
 
 /**
- * On-device dictation button (iOS SFSpeechRecognizer via expo-speech-recognition).
+ * Dictation button using Apple speech recognition with server-assisted fallback.
  * Tap to start: live partial transcription appends to the existing field text;
  * tap again (or ~3s of silence) to stop. Hidden on Android/web — the web e2e
  * bundle must not touch the native module's recognition flow.
@@ -37,6 +37,7 @@ export function VoiceInputButton({ value, onChangeText, testID, disabled }: Voic
   // recognition (after one invisible cold-start retry); later taps skip
   // straight to the working path.
   const fellBackRef = useRef(false);
+  const speechDisclosureAcceptedRef = useRef(false);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pulse = useRef(new Animated.Value(1)).current;
 
@@ -110,11 +111,7 @@ export function VoiceInputButton({ value, onChangeText, testID, disabled }: Voic
 
   if (Platform.OS !== "ios") return null;
 
-  const toggle = async () => {
-    if (listening) {
-      ExpoSpeechRecognitionModule.stop();
-      return;
-    }
+  const startRecognition = async () => {
     const permissions = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
     if (!permissions.granted) {
       setUnavailableHint(
@@ -128,6 +125,31 @@ export function VoiceInputButton({ value, onChangeText, testID, disabled }: Voic
       ...START_OPTIONS,
       requiresOnDeviceRecognition: !fellBackRef.current,
     });
+  };
+
+  const toggle = async () => {
+    if (listening) {
+      ExpoSpeechRecognitionModule.stop();
+      return;
+    }
+    if (!speechDisclosureAcceptedRef.current) {
+      Alert.alert(
+        "Apple speech processing",
+        "Dictation uses Apple speech recognition. Apple may process audio on your device or on its servers when on-device recognition is unavailable.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Continue",
+            onPress: () => {
+              speechDisclosureAcceptedRef.current = true;
+              void startRecognition();
+            },
+          },
+        ]
+      );
+      return;
+    }
+    await startRecognition();
   };
 
   return (

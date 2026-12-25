@@ -163,6 +163,8 @@ test.describe.serial("B — Customer quote request + account creation", () => {
     });
     await expect(page.locator('[data-testid="quote-media-continue"]')).toBeEnabled();
     expect(pageErrors).toEqual([]);
+    // AI photo-processing disclosure (#476).
+    await expect(page.getByTestId("ai-processing-photos")).toBeVisible();
     await tap(page, "quote-media-continue");
 
     // Urgency
@@ -173,6 +175,7 @@ test.describe.serial("B — Customer quote request + account creation", () => {
     await tap(page, "quote-budget-continue");
 
     // Consents
+    await expect(page.getByTestId("ai-processing-intake")).toBeVisible();
     await tap(page, "quote-consent-terms");
     await tap(page, "quote-consent-contact");
     await tap(page, "quote-submit");
@@ -355,6 +358,7 @@ test.describe.serial("C — AI quote generation and send", () => {
     await tap(page, "intake-cu-location-hallway");
     await fill(page, "intake-parking", "Driveway parking");
     await fill(page, "intake-access", "Key safe code 1234");
+    await expect(page.getByTestId("ai-processing-generate")).toBeVisible();
     await tap(page, "intake-generate-quote");
 
     // Poll backend until a draft quote linked to the lead exists.
@@ -508,6 +512,89 @@ test.describe.serial("E — Trade job lifecycle + invoice", () => {
     await waitText(page, "Payment received");
 
     await waitForInvoice(tenant, "E2E Lifecycle job", "paid", 30000);
+  });
+});
+
+test.describe.serial("E2 — Invoice deep links and staff detail", () => {
+  let tenant: Tenant;
+  let job: { id: string; title: string };
+  let invoiceId: string;
+
+  test.beforeAll(async () => {
+    tenant = await createTestTenant("invoice-deep-links");
+    job = await seedScheduledJob(tenant, { title: "E2E Deep-linked invoice" });
+  });
+
+  test("jobId-only create link resolves the contact and submits through the staff API", async ({
+    page,
+  }) => {
+    await loginAsTradeOwner(page, tenant);
+    const navigationWarnings: string[] = [];
+    page.on("console", (message) => {
+      if (["warning", "error"].includes(message.type())) navigationWarnings.push(message.text());
+    });
+
+    const jobResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === `/jobs/${job.id}`
+    );
+    await page.goto(`/(trade)/invoice/new?jobId=${encodeURIComponent(job.id)}`, {
+      waitUntil: "networkidle",
+    });
+    expect((await jobResponsePromise).status()).toBe(200);
+    await waitText(page, "New invoice");
+    await waitText(page, job.title);
+
+    await fill(page, "invoice-line-description-0", job.title);
+    await fill(page, "invoice-line-price-0", "120.00");
+    const createRequestPromise = page.waitForRequest(
+      (request) => request.method() === "POST" && new URL(request.url()).pathname === "/invoices"
+    );
+    await tap(page, "invoice-create-submit");
+    const createRequest = await createRequestPromise;
+    expect(createRequest.postDataJSON()).toMatchObject({
+      contact_id: expect.any(String),
+      job_id: job.id,
+    });
+    const createResponse = await createRequest.response();
+    expect(createResponse?.ok()).toBe(true);
+    invoiceId = ((await createResponse?.json()) as { id: string }).id;
+
+    await page.locator('[data-testid="invoice-send"]').waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
+    expect(
+      navigationWarnings.filter(
+        (warning) =>
+          /call navigate\(\).*useEffect/i.test(warning) || /Cannot update a component/i.test(warning)
+      )
+    ).toEqual([]);
+  });
+
+  test("staff invoice detail uses the tenant-scoped endpoint and renders", async ({ page }) => {
+    await loginAsTradeOwner(page, tenant);
+    const customerInvoiceRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/customer/invoices/")) {
+        customerInvoiceRequests.push(request.url());
+      }
+    });
+    const invoiceResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname === `/invoices/${invoiceId}`
+    );
+
+    await page.goto(`/(trade)/invoice/${invoiceId}`, { waitUntil: "networkidle" });
+    expect((await invoiceResponsePromise).status()).toBe(200);
+    await page.locator('[data-testid="invoice-send"]').waitFor({
+      state: "visible",
+      timeout: 30000,
+    });
+    await waitText(page, job.title);
+    expect(customerInvoiceRequests).toEqual([]);
   });
 });
 
@@ -820,6 +907,7 @@ test.describe.serial("H — Refine quote round-trip", () => {
 
     // Capture the baseline total from the DB then submit a refine.
     const before = (await api(tenant, `/quotes/${quoteId}`)) as { total: string };
+    await expect(page.getByTestId("ai-processing-refine")).toBeVisible();
     await fill(page, "refine-instructions", "Add a second RCBO on the new circuit for redundancy.");
     await tap(page, "refine-submit");
 

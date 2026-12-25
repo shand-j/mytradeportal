@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../../../components/ui/Button";
+import { AiProcessingNotice } from "../../../components/ui/AiProcessingNotice";
 import { Icon } from "../../../components/ui/Icon";
 import { Text } from "../../../components/ui/Text";
 import { useBusiness } from "../../../theme/ThemeProvider";
@@ -110,6 +111,8 @@ export function ConsentsStep({
           onToggle={() => update("landlordPermission", !consents.landlordPermission)}
         />
       ) : null}
+
+      <AiProcessingNotice context="intake" />
 
       {submitError ? (
         <View testID="quote-submit-error" style={styles.errorBanner}>

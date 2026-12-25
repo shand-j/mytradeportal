@@ -1,21 +1,18 @@
 const PAINS = [
   {
     title: 'Losing quotes',
-    body: "A customer messages you mid-job. You mean to reply tonight. By then they've already booked someone who answered in five minutes.",
-    stat: '78%',
-    statLabel: 'of customers hire whoever responds first',
+    body: 'A customer messages you mid-job. You mean to reply tonight. By then they may already have booked someone who answered sooner.',
+    label: 'Keep enquiries and follow-ups together',
   },
   {
     title: 'Evenings eaten by admin',
-    body: 'Quotes, invoices and appointment juggling - all done at the kitchen table after a full day on the tools. Unpaid, every week.',
-    stat: '6hrs',
-    statLabel: 'of weekly admin for the average sole trader',
+    body: 'Quotes, invoices and appointment juggling — all done at the kitchen table after a full day on the tools. Unpaid, every week.',
+    label: 'Draft from the job record instead of retyping',
   },
   {
     title: 'Reviews you never got',
-    body: 'Every finished job is a five-star review waiting to happen - but nobody remembers to ask, so your Google profile gathers dust.',
-    stat: '9/10',
-    statLabel: 'of customers read reviews before calling',
+    body: 'Finished jobs can be worth reviewing, but a manual request is easy to forget when the next job is already calling.',
+    label: 'Build review requests into the workflow',
   },
 ]
 
@@ -29,31 +26,26 @@ export default function Problem() {
           </h2>
           <p className="reveal mt-[var(--space-md)] text-[15.5px] leading-[1.75] text-[var(--paper-on-dark-muted)]" style={{ ['--i' as string]: 1 }}>
             Quotes buried in chat threads. Board photos mixed in with family pictures. Customers who
-            meant to leave a review but forgot. You don't need more hours. You need a better way of handling it.
+            meant to leave a review but forgot. It&apos;s a workload problem — and a tooling problem.
           </p>
         </div>
 
         <div className="border-t border-[var(--rule-on-dark)]">
-          {PAINS.map((p, i) => (
+          {PAINS.map((pain, index) => (
             <div
-              key={p.title}
+              key={pain.title}
               className="reveal grid gap-[var(--space-sm)] border-b border-[var(--rule-on-dark)] py-[var(--space-xl)] md:grid-cols-12 md:items-baseline md:gap-[var(--space-lg)]"
-              style={{ ['--i' as string]: i }}
+              style={{ ['--i' as string]: index }}
             >
               <h3 className="font-display text-[clamp(1.3rem,1.9vw,1.75rem)] font-bold leading-[1.1] tracking-[-0.01em] md:col-span-3">
-                {p.title}
+                {pain.title}
               </h3>
-              <p className="max-w-[52ch] text-[14.5px] leading-[1.75] text-[var(--paper-on-dark-muted)] md:col-span-6">
-                {p.body}
+              <p className="max-w-[52ch] text-[14.5px] leading-[1.75] text-[var(--paper-on-dark-muted)] md:col-span-5">
+                {pain.body}
               </p>
-              <div className="md:col-span-3 md:text-right">
-                <p className="tnum font-display text-[clamp(2rem,3.4vw,3rem)] font-extrabold leading-none tracking-[-0.02em] text-[var(--accent)]">
-                  {p.stat}
-                </p>
-                <p className="mt-[var(--space-xs)] text-[12.5px] leading-[1.6] text-[var(--paper-on-dark-muted)] md:ml-auto md:max-w-[22ch]">
-                  {p.statLabel}
-                </p>
-              </div>
+              <p className="font-mono text-[11px] uppercase leading-[1.7] tracking-[0.1em] text-[var(--accent)] md:col-span-4 md:text-right">
+                {pain.label}
+              </p>
             </div>
           ))}
         </div>

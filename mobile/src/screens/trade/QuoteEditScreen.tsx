@@ -3,6 +3,7 @@ import { Alert, Animated, ActionSheetIOS, KeyboardAvoidingView, Platform, Pressa
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
+import { AiProcessingNotice } from "../../components/ui/AiProcessingNotice";
 import { Header } from "../../components/ui/Header";
 import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
@@ -740,6 +741,7 @@ export function QuoteEditScreen({
                 disabled={refineQuoteMutation.isPending}
               />
             </View>
+            <AiProcessingNotice context="refine" />
             <TextInput
               testID="refine-instructions"
               className="h-20 rounded-lg border border-slate-200 px-3 pt-2 text-sm text-slate-900"

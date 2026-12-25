@@ -24,9 +24,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -48,12 +46,6 @@
           "photosPermission": "Allow My Trade Portal to attach photos from your library to jobs and quote requests."
         }
       ],
-      [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "Allow My Trade Portal to use your location so tradespeople can see job areas and plan visits."
-        }
-      ],
       "expo-notifications",
       "expo-font",
       "expo-router",
@@ -63,7 +55,7 @@
         "expo-speech-recognition",
         {
           "microphonePermission": "Allow My Trade Portal to use the microphone so you can dictate job descriptions and quote notes.",
-          "speechRecognitionPermission": "Allow My Trade Portal to transcribe your voice on-device into job descriptions and quote notes."
+          "speechRecognitionPermission": "Allow My Trade Portal to transcribe job descriptions and quote notes using Apple speech recognition, which may process audio on your device or on Apple servers."
         }
       ],
       [

@@ -12,11 +12,17 @@ test('beta pricing surface excludes unavailable features and billing claims', as
   await expect(pricing).toContainText(/free while we're in beta/i)
   await expect(pricing).toContainText(/future launch/i)
   await expect(pricing).toContainText(/no card or paid subscription/i)
+  await expect(pricing).toContainText(/£39/i)
+  await expect(pricing).toContainText(/£59/i)
+  await expect(pricing).toContainText(/£119/i)
+  await expect(pricing).toContainText(/ex VAT/i)
+  await expect(pricing).toContainText(/14-day free trial, no card required/i)
+  await expect(pricing).toContainText(/extend it to 30 days in total/i)
 
   await expect(pricing).not.toContainText(/Certificates/i)
   await expect(pricing).not.toContainText(/Deposits|partial payments/i)
   await expect(pricing).not.toContainText(/Offline mode|offline operation/i)
-  await expect(pricing).not.toContainText(/14 days free|30 days|free trial/i)
+  await expect(pricing).not.toContainText(/£25|£69|£250|£690|per user/i)
   await expect(pricing).not.toContainText(/Paddle/i)
   await expect(pricing).not.toContainText(/Subscribe/i)
   await expect(pricing).toContainText(/Join free beta/i)
@@ -121,7 +127,7 @@ for (const { label, viewport, expectsPrimaryNav } of responsiveNavCases) {
       await expect(menuButton).toBeHidden()
       await expectFullyInViewport(page, ctaDesktop)
 
-      for (const name of ['Try the AI', 'The tour', 'How it works', 'Pricing', 'Reviews', 'Blog']) {
+      for (const name of ['Try the AI', 'The tour', 'How it works', 'Pricing', 'AI checks', 'Blog']) {
         const link = primaryNav.getByRole('link', { name, exact: true })
         await expectFullyInViewport(page, link)
         await expectSingleLine(link)
@@ -139,7 +145,7 @@ for (const { label, viewport, expectsPrimaryNav } of responsiveNavCases) {
     await expect(mobileNav).toBeVisible()
     await expectFullyInViewport(page, mobileNav)
 
-    for (const name of ['Try the AI', 'The tour', 'How it works', 'Pricing', 'Reviews', 'Blog']) {
+    for (const name of ['Try the AI', 'The tour', 'How it works', 'Pricing', 'AI checks', 'Blog']) {
       await expectFullyInViewport(page, mobileNav.getByRole('link', { name, exact: true }))
     }
     await expectFullyInViewport(page, mobileNav.getByRole('link', { name: 'Join the beta', exact: true }))
@@ -149,7 +155,7 @@ for (const { label, viewport, expectsPrimaryNav } of responsiveNavCases) {
 const footerSectionLinks = [
   { name: 'The tour', hash: 'features' },
   { name: 'Pricing', hash: 'pricing' },
-  { name: 'Reviews', hash: 'reviews' },
+  { name: 'AI checks', hash: 'ai-review' },
 ] as const
 
 for (const path of ['/', '/blog', '/blog/ai-in-the-trades', '/help/getting-started']) {
