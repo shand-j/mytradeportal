@@ -91,6 +91,14 @@ function confidencePct(confidence: number): number {
   return Math.round(confidence <= 1 ? confidence * 100 : confidence)
 }
 
+function formatCountdown(ms: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000))
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  if (minutes === 0) return `${seconds}s`
+  return `${minutes}m ${seconds.toString().padStart(2, '0')}s`
+}
+
 /* ------------------------------------------------------------------ */
 /* Screen states                                                       */
 /* ------------------------------------------------------------------ */
@@ -100,17 +108,26 @@ function IntakeScreen({
   setDescription,
   error,
   errorStatus,
+  retryAfter,
+  now,
   busy,
   onGenerate,
+  onTryAnotherExample,
 }: {
   description: string
   setDescription: (v: string) => void
   error: string | null
   errorStatus: number | null
+  retryAfter: Date | null
+  now: number
   busy: boolean
   onGenerate: () => void
+  onTryAnotherExample: () => void
 }) {
-  const canGenerate = description.trim().length >= MIN_CHARS && !busy
+  const lockedUntil = retryAfter?.getTime() ?? 0
+  const isLocked = errorStatus === 429 && lockedUntil > now
+  const remaining = lockedUntil - now
+  const canGenerate = description.trim().length >= MIN_CHARS && !busy && !isLocked
   return (
     <div className="space-y-3 px-3 pb-4">
       <div className="space-y-2 rounded-2xl bg-slate-100 p-4">
@@ -143,16 +160,40 @@ function IntakeScreen({
 
       {error && (
         <div role="alert" className="rounded-2xl bg-amber-50 p-4">
-          <p className="text-[11.5px] leading-snug text-amber-800">{error}</p>
+          <p className="text-[11.5px] leading-snug text-amber-800">
+            {isLocked ? `Try again in ${formatCountdown(remaining)}` : error}
+          </p>
           {errorStatus === 429 && (
-            <a
-              href={TESTFLIGHT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-flex items-center justify-center rounded-xl bg-[#2563eb] px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm"
-            >
-              Join the beta
-            </a>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {isLocked ? (
+                <a
+                  href={TESTFLIGHT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center rounded-xl bg-[#2563eb] px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm"
+                >
+                  Join the beta
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onTryAnotherExample}
+                  className="inline-flex items-center justify-center rounded-xl bg-white px-3.5 py-2 text-[12.5px] font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200"
+                >
+                  Try another example
+                </button>
+              )}
+              {!isLocked && (
+                <a
+                  href={TESTFLIGHT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center rounded-xl bg-[#2563eb] px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm"
+                >
+                  Join the beta
+                </a>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -354,6 +395,8 @@ export default function TryDemo() {
   const [busy, setBusy] = useState<'generate' | 'refine' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
+  const [retryAfter, setRetryAfter] = useState<Date | null>(null)
+  const [now, setNow] = useState<number>(Date.now())
   const abortRef = useRef<AbortController | null>(null)
 
   /* Abort any in-flight request when the section unmounts. */
@@ -361,6 +404,29 @@ export default function TryDemo() {
     const ref = abortRef
     return () => ref.current?.abort()
   }, [])
+
+  /* Tick the countdown while a 429 Retry-After is in the future. */
+  useEffect(() => {
+    if (!retryAfter || retryAfter.getTime() <= Date.now()) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [retryAfter])
+
+  /* Clear the lock once the server-side cooldown has elapsed. */
+  useEffect(() => {
+    if (retryAfter && now >= retryAfter.getTime()) {
+      setError(null)
+      setErrorStatus(null)
+      setRetryAfter(null)
+    }
+  }, [now, retryAfter])
+
+  const resetDemo = () => {
+    setDescription('')
+    setError(null)
+    setErrorStatus(null)
+    setRetryAfter(null)
+  }
 
   const run = async (kind: 'generate' | 'refine') => {
     const controller = new AbortController()
@@ -390,6 +456,7 @@ export default function TryDemo() {
       if (err instanceof DemoApiError) {
         setError(err.message)
         setErrorStatus(err.status)
+        setRetryAfter(err.retryAfter ?? null)
       } else if (err instanceof Error && err.name === 'AbortError') {
         // unmounted or superseded - leave state untouched
       } else {
@@ -416,6 +483,7 @@ export default function TryDemo() {
                   setQuote(null)
                   setError(null)
                   setErrorStatus(null)
+                  setRetryAfter(null)
                   setInstructions('')
                 }
               : undefined
@@ -446,8 +514,11 @@ export default function TryDemo() {
               setDescription={setDescription}
               error={error}
               errorStatus={errorStatus}
+              retryAfter={retryAfter}
+              now={now}
               busy={busy !== null}
               onGenerate={() => void run('generate')}
+              onTryAnotherExample={resetDemo}
             />
           )}
         </div>

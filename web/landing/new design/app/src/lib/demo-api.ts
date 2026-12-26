@@ -52,11 +52,14 @@ export interface RefineQuoteRequest {
 
 export class DemoApiError extends Error {
   status: number
+  /** Server-provided time after which the request may be retried (e.g. 429). */
+  retryAfter?: Date
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, retryAfter?: Date) {
     super(message)
     this.name = 'DemoApiError'
     this.status = status
+    this.retryAfter = retryAfter
   }
 }
 
@@ -103,6 +106,21 @@ function fallbackMessage(status: number): string {
   return 'That did not work - check the description and try again.'
 }
 
+/**
+ * Parse a `Retry-After` header value into an absolute Date.
+ * Handles integer seconds and HTTP-date formats.
+ */
+function parseRetryAfter(value: string | null): Date | undefined {
+  if (!value) return undefined
+  const trimmed = value.trim()
+  if (/^\d+$/.test(trimmed)) {
+    return new Date(Date.now() + parseInt(trimmed, 10) * 1000)
+  }
+  const date = new Date(trimmed)
+  if (!Number.isNaN(date.getTime())) return date
+  return undefined
+}
+
 async function postJson(path: string, body: unknown, signal?: AbortSignal): Promise<DemoQuote> {
   // Own controller for the 5-minute timeout, chained to the caller's signal so
   // unmounting the component cancels the in-flight request. A timeout abort is
@@ -133,13 +151,14 @@ async function postJson(path: string, body: unknown, signal?: AbortSignal): Prom
   }
   try {
     if (!res.ok) {
+      const retryAfter = parseRetryAfter(res.headers.get('Retry-After'))
       let detail = ''
       try {
         detail = extractDetail(await res.json())
       } catch {
         // non-JSON error body - fall through to the status-based message
       }
-      throw new DemoApiError(detail || fallbackMessage(res.status), res.status)
+      throw new DemoApiError(detail || fallbackMessage(res.status), res.status, retryAfter)
     }
     return (await res.json()) as DemoQuote
   } finally {
