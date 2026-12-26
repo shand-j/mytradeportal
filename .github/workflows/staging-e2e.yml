@@ -8,6 +8,10 @@ name: Staging E2E
 on:
   push:
     branches: [main]
+  # Standing weekly UAT smoke cadence — the same suite also runs every Monday
+  # morning as a calendar reminder independent of release pushes.
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 concurrency:
