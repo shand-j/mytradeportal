@@ -11,6 +11,7 @@ import pytest
 from app.config import settings
 from app.limiter import limiter
 from app.models import DemoQuoteEvent
+from app.routers.demo import _DEMO_USED_COOLDOWN_SECONDS
 from sqlalchemy import select
 
 if TYPE_CHECKING:
@@ -335,14 +336,14 @@ async def test_demo_generate_second_attempt_without_cookie_gets_429_via_redis(
     assert second.status_code == 429
     assert second.json() == {"detail": _DEMO_USED_MESSAGE}
 
-    # The fingerprint and IP flags were stored with ~30-day TTL.
+    # The fingerprint and IP flags were stored with the short cooldown TTL.
     from app.redis_client import get_redis
 
     redis = get_redis()
     keys = [k async for k in redis.scan_iter(match=f"{_DEMO_USED_KEY_PREFIX}*")]
     assert len(keys) == 2
     ttl = await redis.ttl(keys[0])
-    assert 29 * 24 * 60 * 60 < ttl <= 30 * 24 * 60 * 60
+    assert _DEMO_USED_COOLDOWN_SECONDS - 5 < ttl <= _DEMO_USED_COOLDOWN_SECONDS
 
 
 @pytest.mark.asyncio
@@ -436,6 +437,27 @@ async def test_demo_generate_429_carries_cors_credentials_header(
 
 
 @pytest.mark.asyncio
+async def test_demo_generate_429_includes_retry_after_header(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """The one-shot gate tells the landing UI when it can try again."""
+    with _mock_llm():
+        first = await client.post(
+            "/demo/quotes/generate",
+            json={"description": DESCRIPTION},
+        )
+    assert first.status_code == 200, first.text
+
+    second = await client.post(
+        "/demo/quotes/generate",
+        json={"description": DESCRIPTION},
+        cookies={_DEMO_USED_COOKIE: "1"},
+    )
+    assert second.status_code == 429
+    assert second.headers.get("Retry-After") == str(_DEMO_USED_COOLDOWN_SECONDS)
+
+
+@pytest.mark.asyncio
 async def test_demo_generate_success_sets_used_cookie_with_cross_site_attributes(
     client: AsyncClient, db: AsyncSession
 ) -> None:
@@ -454,7 +476,7 @@ async def test_demo_generate_success_sets_used_cookie_with_cross_site_attributes
     assert morsel["samesite"].lower() == "none"
     assert morsel["secure"] is True
     assert morsel["path"] == "/"
-    assert morsel["max-age"] == str(180 * 24 * 60 * 60)
+    assert morsel["max-age"] == str(_DEMO_USED_COOLDOWN_SECONDS)
 
 
 @pytest.mark.asyncio

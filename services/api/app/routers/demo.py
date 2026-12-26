@@ -101,19 +101,19 @@ def _demo_llm_overrides() -> _DemoLLMOverrides:
     return {}
 
 
-# One generate per visitor: a successful generate sets the ``mtp_demo_used``
-# cookie (180 days, SameSite=None+Secure so the cross-site landing XHR carries
-# it) plus two Redis flags (30 days) as the no-cookie fallback: a browser
-# fingerprint (IP+UA+Accept-Language) and a bare IP flag. The IP flag is what
-# stops incognito mode: no cookie, but the address is the same. Refine is never
-# gated this way — it is part of the same quote.
+# One generate per visitor per cooldown: a successful generate sets the
+# ``mtp_demo_used`` cookie plus two Redis flags as the no-cookie fallback: a
+# browser fingerprint (IP+UA+Accept-Language) and a bare IP flag. The IP flag is
+# what stops incognito mode: no cookie, but the address is the same. Refine is
+# never gated this way — it is part of the same quote. Both cookie and Redis
+# flags share a short cooldown so a visitor who fat-fingers their first attempt
+# gets a real retry path instead of a permanent lockout.
 #
 # A device MAC address cannot be captured here: MACs are link-layer and are
 # stripped by the first router, so no web server ever sees them.
 _DEMO_USED_COOKIE = "mtp_demo_used"
 _DEMO_USED_MESSAGE = "You've already tried the AI demo — download the app for unlimited quotes."
-_DEMO_USED_MAX_AGE_SECONDS = 180 * 24 * 60 * 60
-_DEMO_USED_REDIS_TTL_SECONDS = 30 * 24 * 60 * 60
+_DEMO_USED_COOLDOWN_SECONDS = 5 * 60
 _DEMO_USED_KEY_PREFIX = "mtp:demo:used:"
 _DEMO_USED_IP_KEY_PREFIX = "mtp:demo:used:ip:"
 
@@ -229,7 +229,7 @@ async def _mark_demo_used(request: Request) -> None:
     try:
         redis = get_redis()
         for key in (_demo_used_key(request), _demo_used_ip_key(request)):
-            await redis.set(key, "1", nx=True, ex=_DEMO_USED_REDIS_TTL_SECONDS)
+            await redis.set(key, "1", nx=True, ex=_DEMO_USED_COOLDOWN_SECONDS)
     except Exception as exc:  # cache down must not break the demo
         logger.warning(
             "demo_used_mark_failed",
@@ -369,14 +369,16 @@ async def demo_generate_quote(
 ) -> DemoQuoteResponse:
     """Generate a guide-priced quote for a job description. No auth required.
 
-    One generate per visitor: a cookie (or its Redis fingerprint fallback)
-    from a previous successful generate is rejected with 429 before any LLM
-    spend. Refine remains unlimited.
+    One generate per visitor per cooldown: a cookie (or its Redis fingerprint
+    fallback) from a previous successful generate is rejected with 429 before
+    any LLM spend. The 429 carries ``Retry-After`` so the UI can show a live
+    countdown. Refine remains unlimited.
     """
     if await _demo_already_used(request):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=_DEMO_USED_MESSAGE,
+            headers={"Retry-After": str(_DEMO_USED_COOLDOWN_SECONDS)},
         )
     started = time.perf_counter()
     llm_overrides = _demo_llm_overrides()
@@ -434,7 +436,7 @@ async def demo_generate_quote(
     response.set_cookie(
         _DEMO_USED_COOKIE,
         "1",
-        max_age=_DEMO_USED_MAX_AGE_SECONDS,
+        max_age=_DEMO_USED_COOLDOWN_SECONDS,
         httponly=True,
         samesite="none",
         secure=True,
