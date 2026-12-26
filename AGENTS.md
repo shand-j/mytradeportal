@@ -356,7 +356,7 @@ remain.
 | Icons | `@expo/vector-icons` | `lucide-react` |
 | Charts | — | `recharts` |
 | Test E2E | Playwright (drives web build) | Playwright |
-| Test unit | (none configured) | Vitest + jsdom |
+| Test unit | Vitest | Vitest + jsdom |
 
 ### Active/inherited shared code
 
@@ -606,6 +606,9 @@ pnpm ios
 # Type check
 pnpm lint
 
+# Unit tests
+pnpm test:unit
+
 # Install Playwright browsers for E2E
 pnpm e2e:install
 
@@ -781,6 +784,13 @@ The default config (`playwright.config.ts`) starts the Docker stack and runs the
 local E2E suite. Additional configs exist for prod replica, prod smoke, and
 video recording.
 
+### `mobile/` — Vitest unit tests
+
+```bash
+cd mobile
+pnpm test:unit
+```
+
 ### `mobile/` — Playwright E2E
 
 The mobile E2E suite drives the app as a web build. It is intended to run
@@ -851,7 +861,7 @@ pytest -m security -v --no-cov
 
 | Workflow | Status | Notes |
 |---|---|---|
-| `ci.yml` | Active | Python (ruff/mypy/pytest) + mobile tsc gates, schema-sync job, Railway IaC deploy on push to main; hard rules in `docs/ci-hard-rules.md` |
+| `ci.yml` | Active | Python (ruff/mypy/pytest) + mobile typecheck and unit-test gates, schema-sync job, Railway IaC deploy on push to main; hard rules in `docs/ci-hard-rules.md` |
 | `pr-verify.yml` | Active | Spins up a Railway PR preview env and smokes it (health, landing token pages, quote-request submit); `pnpm audit --audit-level=high` is a hard gate here |
 | `staging-e2e.yml` | Active | Staging E2E suites; the write suite signs Paddle webhook payloads locally with the sandbox secret — never calls the live Paddle API |
 | `security-audit.yml` | Weekly cron + manual | Runs the security suite against live backend |
