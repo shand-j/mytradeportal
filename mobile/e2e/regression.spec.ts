@@ -10,6 +10,7 @@ import {
   loginAsTradeOwner,
   seedBusinessServices,
   seedCommunication,
+  seedContact,
   seedCustomer,
   seedLead,
   seedScheduledJob,
@@ -325,19 +326,30 @@ test.describe.serial("C — AI quote generation and send", () => {
   test.beforeAll(async () => {
     tenant = await createTestTenant("ai-quote");
     await seedBusinessServices(tenant);
-    const lead = await seedLead(tenant, {
-      title: "E2E AI consumer unit",
-      category: "consumer_unit",
-      contact: {
-        name: "E2E AI Lead",
-        email: "ai-lead@e2e.example.com",
-        phone: "07700 900321",
-        postcode: "SK8 3NJ",
-      },
-      urgency: "this_week",
-      structuredData: {
-        property: { type: "detached", age: "post_2000", bedrooms: 3, parking: true },
-        questionnaire: { consumer_unit: { circuits: "8", reason: "old_fuse_wire" }, notes: "" },
+    const contact = await seedContact(tenant, {
+      name: "E2E AI Lead",
+      email: "ai-lead@e2e.example.com",
+      phone: "07700 900321",
+      postcode: "SK8 3NJ",
+    });
+    // Public requests auto-draft in the background. Use a staff-created lead so
+    // this journey still exercises the manual intake/generation action.
+    const lead = await api(tenant, "/quote-requests", {
+      method: "POST",
+      body: {
+        contact_id: contact.id,
+        source: "manual",
+        raw_text: "E2E AI consumer unit",
+        structured_data: {
+          title: "E2E AI consumer unit",
+          category: "consumer_unit",
+          property: { type: "detached", age: "post_2000", bedrooms: 3, parking: true },
+          questionnaire: {
+            consumer_unit: { circuits: "8", reason: "old_fuse_wire" },
+            notes: "",
+          },
+        },
+        urgency: "this_week",
       },
     });
     leadId = lead.id;
