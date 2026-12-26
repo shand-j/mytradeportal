@@ -28,7 +28,11 @@ function statusDetail(status: PaymentsStatus): string {
 export function StripeConnectCard() {
   const statusQuery = usePaymentsStatus();
   const { start, connecting, error, onboarding } = useStripeConnectOnboarding();
-  const status = statusQuery.data;
+  // Treat any active fetch as loading so stale cached data (e.g. a previous
+  // "Not connected" snapshot) is never presented as the current status while
+  // a fresh /payments/status request is in flight.
+  const status = statusQuery.isFetching ? undefined : statusQuery.data;
+  const isLoading = statusQuery.isLoading || statusQuery.isFetching;
 
   return (
     <View className="gap-4">
@@ -39,7 +43,7 @@ export function StripeConnectCard() {
           </Text>
           <View className="rounded-full bg-white px-2 py-0.5">
             <Text testID="payments-status" variant="caption" weight="semibold">
-              {statusQuery.isLoading ? "Loading…" : status ? statusLabel(status) : "Unavailable"}
+              {isLoading ? "Loading…" : status ? statusLabel(status) : "Unavailable"}
             </Text>
           </View>
         </View>
@@ -66,7 +70,7 @@ export function StripeConnectCard() {
                   ? "Finish Stripe setup"
                   : "Connect Stripe"
             }
-            disabled={connecting || statusQuery.isLoading}
+            disabled={connecting || isLoading}
             onPress={() => void start()}
           />
         )}
