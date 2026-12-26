@@ -1,0 +1,40 @@
+{
+  "prompt_version": "quote-draft.v10",
+  "line_style": "itemised",
+  "fixture_source": "services/api/evals/fixtures/canned_responses.json",
+  "jobs": [
+    {
+      "id": "consumer-unit-replacement",
+      "rationale": "Top-3 domestic job: full consumer-unit upgrade with materials and certification.",
+      "expected_kinds": ["labour", "material"],
+      "min_keyword_hits": 4,
+      "expected_keywords": ["consumer unit", "rcbo", "testing", "certification", "fuse", "surge"],
+      "price_band_gbp": [450, 900],
+      "min_line_count": 3,
+      "max_line_count": 12,
+      "required_phrases": ["consumer unit", "rcbo"]
+    },
+    {
+      "id": "additional-sockets",
+      "rationale": "Top-3 domestic job: small accessory additions, mixes labour, materials and callout.",
+      "expected_kinds": ["labour", "material", "callout"],
+      "min_keyword_hits": 3,
+      "expected_keywords": ["socket", "cable", "back box", "faceplate", "trunking"],
+      "price_band_gbp": [150, 400],
+      "min_line_count": 3,
+      "max_line_count": 12,
+      "required_phrases": ["socket"]
+    },
+    {
+      "id": "eicr-3-bed",
+      "rationale": "Top-3 domestic job: inspection-only, labour/callout only, no materials.",
+      "expected_kinds": ["labour", "callout"],
+      "min_keyword_hits": 3,
+      "expected_keywords": ["eicr", "inspection", "testing", "certificate", "report"],
+      "price_band_gbp": [150, 350],
+      "min_line_count": 1,
+      "max_line_count": 12,
+      "required_phrases": ["eicr"]
+    }
+  ]
+}

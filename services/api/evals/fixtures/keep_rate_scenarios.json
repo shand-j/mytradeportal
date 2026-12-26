@@ -1,0 +1,176 @@
+[
+  {
+    "id": "unchanged-single-line",
+    "description": "A single draft line survives exactly as-is.",
+    "draft": {
+      "line_items": [
+        {"description": "Install one additional double socket", "quantity": "2", "unit_price": "85.00", "unit": "each"}
+      ]
+    },
+    "final": {
+      "line_items": [
+        {"description": "Install one additional double socket", "quantity": "2", "unit_price": "85.00", "unit": "each"}
+      ]
+    },
+    "expected": {
+      "keep_rate": "1.000",
+      "price_drift_pct": "0.00",
+      "lines_added": 0,
+      "lines_removed": 0,
+      "description_rewrites": 0
+    }
+  },
+  {
+    "id": "price-edited-no-keep",
+    "description": "Description and quantity match but unit price changes, so the line is matched but not kept.",
+    "draft": {
+      "line_items": [
+        {"description": "Install one additional double socket", "quantity": "1", "unit_price": "100.00", "unit": "each"}
+      ]
+    },
+    "final": {
+      "line_items": [
+        {"description": "Install one additional double socket", "quantity": "1", "unit_price": "120.00", "unit": "each"}
+      ]
+    },
+    "expected": {
+      "keep_rate": "0.000",
+      "price_drift_pct": "20.00",
+      "lines_added": 0,
+      "lines_removed": 0,
+      "description_rewrites": 0
+    }
+  },
+  {
+    "id": "description-rewrite",
+    "description": "Fuzzy-match threshold rewrite: description changes enough to fail exact match but stays similar.",
+    "draft": {
+      "line_items": [
+        {"description": "Supply and install double socket", "quantity": "1", "unit_price": "85.00", "unit": "each"}
+      ]
+    },
+    "final": {
+      "line_items": [
+        {"description": "Supply and install double socket outlet", "quantity": "1", "unit_price": "85.00", "unit": "each"}
+      ]
+    },
+    "expected": {
+      "keep_rate": "0.000",
+      "price_drift_pct": "0.00",
+      "lines_added": 0,
+      "lines_removed": 0,
+      "description_rewrites": 1
+    }
+  },
+  {
+    "id": "line-added",
+    "description": "An extra line is added in the final quote; the original draft line is unchanged.",
+    "draft": {
+      "line_items": [
+        {"description": "Consumer unit replacement labour", "quantity": "1", "unit_price": "520.00", "unit": "job"}
+      ]
+    },
+    "final": {
+      "line_items": [
+        {"description": "Consumer unit replacement labour", "quantity": "1", "unit_price": "520.00", "unit": "job"},
+        {"description": "New metal consumer unit with RCBOs", "quantity": "1", "unit_price": "180.00", "unit": "each"}
+      ]
+    },
+    "expected": {
+      "keep_rate": "1.000",
+      "price_drift_pct": "0.00",
+      "lines_added": 1,
+      "lines_removed": 0,
+      "description_rewrites": 0
+    }
+  },
+  {
+    "id": "line-removed",
+    "description": "One of two draft lines is removed; the other survives unchanged.",
+    "draft": {
+      "line_items": [
+        {"description": "Consumer unit replacement labour", "quantity": "1", "unit_price": "520.00", "unit": "job"},
+        {"description": "New metal consumer unit with RCBOs", "quantity": "1", "unit_price": "180.00", "unit": "each"}
+      ]
+    },
+    "final": {
+      "line_items": [
+        {"description": "Consumer unit replacement labour", "quantity": "1", "unit_price": "520.00", "unit": "job"}
+      ]
+    },
+    "expected": {
+      "keep_rate": "0.500",
+      "price_drift_pct": "0.00",
+      "lines_added": 0,
+      "lines_removed": 1,
+      "description_rewrites": 0
+    }
+  },
+  {
+    "id": "mixed-edit-and-rewrite",
+    "description": "Three draft lines: one unchanged, one price-edited, one rewritten. Keep rate is 1/3.",
+    "draft": {
+      "line_items": [
+        {"description": "Labour to replace consumer unit", "quantity": "1", "unit_price": "520.00", "unit": "job"},
+        {"description": "Metal consumer unit with RCBOs", "quantity": "1", "unit_price": "180.00", "unit": "each"},
+        {"description": "Supply and install double socket", "quantity": "1", "unit_price": "85.00", "unit": "each"}
+      ]
+    },
+    "final": {
+      "line_items": [
+        {"description": "Labour to replace consumer unit", "quantity": "1", "unit_price": "520.00", "unit": "job"},
+        {"description": "Metal consumer unit with RCBOs", "quantity": "1", "unit_price": "220.00", "unit": "each"},
+        {"description": "Supply and install double socket outlet", "quantity": "1", "unit_price": "85.00", "unit": "each"}
+      ]
+    },
+    "expected": {
+      "keep_rate": "0.333",
+      "price_drift_pct": "5.10",
+      "lines_added": 0,
+      "lines_removed": 0,
+      "description_rewrites": 1
+    }
+  },
+  {
+    "id": "normalisation-match",
+    "description": "Whitespace and case differences are normalised before matching.",
+    "draft": {
+      "line_items": [
+        {"description": "  Install   Double SOCKET ", "quantity": "1", "unit_price": "85.00", "unit": "each"}
+      ]
+    },
+    "final": {
+      "line_items": [
+        {"description": "install double socket", "quantity": "1", "unit_price": "85.00", "unit": "each"}
+      ]
+    },
+    "expected": {
+      "keep_rate": "1.000",
+      "price_drift_pct": "0.00",
+      "lines_added": 0,
+      "lines_removed": 0,
+      "description_rewrites": 0
+    }
+  },
+  {
+    "id": "complete-overhaul",
+    "description": "Every draft line is removed and replaced with unrelated final lines.",
+    "draft": {
+      "line_items": [
+        {"description": "Full house rewire", "quantity": "1", "unit_price": "3500.00", "unit": "job"}
+      ]
+    },
+    "final": {
+      "line_items": [
+        {"description": "Garden office lighting circuit", "quantity": "1", "unit_price": "900.00", "unit": "job"}
+      ]
+    },
+    "expected": {
+      "keep_rate": "0.000",
+      "price_drift_pct": null,
+      "lines_added": 1,
+      "lines_removed": 1,
+      "description_rewrites": 0
+    }
+  }
+]
