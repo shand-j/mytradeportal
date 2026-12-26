@@ -38,11 +38,24 @@ def _tenant_key(request: Request) -> str:
     return f"ip:{get_remote_address(request)}"
 
 
+def _customer_key(request: Request) -> str:
+    """Bucket per authenticated customer by bearer token.
+
+    The raw JWT is used only as a rate-limit bucket key; it is never logged.
+    Falls back to source IP when no Authorization header is present.
+    """
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        return f"customer:{auth[7:]}"
+    return f"ip:{get_remote_address(request)}"
+
+
 # Default key is per-IP. Per-tenant decorators pass ``key_func=tenant_key``.
 limiter = Limiter(key_func=get_remote_address, enabled=True)
 
 
-# Export ``tenant_key`` so router decorators can opt into per-tenant buckets.
+# Export ``tenant_key`` and ``customer_key`` so router decorators can opt in.
 tenant_key = _tenant_key
+customer_key = _customer_key
 
-__all__ = ["limiter", "tenant_key"]
+__all__ = ["customer_key", "limiter", "tenant_key"]

@@ -30,7 +30,7 @@ from app.database import get_db
 from app.dependencies import CurrentCustomerDep, _extract_tenant_slug
 from app.email import send_customer_email, send_event_email
 from app.email_templates import account_created as account_created_template
-from app.limiter import limiter
+from app.limiter import customer_key, limiter
 from app.models import (
     Appointment,
     BillOfQuantities,
@@ -800,7 +800,9 @@ async def get_customer_deletion_disclosure(
     "/me/request-deletion-verification",
     response_model=CustomerDeletionVerificationResponse,
 )
+@limiter.limit("3/hour", key_func=customer_key)
 async def request_customer_deletion_verification(
+    request: Request,
     customer: CurrentCustomerDep,
     db: DbDep,
 ) -> CustomerDeletionVerificationResponse:
@@ -1054,20 +1056,23 @@ async def delete_current_customer(
                 },
             )
         token_record = await db.scalar(
-            select(CustomerPortalToken).where(
+            select(CustomerPortalToken)
+            .where(
                 CustomerPortalToken.customer_id == customer.id,
                 CustomerPortalToken.tenant_id == customer.tenant_id,
                 CustomerPortalToken.token_hash == hash_portal_token(data.verification_secret),
+                CustomerPortalToken.next_path == "/me/delete",
                 CustomerPortalToken.revoked_at.is_(None),
                 CustomerPortalToken.expires_at > datetime.now(UTC),
             )
+            .with_for_update()
         )
         if token_record is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={
                     "code": "invalid_verification_secret",
-                    "detail": "The verification code is invalid or has expired. Please request a new one.",
+                    "detail": "The verification code is invalid, expired, or not for account deletion. Please request a new one.",
                 },
             )
         token_record.revoked_at = datetime.now(UTC)
