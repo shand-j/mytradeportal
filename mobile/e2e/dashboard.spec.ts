@@ -127,7 +127,7 @@ test.describe.serial("M — Dashboard & navigation", () => {
 
     // C18: the messages tab exists and lands on the inbox.
     await tap(page, "tab-more");
-    await page.getByText("Messages", { exact: true }).click();
+    await tap(page, "more-messages");
     await page
       .locator('[data-testid="new-message-button"]')
       .waitFor({ state: "visible", timeout: 30000 });
