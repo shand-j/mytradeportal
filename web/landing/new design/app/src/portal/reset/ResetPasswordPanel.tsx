@@ -1,10 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { usePageMeta } from '../../hooks/usePageMeta'
-import { confirmPasswordReset, inspectResetToken } from '../../lib/reset-api'
+import {
+  confirmPasswordReset,
+  inspectResetToken,
+  requestPasswordReset,
+} from '../../lib/reset-api'
 import { TESTFLIGHT_URL, testflightConfigured } from '@/lib/site'
 
-type Status = 'verifying' | 'invalid' | 'ready' | 'submitting' | 'success'
+type Status =
+  | 'verifying'
+  | 'invalid'
+  | 'request'
+  | 'requested'
+  | 'ready'
+  | 'submitting'
+  | 'success'
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -22,9 +33,12 @@ export function ResetPasswordPanel() {
   const [searchParams] = useSearchParams()
   const [token] = useState(() => searchParams.get('token') ?? '')
   const [status, setStatus] = useState<Status>(() =>
-    searchParams.get('token') ? 'verifying' : 'invalid',
+    searchParams.get('token') ? 'verifying' : 'request',
   )
   const [email, setEmail] = useState('')
+  const [requestEmail, setRequestEmail] = useState('')
+  const [requestSubmitting, setRequestSubmitting] = useState(false)
+  const [requestError, setRequestError] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
@@ -68,6 +82,24 @@ export function ResetPasswordPanel() {
     }
   }
 
+  const onRequestSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = requestEmail.trim()
+    if (!trimmed || requestSubmitting) return
+    setRequestSubmitting(true)
+    setRequestError('')
+    try {
+      await requestPasswordReset(trimmed)
+      setStatus('requested')
+    } catch (err) {
+      setRequestError(
+        err instanceof Error ? err.message : 'Something went wrong - please try again.',
+      )
+    } finally {
+      setRequestSubmitting(false)
+    }
+  }
+
   return (
     <section className="w-full max-w-[520px] border-2 border-[var(--ink)] bg-[var(--paper)] p-6 md:p-10">
       <p className="spec-label text-[var(--muted)]">Account security</p>
@@ -85,8 +117,72 @@ export function ResetPasswordPanel() {
       {status === 'invalid' && (
         <div className="mt-[var(--space-lg)]" role="alert">
           <p className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-4 text-[14px] leading-relaxed">
-            This reset link is invalid or has expired. Links are single-use and last 30 minutes -
-            request a fresh one from the app’s forgotten-password screen.
+            This reset link is invalid or has expired. Links are single-use and last 30 minutes.
+          </p>
+          <div className="mt-[var(--space-md)] flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => setStatus('request')}
+              className="chip chip--fill w-full justify-center"
+            >
+              Request a new reset link
+            </button>
+            <p className="text-[13.5px] text-[var(--muted)]">
+              <Link to="/" className="link-arrow">
+                Back home
+              </Link>
+            </p>
+          </div>
+        </div>
+      )}
+
+      {status === 'request' && (
+        <form
+          onSubmit={onRequestSubmit}
+          className="mt-[var(--space-lg)] space-y-[var(--space-md)]"
+        >
+          <div>
+            <label htmlFor="reset-email" className="spec-label text-[var(--muted)]">
+              Email address
+            </label>
+            <input
+              id="reset-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={requestEmail}
+              onChange={(e) => setRequestEmail(e.target.value)}
+              className="mt-[var(--space-2xs)] w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[15px] focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent-dark)]"
+            />
+          </div>
+
+          {requestError && (
+            <p
+              role="alert"
+              className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-3.5 text-[13.5px] leading-relaxed"
+            >
+              {requestError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={!requestEmail.trim() || requestSubmitting}
+            className="chip chip--fill w-full justify-center disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {requestSubmitting ? 'Sending…' : 'Send reset link'}
+          </button>
+        </form>
+      )}
+
+      {status === 'requested' && (
+        <div className="mt-[var(--space-lg)]" role="status">
+          <p className="border-2 border-[var(--ink)] bg-[var(--accent)] p-4 text-[14px] font-semibold leading-relaxed text-white">
+            Check your email
+          </p>
+          <p className="mt-[var(--space-md)] text-[14.5px] leading-relaxed">
+            If an account exists for that email, a reset link has been sent. Links are single-use
+            and last 30 minutes.
           </p>
           <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
             <Link to="/" className="link-arrow">

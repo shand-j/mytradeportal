@@ -66,3 +66,13 @@ export async function confirmPasswordReset(token: string, newPassword: string): 
   })
   if (!res.ok) await parseError(res)
 }
+
+/** Request a new reset link for the given email. Always appears to succeed. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const res = await fetch(`${API}/auth/password-reset/request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email.trim() }),
+  })
+  if (!res.ok) await parseError(res)
+}
