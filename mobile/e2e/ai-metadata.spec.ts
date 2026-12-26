@@ -96,9 +96,18 @@ test.describe.serial("T — AI metadata contract", () => {
         line_items: AI_LINES,
       },
     });
-    const lead = await seedLead(tenant, {
-      title: "E2E AI disclosure intake",
-      contact: { name: "E2E AI Disclosure Customer", email: contact.email },
+    // Public quote requests now auto-draft a quote in the background, so the
+    // lead detail button becomes "Review draft quote" and skips the generate
+    // intake screen. Use a staff-created manual lead to reach the generate flow.
+    const lead = await api(tenant, "/quote-requests", {
+      method: "POST",
+      body: {
+        contact_id: contact.id,
+        source: "manual",
+        raw_text: "E2E AI disclosure intake",
+        structured_data: { title: "E2E AI disclosure intake" },
+        urgency: "normal",
+      },
     });
 
     await loginAsTradeOwner(page, tenant);
