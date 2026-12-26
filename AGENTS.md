@@ -440,7 +440,7 @@ mytradeportal/
 ├── .env.example              # Environment variable template
 ├── .editorconfig             # 2-space default, 4-space Python
 ├── .gitignore
-├── package.json              # Root workspace scripts and shared build dependencies
+├── package.json              # Root workspace: Supabase CLI scripts only
 ├── pnpm-workspace.yaml       # Workspace globs + pnpm overrides/audit allow-list
 ├── pnpm-lock.yaml
 ├── pyproject.toml            # Root Python packaging + ruff/mypy/pytest config
