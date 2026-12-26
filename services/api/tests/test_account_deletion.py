@@ -577,8 +577,10 @@ async def test_customer_self_service_deletion_revokes_access_and_anonymises_acco
     assert old_session.status_code == 401
 
 
-async def test_passwordless_customer_deletion_requires_fresh_mailbox_verification(
-    client: AsyncClient, db: AsyncSession
+async def test_passwordless_customer_deletion_requires_verification_secret(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant = Tenant(slug=f"customer-delete-{uuid4().hex[:8]}", name="Passwordless Co")
     db.add(tenant)
@@ -608,23 +610,72 @@ async def test_passwordless_customer_deletion_requires_fresh_mailbox_verificatio
         email=customer.email,
         subject_type="customer",
     )
+    auth = {"Authorization": f"Bearer {token}"}
 
-    response = await client.post(
+    # Without a verification secret the deletion is blocked.
+    blocked = await client.post(
         "/customer/me/delete",
-        headers={"Authorization": f"Bearer {token}"},
+        headers=auth,
         json={
             "confirm_email": customer.email,
             "acknowledgements": ["financial_record_retention"],
         },
     )
+    assert blocked.status_code == 400
+    assert blocked.json()["detail"]["code"] == "fresh_mailbox_verification_required"
 
-    assert response.status_code == 400
-    assert response.json()["detail"]["code"] == "fresh_mailbox_verification_required"
+    # Request a fresh verification secret.
+    email = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.routers.customer_portal.send_event_email", email)
+    requested = await client.post("/customer/me/request-deletion-verification", headers=auth)
+    assert requested.status_code == 200
+    email.assert_awaited_once()
+    text_body = email.call_args.kwargs["text_body"]
+    secret = text_body.split("Your verification code is: ")[1].split("\n")[0]
+    monkeypatch.undo()
+
+    # Re-requesting revokes the earlier secret.
+    email2 = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.routers.customer_portal.send_event_email", email2)
+    await client.post("/customer/me/request-deletion-verification", headers=auth)
+    email2.assert_awaited_once()
+    text_body2 = email2.call_args.kwargs["text_body"]
+    secret2 = text_body2.split("Your verification code is: ")[1].split("\n")[0]
+    monkeypatch.undo()
+
+    # The first secret is now revoked.
+    with pytest.raises(HTTPException) as exc_info:
+        await delete_current_customer(
+            CustomerDeletionRequest(
+                confirm_email=customer.email,
+                verification_secret=secret,
+                acknowledgements=["financial_record_retention"],
+            ),
+            customer,
+            db,
+        )
+    assert exc_info.value.status_code == 401
+
+    # Deleting with the current secret succeeds and clears the session.
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+    monkeypatch.setattr("app.routers.files.s3_client", _noop_s3_client)
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "verification_secret": secret2,
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+    assert response.status_code == 200, response.text
     await db.refresh(customer)
-    assert customer.is_active is True
-    assert customer.email == "passwordless@example.com"
-    await db.refresh(portal_token)
-    assert portal_token.revoked_at is None
+    assert customer.is_active is False
+    monkeypatch.undo()
+    old_session = await client.get("/customer/me", headers=auth)
+    assert old_session.status_code == 401
 
 
 async def test_customer_deletion_requires_password_and_retention_acknowledgement(

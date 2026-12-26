@@ -19,6 +19,7 @@ export type FormFieldProps = {
   onBlur?: () => void;
   maxLength?: number;
   multiline?: boolean;
+  numberOfLines?: number;
   testID?: string;
 };
 

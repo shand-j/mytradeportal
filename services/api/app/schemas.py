@@ -1805,7 +1805,12 @@ class CustomerDeletionDisclosureRead(BaseModel):
 class CustomerDeletionRequest(BaseModel):
     confirm_email: EmailStr
     password: str | None = Field(default=None, min_length=1, max_length=128)
+    verification_secret: str | None = Field(default=None, min_length=1, max_length=128)
     acknowledgements: list[str] = Field(default_factory=list, max_length=4)
+
+
+class CustomerDeletionVerificationResponse(BaseModel):
+    expires_at: datetime
 
 
 class CustomerDeletionRead(BaseModel):

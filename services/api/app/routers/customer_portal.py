@@ -52,6 +52,7 @@ from app.payment_details import tenant_payment_details
 from app.portal_links import (
     flip_preferred_contact_to_app,
     hash_portal_token,
+    issue_portal_token,
     magic_link_url,
 )
 from app.quote_acceptance import apply_quote_acceptance, apply_quote_decline
@@ -65,6 +66,7 @@ from app.schemas import (
     CustomerDeletionDisclosureRead,
     CustomerDeletionRead,
     CustomerDeletionRequest,
+    CustomerDeletionVerificationResponse,
     CustomerLogin,
     CustomerMagicLinkCustomer,
     CustomerMagicLinkExchange,
@@ -794,6 +796,51 @@ async def get_customer_deletion_disclosure(
     )
 
 
+@router.post(
+    "/me/request-deletion-verification",
+    response_model=CustomerDeletionVerificationResponse,
+)
+async def request_customer_deletion_verification(
+    customer: CurrentCustomerDep,
+    db: DbDep,
+) -> CustomerDeletionVerificationResponse:
+    """Email the account owner a single-use deletion verification secret.
+
+    Passwordless customer accounts (auto-provisioned at intake) must prove
+    fresh mailbox ownership before deletion. The secret is a short-lifetime
+    CustomerPortalToken; re-requesting revokes any earlier unused secret.
+    """
+    expires_at = datetime.now(UTC) + timedelta(minutes=30)
+    raw_secret = await issue_portal_token(
+        db,
+        customer,
+        next_path="/me/delete",
+        ttl=timedelta(minutes=30),
+    )
+    await db.commit()
+
+    await send_event_email(
+        to_email=customer.email,
+        subject="Confirm deletion of your My Trade Portal account",
+        html_body=(
+            "<p>We received a request to delete your My Trade Portal customer account.</p>"
+            f"<p>Your verification code is:<br><strong>{raw_secret}</strong></p>"
+            "<p>Enter this code in the app to continue. It expires in 30 minutes and can only be used once.</p>"
+            "<p>If you didn't request this, you can safely ignore this email.</p>"
+        ),
+        text_body=(
+            "We received a request to delete your My Trade Portal customer account.\n\n"
+            f"Your verification code is: {raw_secret}\n\n"
+            "Enter this code in the app to continue. It expires in 30 minutes and can only be used once.\n\n"
+            "If you didn't request this, you can safely ignore this email."
+        ),
+        event="customer_deletion_verification_requested",
+        template="customer_deletion_verification",
+        context={"customer_id": str(customer.id), "tenant_id": str(customer.tenant_id)},
+    )
+    return CustomerDeletionVerificationResponse(expires_at=expires_at)
+
+
 # Quotes that have become financial records and therefore retain their media.
 _FINANCIAL_QUOTE_STATUSES = frozenset({"approved", "invoiced"})
 
@@ -998,15 +1045,33 @@ async def delete_current_customer(
             detail="confirm_email does not match the customer account email",
         )
     if not customer.password_hash:
-        # A real fresh-mailbox deletion flow is a dependency of #474.
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "code": "fresh_mailbox_verification_required",
-                "detail": "Fresh mailbox verification is required to delete a passwordless account",
-            },
+        if not data.verification_secret:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "fresh_mailbox_verification_required",
+                    "detail": "Fresh mailbox verification is required to delete a passwordless account",
+                },
+            )
+        token_record = await db.scalar(
+            select(CustomerPortalToken).where(
+                CustomerPortalToken.customer_id == customer.id,
+                CustomerPortalToken.tenant_id == customer.tenant_id,
+                CustomerPortalToken.token_hash == hash_portal_token(data.verification_secret),
+                CustomerPortalToken.revoked_at.is_(None),
+                CustomerPortalToken.expires_at > datetime.now(UTC),
+            )
         )
-    if not data.password or not verify_password(data.password, customer.password_hash):
+        if token_record is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={
+                    "code": "invalid_verification_secret",
+                    "detail": "The verification code is invalid or has expired. Please request a new one.",
+                },
+            )
+        token_record.revoked_at = datetime.now(UTC)
+    elif not data.password or not verify_password(data.password, customer.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Password confirmation is required to delete this account",

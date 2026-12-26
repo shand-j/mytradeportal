@@ -232,6 +232,12 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
             Security
           </Text>
           <Button title="Change password" variant="outline" onPress={() => {}} />
+          <Button
+            testID="profile-delete-account"
+            title="Delete account"
+            variant="outline"
+            onPress={() => router.push("/(customer)/account-deletion")}
+          />
         </View>
 
         {saved && (
