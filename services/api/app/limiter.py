@@ -17,6 +17,7 @@ existing integration tests are not perturbed; a dedicated test in
 
 from __future__ import annotations
 
+import hashlib
 from typing import TYPE_CHECKING
 
 from slowapi import Limiter
@@ -38,11 +39,24 @@ def _tenant_key(request: Request) -> str:
     return f"ip:{get_remote_address(request)}"
 
 
+def _customer_key(request: Request) -> str:
+    """Bucket per customer credential without persisting the raw bearer token.
+
+    Falls back to source IP when no Authorization header is present.
+    """
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        token_hash = hashlib.sha256(auth[7:].encode()).hexdigest()
+        return f"customer:{token_hash}"
+    return f"ip:{get_remote_address(request)}"
+
+
 # Default key is per-IP. Per-tenant decorators pass ``key_func=tenant_key``.
 limiter = Limiter(key_func=get_remote_address, enabled=True)
 
 
-# Export ``tenant_key`` so router decorators can opt into per-tenant buckets.
+# Export ``tenant_key`` and ``customer_key`` so router decorators can opt in.
 tenant_key = _tenant_key
+customer_key = _customer_key
 
-__all__ = ["limiter", "tenant_key"]
+__all__ = ["customer_key", "limiter", "tenant_key"]

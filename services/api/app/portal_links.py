@@ -62,7 +62,10 @@ def hash_portal_token(raw: str) -> str:
 
 
 async def issue_portal_token(
-    db: AsyncSession, customer: Customer, next_path: str | None = None
+    db: AsyncSession,
+    customer: Customer,
+    next_path: str | None = None,
+    ttl: timedelta | None = None,
 ) -> str:
     """Mint a portal magic-link token and return the raw value for the email link.
 
@@ -70,6 +73,8 @@ async def issue_portal_token(
     newest emailed link signs them in. The caller commits with the rest of the
     surrounding transaction. ``next_path`` is recorded so the exchange step
     knows whether the link is part of the claim flow and must stay valid.
+    ``ttl`` overrides the default magic-link lifetime (e.g. short deletion
+    verification codes).
     """
     await db.execute(
         update(CustomerPortalToken)
@@ -85,7 +90,7 @@ async def issue_portal_token(
             customer_id=customer.id,
             tenant_id=customer.tenant_id,
             token_hash=hash_portal_token(raw),
-            expires_at=datetime.now(UTC) + timedelta(days=PORTAL_MAGIC_TTL_DAYS),
+            expires_at=datetime.now(UTC) + (ttl or timedelta(days=PORTAL_MAGIC_TTL_DAYS)),
             next_path=next_path,
         )
     )

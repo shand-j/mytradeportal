@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
-from app.limiter import limiter
+from app.limiter import customer_key, limiter
 from app.models import Tenant, User
 from app.rls import set_tenant_in_session
 from app.security import get_password_hash
@@ -129,3 +130,21 @@ async def test_public_quote_request_rate_limit_kicks_in_after_ten(
     # Eleventh within the same minute hits the limit.
     eleventh = await client.post(f"/businesses/{slug}/quote-requests", json=payload)
     assert eleventh.status_code == 429, eleventh.text
+
+
+def test_customer_rate_limit_key_hashes_bearer_token() -> None:
+    from starlette.requests import Request
+
+    token = "header.payload.signature"
+    request = Request(
+        {
+            "type": "http",
+            "headers": [(b"authorization", f"Bearer {token}".encode())],
+            "client": ("127.0.0.1", 12345),
+        }
+    )
+
+    bucket = customer_key(request)
+
+    assert token not in bucket
+    assert bucket == f"customer:{hashlib.sha256(token.encode()).hexdigest()}"

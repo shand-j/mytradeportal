@@ -208,6 +208,11 @@ export function SettingsScreen() {
           subtitle: "AI and platform fair-use terms",
           onPress: () => void openInAppBrowser(config.fairUseUrl),
         },
+        {
+          title: "Delete account",
+          subtitle: "Permanently delete this business account",
+          onPress: () => router.push("/(trade)/account-deletion"),
+        },
       ],
     },
   ];

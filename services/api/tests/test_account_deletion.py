@@ -1,5 +1,7 @@
 """In-app admin account deletion and retention tests."""
 
+import asyncio
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -7,6 +9,7 @@ from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
+from app.limiter import limiter
 from app.models import (
     AuditLog,
     Communication,
@@ -27,7 +30,8 @@ from app.models import (
     Tenant,
     User,
 )
-from app.rls import set_tenant_in_session
+from app.portal_links import issue_portal_token
+from app.rls import bypass_rls_in_session, set_tenant_in_session
 from app.routers.customer_portal import (
     CustomerDeletionMediaError,
     _anonymise_customer_data,
@@ -50,7 +54,7 @@ from app.schemas import AppointmentCreate, CustomerDeletionRequest, CustomerQuot
 from app.security import create_access_token, get_password_hash
 from fastapi import HTTPException
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 pytestmark = pytest.mark.asyncio
@@ -577,8 +581,10 @@ async def test_customer_self_service_deletion_revokes_access_and_anonymises_acco
     assert old_session.status_code == 401
 
 
-async def test_passwordless_customer_deletion_requires_fresh_mailbox_verification(
-    client: AsyncClient, db: AsyncSession
+async def test_passwordless_customer_deletion_requires_verification_secret(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant = Tenant(slug=f"customer-delete-{uuid4().hex[:8]}", name="Passwordless Co")
     db.add(tenant)
@@ -608,23 +614,263 @@ async def test_passwordless_customer_deletion_requires_fresh_mailbox_verificatio
         email=customer.email,
         subject_type="customer",
     )
+    auth = {"Authorization": f"Bearer {token}"}
 
-    response = await client.post(
+    # Without a verification secret the deletion is blocked.
+    blocked = await client.post(
         "/customer/me/delete",
-        headers={"Authorization": f"Bearer {token}"},
+        headers=auth,
         json={
             "confirm_email": customer.email,
             "acknowledgements": ["financial_record_retention"],
         },
     )
+    assert blocked.status_code == 400
+    assert blocked.json()["detail"]["code"] == "fresh_mailbox_verification_required"
 
-    assert response.status_code == 400
-    assert response.json()["detail"]["code"] == "fresh_mailbox_verification_required"
+    # Request a fresh verification secret.
+    email = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.routers.customer_portal.send_event_email", email)
+    requested = await client.post("/customer/me/request-deletion-verification", headers=auth)
+    assert requested.status_code == 200
+    email.assert_awaited_once()
+    text_body = email.call_args.kwargs["text_body"]
+    secret = text_body.split("Your verification code is: ")[1].split("\n")[0]
+    monkeypatch.undo()
+
+    # Re-requesting revokes the earlier secret.
+    email2 = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.routers.customer_portal.send_event_email", email2)
+    await client.post("/customer/me/request-deletion-verification", headers=auth)
+    email2.assert_awaited_once()
+    text_body2 = email2.call_args.kwargs["text_body"]
+    secret2 = text_body2.split("Your verification code is: ")[1].split("\n")[0]
+    monkeypatch.undo()
+
+    # The first secret is now revoked.
+    with pytest.raises(HTTPException) as exc_info:
+        await delete_current_customer(
+            CustomerDeletionRequest(
+                confirm_email=customer.email,
+                verification_secret=secret,
+                acknowledgements=["financial_record_retention"],
+            ),
+            customer,
+            db,
+        )
+    assert exc_info.value.status_code == 401
+
+    # Deleting with the current secret succeeds and clears the session.
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+    monkeypatch.setattr("app.routers.files.s3_client", _noop_s3_client)
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "verification_secret": secret2,
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+    assert response.status_code == 200, response.text
     await db.refresh(customer)
-    assert customer.is_active is True
-    assert customer.email == "passwordless@example.com"
-    await db.refresh(portal_token)
-    assert portal_token.revoked_at is None
+    assert customer.is_active is False
+    monkeypatch.undo()
+    old_session = await client.get("/customer/me", headers=auth)
+    assert old_session.status_code == 401
+
+
+async def _passwordless_customer_setup(
+    client: AsyncClient, db: AsyncSession
+) -> tuple[Tenant, Customer, str, dict[str, str]]:
+    tenant = Tenant(slug=f"customer-delete-{uuid4().hex[:8]}", name="Passwordless Co")
+    db.add(tenant)
+    await db.flush()
+    await set_tenant_in_session(db, tenant.id)
+    customer = Customer(
+        tenant_id=tenant.id,
+        email="passwordless@example.com",
+        full_name="Passwordless Customer",
+        password_hash=None,
+        is_active=True,
+    )
+    db.add(customer)
+    await db.flush()
+    token = create_access_token(
+        customer.id,
+        tenant.id,
+        role="customer",
+        email=customer.email,
+        subject_type="customer",
+    )
+    return tenant, customer, token, {"Authorization": f"Bearer {token}"}
+
+
+async def test_passwordless_deletion_rejects_wrong_purpose_token(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, customer, _, auth = await _passwordless_customer_setup(client, db)
+
+    # Issue a normal magic-link token, not a deletion verification token.
+    wrong_secret = await issue_portal_token(db, customer, next_path="/quote-requests")
+    await db.commit()
+
+    monkeypatch.setattr("app.routers.files.s3_client", _noop_s3_client)
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "verification_secret": wrong_secret,
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "invalid_verification_secret"
+
+
+async def test_passwordless_deletion_rejects_expired_token(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, customer, _, auth = await _passwordless_customer_setup(client, db)
+
+    expired_secret = await issue_portal_token(
+        db, customer, next_path="/me/delete", ttl=timedelta(seconds=-1)
+    )
+    await db.commit()
+
+    monkeypatch.setattr("app.routers.files.s3_client", _noop_s3_client)
+    response = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "verification_secret": expired_secret,
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "invalid_verification_secret"
+
+
+async def test_passwordless_deletion_rejects_replayed_token(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, customer, _, auth = await _passwordless_customer_setup(client, db)
+
+    secret = await issue_portal_token(db, customer, next_path="/me/delete")
+    await db.commit()
+
+    monkeypatch.setattr("app.routers.files.s3_client", _noop_s3_client)
+    first = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "verification_secret": secret,
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+    assert first.status_code == 200
+
+    replay = await client.post(
+        "/customer/me/delete",
+        headers=auth,
+        json={
+            "confirm_email": customer.email,
+            "verification_secret": secret,
+            "acknowledgements": ["financial_record_retention"],
+        },
+    )
+    # After the first deletion the customer email is anonymised, so the replay
+    # fails on confirm_email (400) or on the now-revoked secret (401).
+    assert replay.status_code in (400, 401)
+
+
+async def test_passwordless_deletion_token_consumes_once_under_concurrency(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.database import AsyncSessionLocal
+
+    tenant_id: UUID | None = None
+    customer_id: UUID | None = None
+
+    async with AsyncSessionLocal() as setup_session:
+        await bypass_rls_in_session(setup_session)
+        tenant = Tenant(slug=f"concurrent-delete-{uuid4().hex[:8]}", name="Concurrent Co")
+        setup_session.add(tenant)
+        await setup_session.flush()
+        await set_tenant_in_session(setup_session, tenant.id)
+        customer = Customer(
+            tenant_id=tenant.id,
+            email="concurrent@example.com",
+            full_name="Concurrent Customer",
+            password_hash=None,
+            is_active=True,
+        )
+        setup_session.add(customer)
+        await setup_session.flush()
+        tenant_id = tenant.id
+        customer_id = customer.id
+        secret = await issue_portal_token(setup_session, customer, next_path="/me/delete")
+        await setup_session.commit()
+
+    assert tenant_id is not None
+    assert customer_id is not None
+
+    monkeypatch.setattr("app.routers.files.s3_client", _noop_s3_client)
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+
+    async def _attempt() -> int:
+        async with AsyncSessionLocal() as session:
+            await set_tenant_in_session(session, tenant_id)
+            fresh_customer = await session.get(Customer, customer_id)
+            assert fresh_customer is not None
+            try:
+                await delete_current_customer(
+                    CustomerDeletionRequest(
+                        confirm_email=fresh_customer.email,
+                        verification_secret=secret,
+                        acknowledgements=["financial_record_retention"],
+                    ),
+                    fresh_customer,
+                    session,
+                )
+            except HTTPException as exc:
+                return exc.status_code
+            await session.commit()
+            return 200
+
+    try:
+        statuses = await asyncio.gather(_attempt(), _attempt())
+        assert sorted(statuses) == [200, 401]
+
+        async with AsyncSessionLocal() as session:
+            await set_tenant_in_session(session, tenant_id)
+            final_customer = await session.get(Customer, customer_id)
+            assert final_customer is not None
+            assert final_customer.is_active is False
+    finally:
+        async with AsyncSessionLocal() as cleanup_session:
+            await bypass_rls_in_session(cleanup_session)
+            await cleanup_session.execute(
+                delete(CustomerPortalToken).where(CustomerPortalToken.customer_id == customer_id)
+            )
+            await cleanup_session.execute(delete(Customer).where(Customer.id == customer_id))
+            await cleanup_session.execute(delete(Tenant).where(Tenant.id == tenant_id))
+            await cleanup_session.commit()
 
 
 async def test_customer_deletion_requires_password_and_retention_acknowledgement(
@@ -1766,3 +2012,35 @@ async def test_portal_invoice_payment_url_directly_returns_none_when_unavailable
     await db.commit()
     # Stripe is not configured in the test environment.
     assert await _portal_invoice_payment_url(db, invoice, tenant) is None
+
+
+@pytest.fixture()
+def _enable_rate_limiter() -> Iterator[None]:
+    """Re-enable the limiter for these tests and clear its in-memory buckets."""
+    previous = limiter.enabled
+    limiter.enabled = True
+    limiter.reset()
+    try:
+        yield
+    finally:
+        limiter.reset()
+        limiter.enabled = previous
+
+
+async def test_request_deletion_verification_rate_limit(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    _enable_rate_limiter: None,
+) -> None:
+    _, _customer, _, auth = await _passwordless_customer_setup(client, db)
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
+
+    for _ in range(3):
+        response = await client.post("/customer/me/request-deletion-verification", headers=auth)
+        assert response.status_code == 200
+
+    limited = await client.post("/customer/me/request-deletion-verification", headers=auth)
+    assert limited.status_code == 429
