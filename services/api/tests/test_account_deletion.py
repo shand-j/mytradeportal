@@ -2034,7 +2034,9 @@ async def test_request_deletion_verification_rate_limit(
     _enable_rate_limiter: None,
 ) -> None:
     _, _customer, _, auth = await _passwordless_customer_setup(client, db)
-    monkeypatch.setattr("app.routers.customer_portal.send_event_email", AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        "app.routers.customer_portal.send_event_email", AsyncMock(return_value=True)
+    )
 
     for _ in range(3):
         response = await client.post("/customer/me/request-deletion-verification", headers=auth)

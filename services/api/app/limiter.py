@@ -17,6 +17,7 @@ existing integration tests are not perturbed; a dedicated test in
 
 from __future__ import annotations
 
+import hashlib
 from typing import TYPE_CHECKING
 
 from slowapi import Limiter
@@ -39,14 +40,14 @@ def _tenant_key(request: Request) -> str:
 
 
 def _customer_key(request: Request) -> str:
-    """Bucket per authenticated customer by bearer token.
+    """Bucket per customer credential without persisting the raw bearer token.
 
-    The raw JWT is used only as a rate-limit bucket key; it is never logged.
     Falls back to source IP when no Authorization header is present.
     """
     auth = request.headers.get("Authorization", "")
     if auth.startswith("Bearer "):
-        return f"customer:{auth[7:]}"
+        token_hash = hashlib.sha256(auth[7:].encode()).hexdigest()
+        return f"customer:{token_hash}"
     return f"ip:{get_remote_address(request)}"
 
 
