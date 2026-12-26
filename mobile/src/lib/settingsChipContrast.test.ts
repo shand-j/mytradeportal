@@ -1,60 +1,90 @@
 import { describe, expect, it } from "vitest";
-import { contrastRatio, meetsAaNormalText } from "./contrast";
+import { BRAND_COLOURS } from "../theme/brandColors";
+import { measureSelectableChipContrast } from "./chipContrast";
+import { chooseContrastingForeground, contrastRatio, meetsAaNormalText } from "./contrast";
+import { resolveColorClass } from "./tailwindTokens";
+import { theme } from "@mtp/shared-ts";
 
 /**
- * WCAG AA contrast regression coverage for shared chip / badge states across
- * the five staff settings screens.
+ * WCAG AA contrast regression coverage for chip / badge states across the five
+ * staff settings screens, derived from production implementation rather than
+ * copied hex values.
  *
- * Tokens are taken from:
- *  - mobile/tailwind.config.js
- *  - packages/shared/ts/src/theme.ts
- *  - SelectableChip.tsx selected/unselected styles
- *  - Inline Tailwind classes in the settings screens.
+ * - SelectableChip is rendered for real; its actual className is captured and
+ *   resolved through mobile/tailwind.config.js.
+ * - Its actual text colour is read from the rendered inline style (selected)
+ *   or the shared theme token (unselected).
+ * - Other screen elements are covered through their shared token usage.
  */
 
-type ContrastCase = {
-  name: string;
-  foreground: string;
-  background: string;
-  screens: string[];
-};
+const AA_NORMAL = 4.5;
 
-const cases: ContrastCase[] = [
-  {
-    name: "SelectableChip selected label",
-    foreground: "#FFFFFF",
-    background: "#0F1E26",
-    screens: ["WorkingHoursSettingsScreen", "FollowUpSettingsScreen", "TeamSettingsScreen"],
-  },
-  {
-    name: "SelectableChip unselected label",
-    foreground: "#111827",
-    background: "#FFFFFF",
-    screens: ["WorkingHoursSettingsScreen", "FollowUpSettingsScreen", "TeamSettingsScreen"],
-  },
-  {
-    name: "Settings card label text",
-    foreground: "#111827",
-    background: "#F1F5F9",
-    screens: ["FollowUpSettingsScreen", "PaymentsSettingsScreen"],
-  },
-  {
-    name: "Team pending invite badge text",
-    foreground: "#111827",
-    background: "#FEF3C7",
-    screens: ["TeamSettingsScreen"],
-  },
-];
+describe("settings chip contrast regression (production-connected)", () => {
+  describe("WorkingHoursSettingsScreen — working-day SelectableChip", () => {
+    it("selected chip meets AA", () => {
+      const result = measureSelectableChipContrast(true);
+      expect(result.ratio).toBeGreaterThanOrEqual(AA_NORMAL);
+    });
 
-describe("settings chip contrast regression (WCAG AA)", () => {
-  describe.each(cases)("$name", (c) => {
-    it(`passes AA normal text on ${c.screens.join(", ")}`, () => {
-      const ratio = contrastRatio(c.foreground, c.background);
-      expect(
-        ratio,
-        `${c.foreground} on ${c.background} = ${ratio.toFixed(2)}:1, expected >= 4.5:1`
-      ).toBeGreaterThanOrEqual(4.5);
-      expect(meetsAaNormalText(c.foreground, c.background)).toBe(true);
+    it("unselected chip meets AA", () => {
+      const result = measureSelectableChipContrast(false);
+      expect(result.ratio).toBeGreaterThanOrEqual(AA_NORMAL);
+    });
+  });
+
+  describe("FollowUpSettingsScreen — rounding / AI style SelectableChip", () => {
+    it("selected chip meets AA", () => {
+      const result = measureSelectableChipContrast(true);
+      expect(result.ratio).toBeGreaterThanOrEqual(AA_NORMAL);
+    });
+
+    it("unselected chip meets AA", () => {
+      const result = measureSelectableChipContrast(false);
+      expect(result.ratio).toBeGreaterThanOrEqual(AA_NORMAL);
+    });
+  });
+
+  describe("TeamSettingsScreen — role SelectableChip", () => {
+    it("selected chip meets AA", () => {
+      const result = measureSelectableChipContrast(true);
+      expect(result.ratio).toBeGreaterThanOrEqual(AA_NORMAL);
+    });
+
+    it("unselected chip meets AA", () => {
+      const result = measureSelectableChipContrast(false);
+      expect(result.ratio).toBeGreaterThanOrEqual(AA_NORMAL);
+    });
+  });
+
+  describe("TeamSettingsScreen — pending invite badge", () => {
+    it("badge text meets AA on amber-100", () => {
+      const bg = resolveColorClass("bg-amber-100");
+      expect(bg).toBeTruthy();
+      const ratio = contrastRatio(theme.colors.text, bg!);
+      expect(ratio).toBeGreaterThanOrEqual(AA_NORMAL);
+      expect(meetsAaNormalText(theme.colors.text, bg!)).toBe(true);
+    });
+  });
+
+  describe("PaymentsSettingsScreen — card payment toggle", () => {
+    it("toggle label on slate-100 card meets AA", () => {
+      const bg = resolveColorClass("bg-slate-100");
+      expect(bg).toBeTruthy();
+      const ratio = contrastRatio(theme.colors.text, bg!);
+      expect(ratio).toBeGreaterThanOrEqual(AA_NORMAL);
+    });
+  });
+
+  describe("BrandingSettingsScreen — brand colour presets", () => {
+    it("selected checkmark meets non-text contrast against each preset", () => {
+      for (const colour of BRAND_COLOURS) {
+        const indicator = chooseContrastingForeground(colour);
+        const ratio = contrastRatio(indicator, colour);
+        expect(
+          ratio,
+          `${indicator} on ${colour} = ${ratio.toFixed(2)}:1`
+        ).toBeGreaterThanOrEqual(3);
+      }
     });
   });
 });

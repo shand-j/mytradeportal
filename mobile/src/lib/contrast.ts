@@ -78,3 +78,14 @@ export function meetsAaLargeText(foreground: string, background: string): boolea
 export function meetsAaNonText(foreground: string, background: string): boolean {
   return contrastRatio(foreground, background) >= AA_NON_TEXT;
 }
+
+/**
+ * Choose a light or dark foreground colour that will contrast with the given
+ * background. Uses the same relative-luminance formula as WCAG contrast.
+ */
+export function chooseContrastingForeground(background: string): "#FFFFFF" | "#111827" {
+  const rgb = hexToRgb(background);
+  if (!rgb) return "#111827";
+  return relativeLuminance(rgb) > 0.179 ? "#111827" : "#FFFFFF";
+}
+
