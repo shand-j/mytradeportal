@@ -97,16 +97,18 @@ def _probe_vat_ceiling(api: httpx.Client, tenant: SeededTenant, registered: bool
     mixed deployment and fail later with a confusing 400. This probe creates a
     throwaway contact, attempts a quote at a rate that is valid only under the
     expected ceiling, and retries with bounded backoff until the ceiling
-    propagates.
+    propagates. The contact is deleted afterwards so the probe quote does not
+    pollute downstream assertions.
     """
+    suffix = uuid.uuid4().hex[:8]
     contact_resp = _staff(
         api,
         tenant,
         "POST",
         "/contacts",
         json={
-            "name": "VAT probe",
-            "email": f"vat-probe-{uuid.uuid4().hex[:8]}@example.com",
+            "name": f"VAT probe {suffix}",
+            "email": f"vat-probe-{suffix}@example.com",
             "phone": "07700 900000",
             "postcode": "M20 1AA",
             "address": "1 Probe Road",
@@ -115,36 +117,41 @@ def _probe_vat_ceiling(api: httpx.Client, tenant: SeededTenant, registered: bool
     assert contact_resp.status_code == 201, contact_resp.text
     contact_id = contact_resp.json()["id"]
 
-    # For a registered tenant 20% is allowed; for a non-registered tenant 5%
-    # is above the 0% ceiling and must be rejected.
-    probe_rate = "0.20" if registered else "0.05"
-    expected_statuses = {200, 201} if registered else {400}
-    deadline = time.monotonic() + 5
-    last_status = 0
-    last_body = ""
-    while True:
-        probe = _staff(
-            api,
-            tenant,
-            "POST",
-            "/quotes",
-            json={
-                "contact_id": contact_id,
-                "title": "VAT ceiling probe",
-                "vat_rate": probe_rate,
-                "line_items": [{"description": "Probe", "quantity": 1, "unit_price": "1.00"}],
-            },
-        )
-        last_status = probe.status_code
-        last_body = probe.text
-        if last_status in expected_statuses:
-            return
-        if time.monotonic() > deadline:
-            raise AssertionError(
-                f"VAT ceiling did not propagate to quote endpoint: "
-                f"expected status in {expected_statuses}, got {last_status}: {last_body}"
+    try:
+        # For a registered tenant 20% is allowed; for a non-registered tenant
+        # 5% is above the 0% ceiling and must be rejected.
+        probe_rate = "0.20" if registered else "0.05"
+        expected_statuses = {200, 201} if registered else {400}
+        deadline = time.monotonic() + 5
+        last_status = 0
+        last_body = ""
+        while True:
+            probe = _staff(
+                api,
+                tenant,
+                "POST",
+                "/quotes",
+                json={
+                    "contact_id": contact_id,
+                    "title": "VAT ceiling probe",
+                    "vat_rate": probe_rate,
+                    "line_items": [{"description": "Probe", "quantity": 1, "unit_price": "1.00"}],
+                },
             )
-        time.sleep(0.5)
+            last_status = probe.status_code
+            last_body = probe.text
+            if last_status in expected_statuses:
+                return
+            if time.monotonic() > deadline:
+                raise AssertionError(
+                    f"VAT ceiling did not propagate to quote endpoint: "
+                    f"expected status in {expected_statuses}, got {last_status}: {last_body}"
+                )
+            time.sleep(0.5)
+    finally:
+        # Cascade-deleting the contact removes the probe quote so later
+        # export/quote-count assertions are not contaminated.
+        _staff(api, tenant, "DELETE", f"/contacts/{contact_id}")
 
 
 def _set_vat_registered(api: httpx.Client, tenant: SeededTenant, *, registered: bool) -> None:
