@@ -23,7 +23,9 @@ export function PaymentsSettingsScreen({ onClose }: PaymentsSettingsScreenProps)
   const [error, setError] = useState<string | null>(null);
   const [openingDashboard, setOpeningDashboard] = useState(false);
 
-  const status = statusQuery.data;
+  // Don't act on stale cached status while a fresh /payments/status request is
+  // in flight (e.g. after a fresh login the cache may hold an old snapshot).
+  const status = statusQuery.isFetching ? undefined : statusQuery.data;
   // The default toggle is the primary control for card payments and must only
   // be toggleable when Stripe is connected AND able to take card payments —
   // a connected-but-restricted account still can't accept charges.

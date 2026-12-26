@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../lib/apiClient";
+import { api, NetworkError } from "../lib/apiClient";
 
 /** Camelized PaymentStatusRead from GET /payments/status. */
 export type PaymentsStatus = {
@@ -75,6 +75,16 @@ export function usePaymentsStatus() {
   return useQuery({
     queryKey: ["payments", "status"],
     queryFn: getPaymentsStatus,
+    // Payment status is short and authoritative: always fetch fresh when the
+    // screen mounts so a stale "Not connected" snapshot is never shown, and
+    // retry transient network failures that can happen on the first request
+    // after a fresh login.
+    staleTime: 0,
+    refetchOnMount: "always",
+    retry: (failureCount, error) => {
+      if (error instanceof NetworkError) return failureCount < 3;
+      return false;
+    },
   });
 }
 
