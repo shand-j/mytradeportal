@@ -96,8 +96,8 @@ def _set_vat_registered(api: httpx.Client, tenant: SeededTenant, *, registered: 
         json={"step": "tax", "value": {"vat_registered": registered}},
     )
     assert resp.status_code == 200, resp.text
-    persisted = resp.json()["onboarding_progress"].get("tax", {}).get("value", {}).get(
-        "vat_registered"
+    persisted = (
+        resp.json()["onboarding_progress"].get("tax", {}).get("value", {}).get("vat_registered")
     )
     assert persisted is registered, (
         f"VAT registration setting did not persist: expected {registered}, got {persisted}"
@@ -597,7 +597,6 @@ class TestCustomerMagicLinks:
         assert login.status_code == 200, (
             f"customer login failed after bounded retry: HTTP {login.status_code}"
         )
-
 
 
 # ---------------------------------------------------------------------------
