@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.13.1",
   "devDependencies": {
+    "cross-spawn": "7.1.1",
     "supabase": "^3.8.0"
   },
   "scripts": {
