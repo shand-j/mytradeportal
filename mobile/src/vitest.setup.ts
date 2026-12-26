@@ -1,4 +1,7 @@
-import { vi } from "vitest";
+import { vi, afterEach } from "vitest";
+import { cleanup } from "@testing-library/react";
+
+afterEach(() => cleanup());
 
 process.env.EXPO_OS = "ios";
 (globalThis as any).__DEV__ = process.env.NODE_ENV !== "production";

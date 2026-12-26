@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
+import { expect } from "vitest";
 import { theme as defaultTheme } from "@mtp/shared-ts";
 import { useBusinessStore } from "./stores/businessStore";
 
@@ -10,6 +11,14 @@ export const testQueryClient = new QueryClient({
     mutations: { retry: false },
   },
 });
+
+export async function waitForMutationsToSettle() {
+  await waitFor(() =>
+    expect(
+      testQueryClient.getMutationCache().getAll().every((m) => m.state.status !== "pending")
+    ).toBe(true)
+  );
+}
 
 export function resetStores() {
   useBusinessStore.setState({

@@ -2,7 +2,12 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountDeletionScreen } from "./AccountDeletionScreen";
 import { ApiError, NetworkError } from "../../lib/apiClient";
-import { renderWithProviders, resetStores, testQueryClient } from "../../test-utils";
+import {
+  renderWithProviders,
+  resetStores,
+  testQueryClient,
+  waitForMutationsToSettle,
+} from "../../test-utils";
 
 function isDisabled(element: HTMLElement) {
   return (
@@ -146,6 +151,7 @@ describe("AccountDeletionScreen", () => {
 
     press("delete-submit");
     await waitFor(() => expect(isDisabled(screen.getByTestId("delete-submit"))).toBe(true));
+    await waitForMutationsToSettle();
   });
 
   it("shows network error and does not sign out", async () => {
@@ -163,6 +169,7 @@ describe("AccountDeletionScreen", () => {
     expect(await screen.findByText(/Could not reach My Trade Portal/i)).toBeTruthy();
     expect(logout).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
+    await waitForMutationsToSettle();
   });
 
   it("shows server error and does not sign out", async () => {
@@ -180,6 +187,7 @@ describe("AccountDeletionScreen", () => {
     expect(await screen.findByText(/Slug does not match/i)).toBeTruthy();
     expect(logout).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
+    await waitForMutationsToSettle();
   });
 
   it("signs out and replaces route only after successful deletion", async () => {
@@ -196,5 +204,6 @@ describe("AccountDeletionScreen", () => {
     press("delete-submit");
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
     expect(mockReplace).toHaveBeenCalledWith("/");
+    await waitForMutationsToSettle();
   });
 });
