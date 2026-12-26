@@ -1,5 +1,5 @@
 import { Stack, useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { View } from "react-native";
 import { BottomTabBar } from "../../src/components/navigation/BottomTabBar";
 import { NotificationWatcher } from "../../src/components/notifications/NotificationWatcher";
@@ -10,6 +10,11 @@ import { useAuth } from "../../src/contexts/AuthContext";
 export default function TradeLayout() {
   const showTabBar = true;
   const router = useRouter();
+  // Expo Router's useRouter identity is not stable across renders; route through
+  // a ref so the paywall/auth-guard effects do not re-fire on every render and
+  // trigger the refresh loop described in #313.
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const { role, user, sessionRestored } = useAuth();
   const paywallRequired = usePaywallStore((s) => s.required);
   const { data: featureFlags } = useFeatureFlags();
@@ -18,9 +23,9 @@ export default function TradeLayout() {
 
   useEffect(() => {
     if (sessionRestored && !isAuthenticatedTradeUser) {
-      router.replace("/");
+      routerRef.current.replace("/");
     }
-  }, [sessionRestored, isAuthenticatedTradeUser, router]);
+  }, [sessionRestored, isAuthenticatedTradeUser]);
 
   // Global billing enforcement. index.tsx only routes to /paywall when a 402
   // lands before it unmounts; an inactive tenant's first gated call 402s after
@@ -29,9 +34,9 @@ export default function TradeLayout() {
   // the user to /paywall the moment any API call sets the flag.
   useEffect(() => {
     if (isAuthenticatedTradeUser && paddleBillingEnabled && paywallRequired) {
-      router.replace("/paywall");
+      routerRef.current.replace("/paywall");
     }
-  }, [isAuthenticatedTradeUser, paywallRequired, paddleBillingEnabled, router]);
+  }, [isAuthenticatedTradeUser, paywallRequired, paddleBillingEnabled]);
 
   if (!sessionRestored || !isAuthenticatedTradeUser) {
     return <View className="flex-1" />;
