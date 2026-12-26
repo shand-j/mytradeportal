@@ -21,6 +21,7 @@ pnpm install
 pnpm start        # Expo dev server
 pnpm ios          # iOS simulator (macOS only)
 pnpm lint         # tsc --noEmit
+pnpm test:unit    # Vitest unit tests
 ```
 
 ## Architecture conventions
@@ -28,6 +29,7 @@ pnpm lint         # tsc --noEmit
 - `src/theme/` — theme provider + business branding override hooks (backed by Zustand `businessStore`).
 - `src/contexts/` — thin compatibility wrappers around Zustand stores (keeps existing `useAuth` hook).
 - `src/stores/` — Zustand stores (`authStore`, `businessStore`).
+- `src/store/subscriptionStore.ts` — StoreKit products, entitlement, purchase and restore state; see `README.md` for launch configuration and mocked tests.
 - `src/hooks/` — reusable hooks including `useNavigationAdapter` (React Navigation-compatible API over Expo Router).
 - `src/components/navigation/` — custom bottom tab bar used by trade and customer route groups.
 - `src/components/ui/` — reusable themed components (`Text`, `Button`, `Screen`, `Header`, `CodeInput`).

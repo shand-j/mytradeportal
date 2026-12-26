@@ -131,6 +131,52 @@ Notes:
 - The trade and white-label suites use different `EXPO_PUBLIC_*` builds, so they
   run sequentially on the same port (never concurrently).
 
+## StoreKit subscriptions and region steering
+
+The app uses `expo-iap` (StoreKit 2) for products, purchases, restore, storefront
+country, and Apple's subscription-management sheet. `expo-in-app-purchases` was
+not used because its StoreKit 1 API does not expose the storefront data required
+for region-gated steering. Purchase listeners are installed once in
+`app/_layout.tsx`; `src/store/subscriptionStore.ts` polls the reviewed
+`GET /billing/entitlement` read model until the App Store Server Notification
+has activated the matching product, then finishes the transaction.
+
+`MyTradePortal.storekit` is a local-only catalog with six placeholder products in
+`com.mytradeportal.launch.subscriptions`. Select it in the Xcode scheme under
+**Product → Scheme → Edit Scheme → Run → Options → StoreKit Configuration**.
+No Info.plist product-list key exists; `app.json` carries the same launch metadata
+under `extra.storeKit` and enables the `expo-iap` config plugin.
+
+Before App Store Connect testing, replace the launch placeholder product IDs and
+group ID in all of these locations:
+
+- `mobile/MyTradePortal.storekit`
+- `mobile/app.json` (`extra.storeKit`)
+- `mobile/src/lib/storekitProducts.ts`
+- the API's `APP_STORE_PRODUCT_PLAN_MAP` from the server entitlement change
+
+Create matching auto-renewable products in App Store Connect and configure their
+real prices and introductory offers. Configure App Store Server Notifications V2
+to send the tenant UUID as `appAccountToken` and point notifications at
+`POST https://api.mytradeportal.co.uk/webhooks/app-store`. The server entitlement
+change owns JWS verification and persistence; this app only reads the resulting
+`GET /billing/entitlement` response.
+
+External web checkout is shown only for a US storefront. The Railway Signal
+`uk_external_purchase_steering` can additionally enable it for the UK; it never
+enables EU steering. Unknown storefronts fail closed. Leave
+`EXPO_PUBLIC_STOREFRONT_COUNTRY` and `extra.storefrontCountryOverride` empty in
+production. `EXPO_PUBLIC_STOREKIT_MOCK=true` is reserved for mocked web E2E and
+must not be set in native builds.
+
+```bash
+pnpm test:unit
+EXPO_PUBLIC_STOREKIT_MOCK=true pnpm test:e2e paywall.spec.ts
+```
+
+The mocked E2E store never calls native purchase APIs or creates a real
+transaction. Its entitlement reads are intercepted by Playwright.
+
 ## Structure
 
 - `src/theme/` — theming and white-label branding.

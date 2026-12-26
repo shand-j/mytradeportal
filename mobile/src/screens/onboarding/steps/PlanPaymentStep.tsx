@@ -4,6 +4,9 @@ import { Icon } from "../../../components/ui/Icon";
 import { Text } from "../../../components/ui/Text";
 import { useBillingPlans, type BillingPlan, type BillingPlanKey } from "../../../api/billing";
 import { useFeatureFlags } from "../../../api/featureFlags";
+import { useSteeringFlag } from "../../../hooks/useSteeringFlag";
+import { openInAppBrowser } from "../../../lib/inAppBrowser";
+import { config } from "../../../lib/config";
 
 type Plan = {
   key: BillingPlanKey;
@@ -102,15 +105,10 @@ function toDisplayPlan(plan: BillingPlan): Plan {
   };
 }
 
-/**
- * Read-only plan step (App Store Guideline 3.1.1): the app shows the plans
- * and prices but carries no purchase flow — subscriptions are sold on the
- * website. The website mention below is plain text on purpose; it must never
- * become a link.
- */
 export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentStepProps) {
   const plansQuery = useBillingPlans();
   const { data: featureFlags } = useFeatureFlags();
+  const { allowExternalPurchase } = useSteeringFlag();
   const paddleBillingEnabled = featureFlags?.paddleBilling === true;
   const catalog = plansQuery.data ?? FALLBACK_PLANS;
   const plans = catalog.map(toDisplayPlan);
@@ -124,7 +122,9 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
         </Text>
         <Text variant="body" color="secondary">
           {paddleBillingEnabled
-            ? `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. Subscriptions are set up on our website, then you sign in here.`
+            ? allowExternalPurchase
+              ? `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. You can subscribe in the app or on our website.`
+              : `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. Continue to see App Store subscription options.`
             : "Beta is currently free for all invited businesses — no subscription setup needed right now."}
         </Text>
 
@@ -152,17 +152,19 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
                   </View>
                 )}
               </View>
-              <View className="flex-row items-baseline">
-                <Text variant="title" weight="bold" color="primary">
-                  {p.price}
-                </Text>
-                <Text variant="caption" color="secondary">
-                  {p.cadence}
-                </Text>
-              </View>
+              {allowExternalPurchase && (
+                <View className="flex-row items-baseline">
+                  <Text variant="title" weight="bold" color="primary">
+                    {p.price}
+                  </Text>
+                  <Text variant="caption" color="secondary">
+                    {p.cadence}
+                  </Text>
+                </View>
+              )}
             </View>
             <Text variant="caption" color="secondary">
-              {p.tagline} · or {p.annualPrice}
+              {p.tagline}{allowExternalPurchase ? ` · or ${p.annualPrice}` : ""}
             </Text>
             <View className="mt-3 gap-1.5">
               {p.features.map((f) => (
@@ -181,14 +183,22 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
           <Icon name="info" size={14} color="#6B7280" />
           <Text variant="caption" color="secondary" align="center">
             {paddleBillingEnabled
-              ? "Subscribe at mytradeportal.co.uk"
+              ? "Subscription options are available after account setup."
               : "All plans are unlocked during free beta"}
           </Text>
         </View>
+        {paddleBillingEnabled && allowExternalPurchase && (
+          <Button
+            testID="plan-external-purchase"
+            title="Purchase on mytradeportal.co.uk"
+            variant="outline"
+            onPress={() => void openInAppBrowser(config.subscribeUrl)}
+          />
+        )}
 
         <Button
           testID="plan-continue"
-          title={paddleBillingEnabled ? "I've subscribed — continue" : "Continue"}
+          title="Continue"
           disabled={isFinalizing}
           onPress={() => onNext()}
         />

@@ -4,10 +4,8 @@ import { api } from "../lib/apiClient";
 
 export type PlanKey = "starter" | "pro" | "business";
 
-// Current tier keys from GET /billing/plans. Subscriptions are created and
-// managed on the web (mytradeportal.co.uk) — App Store Guideline 3.1.1 means
-// the app carries no purchase flow, so the plan-key mapping below only goes
-// one way: a subscription's legacy plan key → its display tier.
+// Current tier keys from GET /billing/plans. The mapping normalises legacy
+// Paddle plan keys and current StoreKit/Paddle tier keys onto one display tier.
 export type BillingPlanKey = "sole_trader" | "pro" | "team";
 
 /** A subscription's legacy plan key → tier. */
@@ -116,6 +114,40 @@ export function isSubscriptionActive(subscription: SubscriptionRead | null | und
     return trialEndsAt.getTime() > Date.now();
   }
   return true;
+}
+
+export type EntitlementChannelRead = {
+  plan: string;
+  channel: "paddle" | "app_store";
+  productId: string;
+  subscriptionId: string;
+  status: "active" | "canceled" | "expired" | "grace" | "refunded" | "billing_retry";
+  isActive: boolean;
+  autoRenewEnabled?: boolean | null;
+  expiresAt: string | null;
+  startedAt: string | null;
+  canceledAt: string | null;
+  localAccessRevokedAt?: string | null;
+  cancellationPendingAt?: string | null;
+  providerError?: string | null;
+  updatedAt: string;
+};
+
+export type EntitlementRead = EntitlementChannelRead & {
+  channels?: EntitlementChannelRead[];
+};
+
+export async function getEntitlement(): Promise<EntitlementRead | null> {
+  return api.get<EntitlementRead | null>("/billing/entitlement");
+}
+
+export function useEntitlement(options?: { pollWhileInactive?: boolean }) {
+  return useQuery({
+    queryKey: ["billing", "entitlement"],
+    queryFn: getEntitlement,
+    refetchInterval: (query) =>
+      options?.pollWhileInactive && !query.state.data?.isActive ? 3000 : false,
+  });
 }
 
 export type BillingPortalSessionRead = {
