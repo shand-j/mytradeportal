@@ -16,20 +16,14 @@ import {
   uploadTenantLogo,
 } from "../../api/businesses";
 import { ApiError, NetworkError } from "../../lib/apiClient";
+import { chooseContrastingForeground } from "../../lib/contrast";
+import { Icon } from "../../components/ui/Icon";
+import { BRAND_COLOURS } from "../../theme/brandColors";
 import { useBusiness } from "../../theme/ThemeProvider";
 
 export type BrandingSettingsScreenProps = {
   onClose: () => void;
 };
-
-const BRAND_COLOURS = [
-  "#FFC107", // hi-vis yellow
-  "#0EA5E9", // sky
-  "#059669", // emerald
-  "#D97706", // amber
-  "#DC2626", // red
-  "#111827", // slate
-];
 
 const HEX_RE = /^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
@@ -361,9 +355,13 @@ export function BrandingSettingsScreen({ onClose }: BrandingSettingsScreenProps)
                 accessibilityLabel={`Brand colour ${colour}`}
               >
                 <View
-                  className={`h-10 w-10 rounded-full ${primaryColor === colour ? "border-2 border-slate-900" : ""}`}
+                  className="h-10 w-10 rounded-full items-center justify-center"
                   style={{ backgroundColor: colour }}
-                />
+                >
+                  {primaryColor === colour && (
+                    <Icon name="checkmark" size={20} color={chooseContrastingForeground(colour)} />
+                  )}
+                </View>
               </Pressable>
             ))}
           </View>

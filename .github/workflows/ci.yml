@@ -185,6 +185,9 @@ jobs:
       - name: Type check
         run: pnpm exec tsc --noEmit
 
+      - name: Unit tests
+        run: pnpm test:unit
+
   landing:
     runs-on: ubuntu-latest
     defaults:
