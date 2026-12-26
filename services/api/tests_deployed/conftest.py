@@ -77,6 +77,15 @@ class SeededTenant:
     def headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.token}", "X-Tenant-ID": self.id}
 
+    def __repr__(self) -> str:
+        return (
+            f"<SeededTenant id={self.id!r} slug={self.slug!r} code={self.code!r} "
+            f"admin_email={self.admin_email!r} admin_password=*** token=***>"
+        )
+
+    def __str__(self) -> str:
+        return self.__repr__()
+
 
 @pytest.fixture(scope="session")
 def make_tenant(api: httpx.Client) -> Iterator[Callable[[str], SeededTenant]]:

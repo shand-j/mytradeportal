@@ -96,6 +96,12 @@ def _set_vat_registered(api: httpx.Client, tenant: SeededTenant, *, registered: 
         json={"step": "tax", "value": {"vat_registered": registered}},
     )
     assert resp.status_code == 200, resp.text
+    persisted = (
+        resp.json()["onboarding_progress"].get("tax", {}).get("value", {}).get("vat_registered")
+    )
+    assert persisted is registered, (
+        f"VAT registration setting did not persist: expected {registered}, got {persisted}"
+    )
 
 
 def _login_with_retry(api: httpx.Client, payload: dict[str, str]) -> httpx.Response:
@@ -530,7 +536,14 @@ class TestResendBounce:
 
 @requires_mailpit
 class TestCustomerMagicLinks:
-    def test_magic_request_exchange_and_claim(self, api: httpx.Client, make_tenant: Any) -> None:
+    def test_magic_request_claim_and_login(self, api: httpx.Client, make_tenant: Any) -> None:
+        """A sign-in magic link can be claimed directly to set a password (#480).
+
+        Before #480 the test exchanged the link first and then claimed with the
+        same token; normal magic links are now revoked at exchange time. The
+        supported path is to claim with the unexchanged token, then log in with
+        the new password. The token is revoked by claim, so reuse returns 401.
+        """
         tenant: SeededTenant = make_tenant("mtp-magic")
         customer_email = f"magic-{uuid.uuid4().hex[:8]}@example.com"
         initial_password = "initial-pass-123"
@@ -564,19 +577,18 @@ class TestCustomerMagicLinks:
         token = match.group(1)
         _mask_ci_secret(token)
 
-        exchange = api.post("/customer/auth/magic", json={"token": token})
-        assert exchange.status_code == 200, exchange.text
-        assert exchange.json()["customer"]["email"] == customer_email
-        assert exchange.json()["access_token"]
-        _mask_ci_secret(exchange.json()["access_token"])
-
-        # Claiming with the same token sets a new password (single-use).
+        # Claiming with a sign-in token sets a new password and revokes it.
         new_password = "claimed-pass-456"
         _mask_ci_secret(new_password)
         claim = api.post("/customer/auth/claim", json={"token": token, "password": new_password})
         assert claim.status_code == 200, claim.text
+        assert claim.json()["customer"]["email"] == customer_email
         assert claim.json()["access_token"]
         _mask_ci_secret(claim.json()["access_token"])
+
+        # The claimed token is now single-use consumed.
+        reuse_after_claim = api.post("/customer/auth/magic", json={"token": token})
+        assert reuse_after_claim.status_code == 401
 
         login = _login_with_retry(
             api,
@@ -585,9 +597,6 @@ class TestCustomerMagicLinks:
         assert login.status_code == 200, (
             f"customer login failed after bounded retry: HTTP {login.status_code}"
         )
-
-        reuse = api.post("/customer/auth/magic", json={"token": token})
-        assert reuse.status_code == 401
 
 
 # ---------------------------------------------------------------------------
