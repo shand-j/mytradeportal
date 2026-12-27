@@ -112,7 +112,7 @@ test.describe("Paywall — mocked StoreKit and region steering", () => {
     );
     await page.route("**/billing/subscription", json(200, CANCELED_SUBSCRIPTION));
     await page.route("**/billing/entitlement", json(200, null));
-    await loginAsTradeOwner(page, tenant, "Choose your plan");
+    await loginAsTradeOwner(page, tenant);
     await page.goto("/paywall");
     await page.getByTestId("paywall-products").waitFor({ state: "visible" });
     await page.getByTestId("paywall-product-pro-month").waitFor({ state: "visible" });
