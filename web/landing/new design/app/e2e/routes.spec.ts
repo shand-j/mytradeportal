@@ -96,12 +96,11 @@ async function expectFullyInViewport(
 
 async function expectSingleLine(locator: Locator) {
   const wrapped = await locator.evaluate((el) => {
-    const style = window.getComputedStyle(el)
-    const parsedLineHeight = Number.parseFloat(style.lineHeight)
-    const lineHeight = Number.isFinite(parsedLineHeight) && parsedLineHeight > 0
-      ? parsedLineHeight
-      : Number.parseFloat(style.fontSize) * 1.2
-    return el.getBoundingClientRect().height > lineHeight * 1.5
+    // Measure the text itself, not the padded box. A single line of text
+    // produces one client rect; wrapping produces two or more.
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getClientRects().length > 1
   })
   expect(wrapped).toBe(false)
 }

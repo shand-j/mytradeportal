@@ -396,7 +396,7 @@ export default function TryDemo() {
   const [error, setError] = useState<string | null>(null)
   const [errorStatus, setErrorStatus] = useState<number | null>(null)
   const [retryAfter, setRetryAfter] = useState<Date | null>(null)
-  const [now, setNow] = useState<number>(Date.now())
+  const [now, setNow] = useState<number>(() => Date.now())
   const abortRef = useRef<AbortController | null>(null)
 
   /* Abort any in-flight request when the section unmounts. */
@@ -405,21 +405,22 @@ export default function TryDemo() {
     return () => ref.current?.abort()
   }, [])
 
-  /* Tick the countdown while a 429 Retry-After is in the future. */
+  /* Tick the countdown while a 429 Retry-After is in the future. The setState
+   * calls live inside the interval callback (a subscription), not the effect
+   * body, so they don't trigger cascading renders. */
   useEffect(() => {
     if (!retryAfter || retryAfter.getTime() <= Date.now()) return
-    const id = setInterval(() => setNow(Date.now()), 1000)
+    const id = setInterval(() => {
+      const t = Date.now()
+      setNow(t)
+      if (t >= retryAfter.getTime()) {
+        setError(null)
+        setErrorStatus(null)
+        setRetryAfter(null)
+      }
+    }, 1000)
     return () => clearInterval(id)
   }, [retryAfter])
-
-  /* Clear the lock once the server-side cooldown has elapsed. */
-  useEffect(() => {
-    if (retryAfter && now >= retryAfter.getTime()) {
-      setError(null)
-      setErrorStatus(null)
-      setRetryAfter(null)
-    }
-  }, [now, retryAfter])
 
   const resetDemo = () => {
     setDescription('')
@@ -457,6 +458,7 @@ export default function TryDemo() {
         setError(err.message)
         setErrorStatus(err.status)
         setRetryAfter(err.retryAfter ?? null)
+        setNow(Date.now())
       } else if (err instanceof Error && err.name === 'AbortError') {
         // unmounted or superseded - leave state untouched
       } else {
