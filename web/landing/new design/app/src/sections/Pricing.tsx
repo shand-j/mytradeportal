@@ -165,7 +165,7 @@ export default function Pricing() {
                         : 'text-[var(--muted)] decoration-transparent hover:text-[var(--ink)] hover:decoration-[var(--accent)]'
                     }`}
                   >
-                    Get the app on the App Store
+                    Get started with My Trade Portal
                   </a>
                 </div>
               </div>

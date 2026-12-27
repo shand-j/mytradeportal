@@ -193,7 +193,7 @@ export function DocumentShell({
           href={SUBSCRIBE_URL}
                     className="text-[12.5px] font-semibold text-[var(--ink)] underline underline-offset-2"
         >
-          Get the app on the App Store
+          Get started with My Trade Portal
         </a>
       </footer>
     </section>

@@ -152,7 +152,7 @@ export function AcceptInvitePanel() {
               href={SUBSCRIBE_URL}
                             className="link-arrow"
             >
-              Get it on the App Store
+              Get started with My Trade Portal
             </a>
           </p>
         </div>
