@@ -1,0 +1,46 @@
+# App Store review notes
+
+Paste this block into App Store Connect **App Review Information → Notes**.
+Update all `[OWNER: ...]` placeholders before submission.
+
+---
+
+My Trade Portal is a field-service management app for UK tradespeople. It is **connected-mode only**: every call hits our real FastAPI backend. There is no offline demo or mock-data mode.
+
+## Sign-in and accounts
+
+Reviewer credentials are provided in the Demo Account section. Reviewers may also create a new business account through the in-app onboarding flow; no payment method is required during the 14-day trial.
+
+## In-app purchases
+
+The app offers six auto-renewing subscriptions through StoreKit, grouped by tier:
+
+- Sole Monthly / Sole Annual
+- Pro Monthly / Pro Annual
+- Team Monthly / Team Annual
+
+All subscriptions include a 14-day free trial for eligible new subscribers. Prices are configured in App Store Connect and should be parity-checked against the public website pricing after applying Apple's Small Business Program commission. Subscriptions can be managed in iOS Settings → Apple ID → Subscriptions, and the app also provides **Manage Subscriptions** and **Restore Purchases** affordances on the paywall.
+
+## Data use and permissions
+
+- **Photo library**: used to attach site photos to quotes and jobs. The permission string explains this. The app does not request camera access.
+- **Microphone / Speech Recognition**: used to dictate job descriptions. The permission string explains on-device and Apple-server processing.
+- **Push Notifications**: used for appointment reminders and quote status updates.
+- **Location**: the app does not request location access in the current build.
+- **App Tracking Transparency**: not requested; the app does not track users across third-party apps or websites.
+
+## AI disclosure
+
+Quotes and customer chat replies may be drafted by an AI assistant. Every AI output is shown as a draft and requires a human tradesperson to review and approve before it is sent to a customer. The app includes AI-processing disclosures during quote intake, photo upload, and in the onboarding consent screens.
+
+## Account deletion
+
+Users can delete their account from **More** → **Delete account**. The flow requires password confirmation, business-slug (or email) confirmation, and acknowledgement of any active Paddle or App Store subscription. Deletion is available to all account holders and initiates the process described in our privacy notice.
+
+## DSA / trader information
+
+[OWNER: insert final DSA trader details: business name, registered address, company/VAT number, email, phone]
+
+## Contact
+
+For questions during review, contact [OWNER: support email].
