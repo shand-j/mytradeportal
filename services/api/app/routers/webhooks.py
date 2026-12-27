@@ -30,6 +30,7 @@ from app.feature_flags import paddle_billing_enabled
 from app.models import Invoice, Payment, ProcessedWebhook, Quote, Subscription
 from app.paddle_client import parse_webhook_event, verify_webhook_signature
 from app.plans import PLAN_CATALOG, resolve_plan_key
+from app.subscription_notifications import maybe_send_subscription_confirmation
 
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 logger = structlog.get_logger("api.webhooks")
@@ -265,7 +266,7 @@ async def _upsert_paddle_entitlement_in_session(
         return
     period = event_data.get("current_billing_period") or {}
     entitlement_status = paddle_entitlement_status(event_type, event_data.get("status"))
-    await upsert_entitlement(
+    entitlement, _ = await upsert_entitlement(
         session,
         tenant_id=tenant_id,
         channel="paddle",
@@ -288,6 +289,14 @@ async def _upsert_paddle_entitlement_in_session(
         event_occurred_at=occurred_at,
         raw_event=event_data,
     )
+    if entitlement_status == "active":
+        await maybe_send_subscription_confirmation(
+            session,
+            tenant_id=tenant_id,
+            provider_subscription_id=entitlement.id,
+            plan_key=entitlement.plan_key,
+            channel="paddle",
+        )
 
 
 _SUBSCRIPTION_EVENTS = frozenset(

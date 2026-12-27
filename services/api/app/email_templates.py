@@ -932,3 +932,33 @@ def payment_failed(
 </html>
 """
     return subject, html, text
+
+
+def subscription_confirmed(
+    *,
+    business_name: str,
+    plan_name: str,
+    app_store_url: str,
+) -> tuple[str, str, str]:
+    """Confirmation after a provider activates a tenant subscription."""
+    subject = "Your My Trade Portal subscription is active"
+    safe_business = escape(business_name)
+    safe_plan = escape(plan_name)
+    safe_url = escape(app_store_url)
+    text = (
+        f"Your My Trade Portal subscription for {business_name} is active on the "
+        f"{plan_name} plan.\n\n"
+        "Get the app on the App Store, then sign in with your existing account:\n"
+        f"{app_store_url}\n\n"
+        "My Trade Portal"
+    )
+    html = f"""<!doctype html>
+<html><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;max-width:560px;margin:0 auto;padding:24px;">
+<h1 style="font-size:22px;">Your subscription is active</h1>
+<p>The My Trade Portal subscription for <strong>{safe_business}</strong> is active on the <strong>{safe_plan}</strong> plan.</p>
+<p>Download the app and sign in with your existing account to use your plan on your iPhone.</p>
+<p style="margin:24px 0;"><a href="{safe_url}" style="background:#0F1E26;color:#FFC107;padding:12px 24px;text-decoration:none;font-weight:700;">Get the app on the App Store</a></p>
+<p style="color:#64748b;font-size:13px;">If the button does not work, open <a href="{safe_url}" style="color:#CC8F00;">{safe_url}</a>.</p>
+<p style="color:#64748b;font-size:13px;margin-top:32px;">My Trade Portal</p>
+</body></html>"""
+    return subject, html, text

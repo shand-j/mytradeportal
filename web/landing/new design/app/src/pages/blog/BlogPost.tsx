@@ -5,7 +5,7 @@ import Footer from '@/sections/Footer'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { PostBody } from '@/components/blog/PostBody'
 import { getPostBySlug, formatDate } from '@/content/blog/posts'
-import { APP_STORE_URL } from '@/lib/site'
+import { SUBSCRIBE_URL } from '@/lib/site'
 
 export default function BlogPost() {
   const { slug } = useParams<{ slug: string }>()
@@ -103,7 +103,7 @@ export default function BlogPost() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-[var(--space-sm)]">
-            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="chip chip--fill">
+            <a href={SUBSCRIBE_URL} className="chip chip--fill">
               Get the app
             </a>
             <Link to="/blog" className="chip">

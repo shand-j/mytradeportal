@@ -15,7 +15,7 @@
   --ink-pressed: #0a151b;
   --ink-deep: #060d12;
   --accent: #ffc107;
-  --accent-dark: #cc8f00;
+  --accent-dark: #765600;
 
   /* neutrals, tinted toward the slate anchor (hue ~210) */
   --paper: oklch(97% 0.004 210);

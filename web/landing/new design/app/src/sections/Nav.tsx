@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import Logo from '../components/Logo'
-import { APP_STORE_URL } from '@/lib/site'
+import { SUBSCRIBE_URL } from '@/lib/site'
 
 const LINKS = [
   ['Try the AI', '#try-ai'],
@@ -58,7 +58,7 @@ export default function Nav() {
           </ul>
         </nav>
 
-        <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="chip chip--fill ml-auto hidden !min-h-[40px] lg:ml-2 lg:inline-flex">
+        <a href={SUBSCRIBE_URL} className="chip chip--fill ml-auto hidden !min-h-[40px] lg:ml-2 lg:inline-flex">
           Get the app
         </a>
 
@@ -101,7 +101,7 @@ export default function Nav() {
               </li>
             ))}
             <li className="py-3.5">
-              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="chip chip--fill w-full justify-center">
+              <a href={SUBSCRIBE_URL} onClick={() => setOpen(false)} className="chip chip--fill w-full justify-center">
                 Get the app
               </a>
             </li>

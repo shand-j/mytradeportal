@@ -1181,7 +1181,7 @@ class Notification(TenantScopedBase):
 
 
 class Reminder(TenantScopedBase):
-    """One dispatched reminder for a quote, invoice or appointment.
+    """One dispatched reminder or provider-subscription confirmation.
 
     The reminder scheduler appends a row per actually-delivered reminder
     across the email/sms/push channels; the row count per entity is the "how
@@ -1197,7 +1197,7 @@ class Reminder(TenantScopedBase):
 
     entity_type: Mapped[str] = mapped_column(
         String(20), nullable=False
-    )  # quote | invoice | appointment
+    )  # quote | invoice | appointment | subscription
     # No FK: points at quotes.id / invoices.id / appointments.id by entity_type.
     entity_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False, index=True)
     channel: Mapped[str] = mapped_column(String(20), default="email", nullable=False)
@@ -1273,6 +1273,19 @@ class DemoQuoteEvent(Base):
     utm_medium: Mapped[str | None] = mapped_column(String(100), nullable=True)
     utm_campaign: Mapped[str | None] = mapped_column(String(100), nullable=True)
     generation_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class MarketingEvent(Base):
+    """Anonymous, non-tenant marketing interaction with no IP or user content."""
+
+    __tablename__ = "marketing_events"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    session_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 # ---------------------------------------------------------------------------

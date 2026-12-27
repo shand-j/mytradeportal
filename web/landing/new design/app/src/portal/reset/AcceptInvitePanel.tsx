@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { usePageMeta } from '../../hooks/usePageMeta'
 import { acceptInvite } from '../../lib/invite-api'
-import { APP_STORE_URL } from '@/lib/site'
+import { SUBSCRIBE_URL } from '@/lib/site'
 
 type Status = 'ready' | 'invalid' | 'submitting' | 'success'
 
@@ -149,10 +149,8 @@ export function AcceptInvitePanel() {
           <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
             Don’t have the app yet?{' '}
             <a
-              href={APP_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="link-arrow"
+              href={SUBSCRIBE_URL}
+                            className="link-arrow"
             >
               Get it on the App Store
             </a>

@@ -32,6 +32,7 @@ ALLOWED_PROPERTIES = frozenset(
         "interactive_ms",
         "load_kind",
         "method",
+        "monthly_card_volume",
         "network",
         "os_version",
         "outcome",
@@ -39,16 +40,31 @@ ALLOWED_PROPERTIES = frozenset(
         "platform",
         "previous_route",
         "reason",
+        "recommended_plan",
         "resource_type",
         "route",
         "sampled",
+        "saving_gbp",
+        "saving_pct",
         "source",
         "status",
         "target",
+        "users",
         "value",
     }
 )
-_NUMERIC_PROPERTIES = frozenset({"duration_ms", "http_status", "interactive_ms", "value"})
+_NUMERIC_PROPERTIES = frozenset(
+    {
+        "duration_ms",
+        "http_status",
+        "interactive_ms",
+        "monthly_card_volume",
+        "saving_gbp",
+        "saving_pct",
+        "users",
+        "value",
+    }
+)
 _PATH_PROPERTIES = frozenset({"path", "previous_route", "route"})
 _UUID_SEGMENT = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",

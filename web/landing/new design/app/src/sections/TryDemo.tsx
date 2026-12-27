@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import PhoneFrame from '../components/PhoneFrame'
-import { APP_STORE_URL } from '@/lib/site'
+import { SUBSCRIBE_URL } from '@/lib/site'
 import {
   captureUtm,
   type DemoLineItem,
@@ -143,7 +143,7 @@ function IntakeScreen({
           placeholder="Describe the job in plain English, e.g. Replace consumer unit in a 3-bed semi…"
           className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-[13px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563eb]/40"
         />
-        <p className="text-right text-[10.5px] text-slate-400">
+        <p className="text-right text-[10.5px] text-slate-600">
           {description.length}/{MAX_CHARS}
           {description.length > 0 && description.trim().length < MIN_CHARS && (
             <span className="text-amber-700"> · min {MIN_CHARS} chars</span>
@@ -167,9 +167,7 @@ function IntakeScreen({
             <div className="mt-2 flex flex-wrap gap-2">
               {isLocked ? (
                 <a
-                  href={APP_STORE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={SUBSCRIBE_URL}
                   className="inline-flex items-center justify-center rounded-xl bg-[#2563eb] px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm"
                 >
                   Get the app
@@ -185,9 +183,7 @@ function IntakeScreen({
               )}
               {!isLocked && (
                 <a
-                  href={APP_STORE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={SUBSCRIBE_URL}
                   className="inline-flex items-center justify-center rounded-xl bg-[#2563eb] px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm"
                 >
                   Get the app
@@ -206,7 +202,7 @@ function IntakeScreen({
       >
         {busy ? 'Generating…' : 'Generate quote'}
       </button>
-      <p className="text-center text-[10.5px] leading-snug text-slate-500">
+      <p className="text-center text-[10.5px] leading-snug text-slate-700">
         Guide prices only - no login, nothing saved.
       </p>
     </div>

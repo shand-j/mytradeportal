@@ -22,6 +22,7 @@ from app.entitlements import (
     upsert_entitlement,
 )
 from app.models import Tenant
+from app.subscription_notifications import maybe_send_subscription_confirmation
 
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 logger = structlog.get_logger("api.app_store_webhooks")
@@ -106,7 +107,7 @@ async def app_store_webhook(data: AppStoreNotificationRequest) -> dict[str, str]
             auto_renew_status,
         )
         canceled_at = occurred_at if entitlement_status in {"canceled", "refunded"} else None
-        _, result = await upsert_entitlement(
+        entitlement, result = await upsert_entitlement(
             session,
             tenant_id=tenant_id,
             channel="app_store",
@@ -126,5 +127,13 @@ async def app_store_webhook(data: AppStoreNotificationRequest) -> dict[str, str]
             raw_event=raw_event,
             auto_renew_enabled=auto_renew_enabled,
         )
+        if entitlement.status == "active":
+            await maybe_send_subscription_confirmation(
+                session,
+                tenant_id=tenant_id,
+                provider_subscription_id=entitlement.id,
+                plan_key=entitlement.plan_key,
+                channel="app_store",
+            )
         await session.commit()
     return {"status": result}

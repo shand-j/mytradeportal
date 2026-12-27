@@ -1,6 +1,6 @@
 import HandUnderline from '../components/HandUnderline'
 import TryDemo from './TryDemo'
-import { APP_STORE_URL } from '@/lib/site'
+import { SUBSCRIBE_URL } from '@/lib/site'
 
 export default function Hero() {
   return (
@@ -27,7 +27,7 @@ export default function Hero() {
             with no app required. Plan for about <b className="font-semibold text-[var(--ink)]">15 minutes</b> to set up.
           </p>
           <div className="reveal mt-8 flex flex-wrap items-center gap-x-6 gap-y-4" style={{ ['--i' as string]: 2 }}>
-            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="chip chip--fill">
+            <a href={SUBSCRIBE_URL} className="chip chip--fill">
               Get the app →
             </a>
             <a href="#features" className="link-arrow">

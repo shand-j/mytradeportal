@@ -11,6 +11,7 @@ import Showcase from '../sections/Showcase'
 import VideoDemo from '../sections/VideoDemo'
 import HowItWorks from '../sections/HowItWorks'
 import Pricing from '../sections/Pricing'
+import CostComparison from '../components/calculator/CostComparison'
 import AiReview from '../sections/AiReview'
 import FinalCta from '../sections/FinalCta'
 import Footer from '../sections/Footer'
@@ -82,6 +83,7 @@ export default function Home() {
       <VideoDemo />
       <HowItWorks />
       <Pricing />
+      <CostComparison />
       <AiReview />
       <FinalCta />
       <Footer />

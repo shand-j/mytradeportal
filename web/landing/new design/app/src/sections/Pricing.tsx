@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { usePaddlePrices } from '@/hooks/usePaddlePrices'
 import { PricingTiers } from '@/constants/pricing-tiers'
-import { APP_STORE_URL } from '@/lib/site'
+import { SUBSCRIBE_URL } from '@/lib/site'
 import { useFeatureFlags } from '@/lib/feature-flags'
 
 /** Flat per-business pricing with seat-capped tiers and AI on every plan. */
@@ -158,10 +158,8 @@ export default function Pricing() {
                     Choose {tier.name}{frequency === 'year' ? ' yearly' : ''}
                   </Link>
                   <a
-                    href={APP_STORE_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`text-center text-[12px] font-semibold uppercase tracking-[0.1em] underline decoration-2 underline-offset-4 transition-colors duration-[length:var(--dur-micro)] ${
+                    href={SUBSCRIBE_URL}
+                                        className={`text-center text-[12px] font-semibold uppercase tracking-[0.1em] underline decoration-2 underline-offset-4 transition-colors duration-[length:var(--dur-micro)] ${
                       tier.featured
                         ? 'text-[var(--paper-on-dark-muted)] decoration-transparent hover:text-[var(--paper-on-dark)] hover:decoration-[var(--accent)]'
                         : 'text-[var(--muted)] decoration-transparent hover:text-[var(--ink)] hover:decoration-[var(--accent)]'
