@@ -923,14 +923,18 @@ test.describe.serial("H — Refine quote round-trip", () => {
     await fill(page, "refine-instructions", "Add a second RCBO on the new circuit for redundancy.");
     await tap(page, "refine-submit");
 
-    // While the refine runs, the line items are replaced by a skeleton with a
-    // leave-page banner (C10).
-    await page
-      .locator('[data-testid="refine-skeleton"]')
-      .waitFor({ state: "visible", timeout: 30000 });
-    await page
-      .locator('[data-testid="refine-banner"]')
-      .waitFor({ state: "visible", timeout: 30000 });
+    // A slow refine shows the skeleton and leave-page banner (C10). The staging
+    // double can finish before this assertion starts, so also accept the
+    // completed feedback state; the API total assertion below remains required.
+    const skeleton = page.locator('[data-testid="refine-skeleton"]');
+    const feedback = page.getByTestId("refine-feedback-card");
+    const firstState = await Promise.race([
+      skeleton.waitFor({ state: "visible", timeout: 30000 }).then(() => "skeleton"),
+      feedback.waitFor({ state: "visible", timeout: 30000 }).then(() => "complete"),
+    ]);
+    if (firstState === "skeleton") {
+      await page.locator('[data-testid="refine-banner"]').waitFor({ state: "visible" });
+    }
 
     // Refine calls Kimi (60-120s). Poll the API for the total to change.
     let after = before;

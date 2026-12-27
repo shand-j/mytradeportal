@@ -17,13 +17,15 @@ bake in credentials):
 
 import asyncio
 import os
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import engine
-from app.models import Base, Tenant, User
+from app.models import Base, Subscription, Tenant, User
+from app.plans import DEFAULT_PLAN_KEY, TRIAL_DAYS
 from app.rls import bypass_rls_in_session
 from app.security import get_password_hash
 from app.utils.tenant_code import generate_unique_tenant_code
@@ -71,6 +73,21 @@ async def seed() -> None:
             )
         else:
             print(f"Tenant already exists: {tenant.slug}")
+
+        subscription = await session.scalar(
+            select(Subscription).where(Subscription.tenant_id == tenant.id)
+        )
+        if subscription is None:
+            session.add(
+                Subscription(
+                    tenant_id=tenant.id,
+                    plan_key=DEFAULT_PLAN_KEY,
+                    status="trialing",
+                    trial_ends_at=datetime.utcnow() + timedelta(days=TRIAL_DAYS),
+                    provider_payload={"source": "signup_trial"},
+                )
+            )
+            await session.flush()
 
         user_result = await session.execute(
             select(User).where(User.email == admin_email, User.tenant_id == tenant.id)
