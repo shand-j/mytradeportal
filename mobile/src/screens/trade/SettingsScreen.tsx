@@ -14,16 +14,13 @@ import { config } from "../../lib/config";
 import { openInAppBrowser } from "../../lib/inAppBrowser";
 import { PortalQrSheet } from "../../components/trade/PortalQrSheet";
 import { SubscriptionCard } from "../../components/trade/SubscriptionCard";
-import { useFeatureFlags } from "../../api/featureFlags";
 import { useSteeringFlag } from "../../hooks/useSteeringFlag";
 
 function SubscriptionSection() {
   const router = useRouter();
   const { data, isLoading } = useSubscription();
   const { data: entitlement, isLoading: entitlementLoading } = useEntitlement();
-  const { data: featureFlags } = useFeatureFlags();
   const { allowExternalPurchase } = useSteeringFlag();
-  const paddleBillingEnabled = featureFlags?.paddleBilling === true;
 
   if (isLoading || entitlementLoading) {
     return null;
@@ -36,31 +33,21 @@ function SubscriptionSection() {
           Subscription
         </Text>
         <Text variant="caption" color="secondary">
-          {paddleBillingEnabled
-            ? "You don't have an active plan yet. Start a 14-day free trial to unlock everything."
-            : "Your account is in the free beta cohort, so all features stay unlocked."}
+          You don't have an active plan yet. Choose a plan to start your 14-day free trial.
         </Text>
-        {paddleBillingEnabled ? (
-          <>
-            <Button
-              testID="settings-view-plans"
-              title="View subscription plans"
-              variant="outline"
-              onPress={() => router.push("/paywall")}
-            />
-            {allowExternalPurchase && (
-              <Button
-                testID="settings-external-purchase"
-                title="Purchase on mytradeportal.co.uk"
-                variant="outline"
-                onPress={() => void openInAppBrowser(config.subscribeUrl)}
-              />
-            )}
-          </>
-        ) : (
-          <Text variant="caption" color="secondary">
-            No subscription setup is required during beta.
-          </Text>
+        <Button
+          testID="settings-view-plans"
+          title="View subscription plans"
+          variant="outline"
+          onPress={() => router.push("/paywall")}
+        />
+        {allowExternalPurchase && (
+          <Button
+            testID="settings-external-purchase"
+            title="Purchase on mytradeportal.co.uk"
+            variant="outline"
+            onPress={() => void openInAppBrowser(config.subscribeUrl)}
+          />
         )}
       </View>
     );

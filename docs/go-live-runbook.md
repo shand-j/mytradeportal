@@ -1,13 +1,13 @@
-# Go-Live Runbook — My Trade Portal Beta
+# Go-Live Runbook — My Trade Portal GA
 
 Audience: whoever drives the deployment on go-live morning. Every step is
 copy-pasteable. Local prerequisites: Docker Desktop, pnpm, the repo `.venv`.
 
 For the Stripe payments launch gate (issue #44), run the dedicated checklist:
 `docs/runbooks/go-live-checklist.md`.
-Current scope and release authority are in [beta-readiness.md](beta-readiness.md).
-The present decision is **no-go** until its gates pass. This runbook does not
-authorise a release or replace live/device evidence.
+Current scope and release authority are in GitHub issue #454 and its launch
+children. The release remains **no-go** until its gates pass. This runbook does
+not authorise a release or replace live/device evidence.
 
 ---
 
@@ -18,11 +18,11 @@ authorise a release or replace live/device evidence.
   Stripe Connect onboarding after its live gates pass.
 - **Landing site and tenant portal** (`web/landing/new design/app`) — marketing,
   public intake, secure quote/invoice/payment pages, and customer portal.
-- **Web back-office** (`web/app`) — available code, but not a required surface
-  for the concierge beta while its Railway deployment is parked.
+- **Web back-office** (`web/app`) — available code, but its Railway deployment
+  is parked and it is not a required GA surface.
 - **Certificates and offline mode are excluded.** The certificate prototype has
   no backend persistence and offline sync is not a real delivery mechanism;
-  neither may be promised to beta users.
+  neither may be promised to customers.
 - **API** (`services/api`) — FastAPI, RLS-enforced multi-tenancy, structured
   JSON logs on stdout (request IDs, LLM call metrics), `/health` + `/ready`,
   the reminder scheduler (email quote/invoice chasers + SMS Works SMS appointment
@@ -42,7 +42,7 @@ authorise a release or replace live/device evidence.
   for the electrician, captured details, and a tap-to-call button.
 - **Admin** (`services/admin`) — Django back-office.
 
-Deliberately NOT in this release (post-beta): voice-to-quote, voice-to-EICR,
+Deliberately NOT in this release (follow-up scope): voice-to-quote, voice-to-EICR,
 OCERP/BoQ (endpoints return 501), dashboard voice analytics, demand
 forecasting. No UI path leads to any of these.
 
@@ -68,8 +68,9 @@ forecasting. No UI path leads to any of these.
 | `RESEND_FROM_EMAIL` / `RESEND_NO_REPLY_EMAIL` / `RESEND_WEBHOOK_SECRET` | see `docs/resend-config.md` — branded quotes@ sender, platform no-reply sender, bounce/failure webhook | api |
 | `PUBLIC_DOCS_BASE_URL` / `PASSWORD_RESET_BASE_URL` | `https://www.mytradeportal.co.uk` — public token pages, Stripe bounce page, emailed reset/invite links | api |
 | `CALENDAR_FEED_BASE_URL` | `https://api.mytradeportal.co.uk`; verify Apple Calendar subscription on device (#36/#181) | api |
-| `paddle_billing` Railway Signal | `false` in staging and production for the free beta; no Paddle keys are needed for beta access | api |
-| Paddle keys / webhook secret / `PADDLE_PRICE_ID_*` | retained only for later re-enablement; do not initiate Paddle checkout or price previews during beta | api |
+| `paddle_billing` Railway Signal | Operational Paddle checkout switch. Enable only after #459 catalogue and sandbox acceptance; trial/subscription enforcement remains active in either state | api |
+| Paddle keys / webhook secret / `PADDLE_PRICE_ID_*` | Production values for the reviewed £39/£59/£119 flat per-business catalogue; annual = 10x monthly | api |
+| `APP_STORE_URL` / `VITE_APP_STORE_URL` | `https://apps.apple.com/gb/app/id6809771299` | api, landing |
 | `VITE_API_BASE_URL` | `https://<api-domain>` (build arg) | web |
 | `EXPO_PUBLIC_API_BASE_URL` | `https://<api-domain>` (EAS build) | mobile |
 | `PLATFORM_STAFF_EMAILS` | comma-separated founder/ops emails allowed to read cross-tenant AI and beta analytics; empty denies everyone | api |
@@ -132,7 +133,7 @@ deployment slot") and staging preDeploy appears hung in `scripts/init_db.py`.
    terminate active work or run production mutations from this runbook.
 4. Redeploy staging, then re-run preview smoke (`/health`, API smoke, landing smoke).
 
-## 4. Logs (operational alerts are post-beta)
+## 4. Logs
 
 Logs are one JSON object per line on stdout — point the New Relic log
 forwarder at stdout, index on `request_id`, `tenant_id`, `event`.
@@ -144,10 +145,10 @@ duration_ms, line_items, catalogue_items), `llm_followup_generated`
 grounded/no_index), `embedding_generated` (cache_hits).
 
 Configuring or verifying operational alert delivery (#62 and related work) is
-explicitly outside the current beta release gate. Do not add it to deploy
+explicitly outside the current GA release gate. Do not add it to deploy
 prerequisites.
 
-### Beta product analytics
+### Product analytics
 
 Product analytics are separate from operational alerts and require no third-party
 service. Server journey events and batched client events are stored as
@@ -178,7 +179,7 @@ With an authenticated platform-staff session, use:
 - `GET /staff/ops/ai-costs` for the existing AI unit-economics leaderboard.
 
 Verify ingestion against these staff reads on every release, as required by
-`docs/beta-test-plan.md` §3.4. PostHog remains an optional server-side mirror;
+the launch acceptance evidence in #454. PostHog remains an optional server-side mirror;
 there is no browser/mobile analytics SDK and no analytics secret in client builds.
 
 ## 5. Local bring-up for manual testing (morning)

@@ -186,7 +186,7 @@ export function EntryScreen() {
                   onPress={() => startRegistration("trade")}
                 />
                 <Text variant="caption" color="secondary" align="center">
-                  Free during beta — no card required
+                  14-day free trial · no card required
                 </Text>
               </View>
             </View>

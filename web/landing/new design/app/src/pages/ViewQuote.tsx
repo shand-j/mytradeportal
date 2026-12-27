@@ -11,7 +11,7 @@ import {
   type PublicQuotePreference,
 } from '../lib/public-docs-api'
 import { QuotePreferencesCalendar } from '../components/QuotePreferencesCalendar'
-import { TESTFLIGHT_URL, testflightConfigured } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 import { isPortalMode } from '../portal/host'
 import { useNoIndex, usePublicDocument } from '../hooks/usePublicDocument'
 import { formatDate, formatMoney } from '../lib/public-document'
@@ -189,16 +189,14 @@ export function DocumentShell({
             My Trade Portal
           </Link>
         </p>
-        {testflightConfigured() && (
-          <a
-            href={TESTFLIGHT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[12.5px] font-semibold text-[var(--ink)] underline underline-offset-2"
-          >
-            Get the app on TestFlight
-          </a>
-        )}
+        <a
+          href={APP_STORE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[12.5px] font-semibold text-[var(--ink)] underline underline-offset-2"
+        >
+          Get the app on the App Store
+        </a>
       </footer>
     </section>
   )

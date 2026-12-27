@@ -1,5 +1,5 @@
 import Logo from '../components/Logo'
-import { TESTFLIGHT_URL } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 import { useLocation } from 'react-router'
 
 const linkClass = 'underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline'
@@ -30,7 +30,7 @@ export default function Footer() {
             <a href={resolveHref('#ai-review')} className={linkClass}>AI checks</a>
             <a href="/blog" className={linkClass}>Blog</a>
             <a href="/help" className={linkClass}>Help</a>
-            <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>Join the beta</a>
+            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>Get the app</a>
           </nav>
         </div>
 
@@ -42,7 +42,7 @@ export default function Footer() {
 
         <div className="mt-[var(--space-lg)] flex flex-wrap items-baseline justify-between gap-[var(--space-sm)] border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12px] text-[var(--paper-on-dark-muted)]">
           <span>© {new Date().getFullYear()} MyTradePortal Ltd · Manchester, United Kingdom</span>
-          <span className="font-mono uppercase tracking-[0.18em]">iOS · Beta for electricians · Other trades to follow</span>
+          <span className="font-mono uppercase tracking-[0.18em]">iOS · Built for electricians · Other trades to follow</span>
         </div>
       </div>
     </footer>

@@ -21,7 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 async def _create_tenant(db: AsyncSession, slug: str) -> Tenant:
     await bypass_rls_in_session(db)
     code = await generate_unique_tenant_code(db)
-    tenant = Tenant(slug=slug, code=code, name=f"{slug} Electrical")
+    tenant = Tenant(
+        slug=slug,
+        code=code,
+        name=f"{slug} Electrical",
+        settings={"beta_comped": True},
+    )
     db.add(tenant)
     await db.flush()
     return tenant

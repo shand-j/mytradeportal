@@ -6,7 +6,7 @@
  *   railway config plan    # preview the diff against the linked environment
  *   railway config apply   # apply after confirmation
  *
- * Layout (9 resources + staging Mailpit) — mobile-only beta stack:
+ * Layout (9 resources + staging Mailpit) — mobile-only GA stack:
  *   postgres + redis      — native Railway database plugins
  *   qdrant, minio         — Docker-image services with mounted volumes
  *   api, admin, data-pipeline — built from this GitHub repo
@@ -14,11 +14,11 @@
  *                             built from this GitHub repo via Railpack
  *   mailpit               — staging-only test email capture; never production
  *
- * Not deployed for the mobile beta (parked as commented blocks):
+ * Not deployed for the mobile GA (parked as commented blocks):
  *   ocerp — BoQ engine, superseded by the LLM quote pipeline
  *   web   — Vite SPA back-office, superseded by the mobile app + Django admin
  *
- * Things this file CANNOT do (Railway IaC beta limitations):
+ * Things this file CANNOT do (Railway IaC GA limitations):
  *   - Generate public service domains. After the first apply, generate domains
  *     in the dashboard for: api, admin. (MinIO is deliberately private-only;
  *     devices never talk to it — file traffic is proxied through the API.)
@@ -60,7 +60,7 @@ const MINIO_ENDPOINT = "${{minio.RAILWAY_PRIVATE_DOMAIN}}:9000";
 const ADMIN_PUBLIC_URL = "https://${{admin.RAILWAY_PUBLIC_DOMAIN}}";
 // Hardcoded rather than ${{landing.RAILWAY_PUBLIC_DOMAIN}}: that reference
 // resolves to the service's *custom* domain once one is attached, not the
-// generated *.up.railway.app origin the beta is viewed on until DNS lands.
+// generated *.up.railway.app origin the GA is viewed on until DNS lands.
 const LANDING_PUBLIC_URL = "https://landing-production-e043.up.railway.app";
 
 const TARGET_REGION = "europe-west4-drams3a"; // EU West Metal (Amsterdam) — closest Railway region to the UK market.
@@ -254,6 +254,7 @@ export default defineRailway(() => {
       // Where password-reset email links point: the landing site's
       // /reset-password page (NOT the back office).
       PASSWORD_RESET_BASE_URL: "https://www.mytradeportal.co.uk",
+      APP_STORE_URL: "https://apps.apple.com/gb/app/id6809771299",
       // JWT lifetime for staff + customer sessions: 90 days (129600 min).
       AUTH_ACCESS_TOKEN_EXPIRE_MINUTES: "129600",
       // Public browser origins: the Django admin and the marketing landing
@@ -280,7 +281,7 @@ export default defineRailway(() => {
       PADDLE_SANDBOX: "true",
       // Paddle Billing catalog IDs. Created via the paddle-sandbox MCP; wire
       // once, keep in the dashboard, IaC picks them up via preserve().
-      // Legacy beta-era single monthly prices — still live for existing
+      // Legacy single monthly prices — still live for existing
       // subscribers; used as fallback by the API plan mapping.
       PADDLE_PRICE_ID_STARTER: preserve(),
       PADDLE_PRICE_ID_PRO: preserve(),
@@ -297,9 +298,6 @@ export default defineRailway(() => {
       PADDLE_PRICE_ID_TEAM_YEAR: preserve(),
       PADDLE_PRICE_ID_AI_OVERAGE: preserve(),
       PADDLE_PRODUCT_ID_AI_OVERAGE: preserve(),
-      // Auto-applies a 100% recurring discount to every checkout while set;
-      // unset to charge full price once the beta closes.
-      PADDLE_BETA_DISCOUNT_ID: preserve(),
       // Stripe Connect (ADR-003): customer → tradie invoice card payments via
       // Express destination charges. Paddle stays subscription-only. Blank
       // defaults; set once in the Railway dashboard, preserved across applies.
@@ -373,13 +371,13 @@ export default defineRailway(() => {
       VITE_PADDLE_PRICE_PRO_YEAR: preserve(),
       VITE_PADDLE_PRICE_TEAM_MONTH: preserve(),
       VITE_PADDLE_PRICE_TEAM_YEAR: preserve(),
-      VITE_TESTFLIGHT_URL: "https://testflight.apple.com/join/bDFK3bPU",
+      VITE_APP_STORE_URL: "https://apps.apple.com/gb/app/id6809771299",
       // The hero demo calls the public demo endpoints on the api service.
       VITE_DEMO_API_URL: "https://${{api.RAILWAY_PUBLIC_DOMAIN}}",
     },
   });
 
-  // Vite SPA back-office — parked for the mobile beta (the Django admin covers
+  // Vite SPA back-office — parked for the mobile GA (the Django admin covers
   // support ops for now). Uncomment + rerun `railway config apply` to bring it
   // back. When re-adding, restore the api service's ALLOWED_ORIGINS to include
   // ${{web.RAILWAY_PUBLIC_DOMAIN}}.

@@ -24,7 +24,11 @@ async def _platform_staff_client(
 ) -> AsyncClient:
     """An authenticated client whose user is on the PLATFORM_STAFF_EMAILS list."""
     monkeypatch.setattr(app_config, "PLATFORM_STAFF_EMAILS", PLATFORM_STAFF_EMAIL)
-    tenant = Tenant(slug=f"ops-{uuid4().hex[:8]}", name="Ops Home Tenant")
+    tenant = Tenant(
+        slug=f"ops-{uuid4().hex[:8]}",
+        name="Ops Home Tenant",
+        settings={"beta_comped": True},
+    )
     db.add(tenant)
     await db.flush()
     await set_tenant_in_session(db, tenant.id)
@@ -83,8 +87,8 @@ async def test_ai_costs_leaderboard_for_platform_staff(
     staff = await _platform_staff_client(client, db, monkeypatch)
     month_start = _month_start()
 
-    big = Tenant(slug="big-sparks", name="Big Sparks Ltd")
-    small = Tenant(slug="small-sparks", name="Small Sparks")
+    big = Tenant(slug="big-sparks", name="Big Sparks Ltd", settings={"beta_comped": True})
+    small = Tenant(slug="small-sparks", name="Small Sparks", settings={"beta_comped": True})
     db.add_all([big, small])
     await db.flush()
 
@@ -177,7 +181,11 @@ async def test_ai_costs_rejects_non_staff_user(
     """A valid tenant staff user NOT on the platform allowlist gets the
     standard staff-gate 403, even though they are an admin in their tenant."""
     monkeypatch.setattr(app_config, "PLATFORM_STAFF_EMAILS", PLATFORM_STAFF_EMAIL)
-    tenant = Tenant(slug=f"plain-{uuid4().hex[:8]}", name="Plain Electrical")
+    tenant = Tenant(
+        slug=f"plain-{uuid4().hex[:8]}",
+        name="Plain Electrical",
+        settings={"beta_comped": True},
+    )
     db.add(tenant)
     await db.flush()
     await set_tenant_in_session(db, tenant.id)
@@ -222,7 +230,11 @@ async def test_ai_costs_empty_allowlist_rejects_everyone(
 ) -> None:
     """An unconfigured environment (empty allowlist) exposes nothing."""
     monkeypatch.setattr(app_config, "PLATFORM_STAFF_EMAILS", "")
-    tenant = Tenant(slug=f"ops-{uuid4().hex[:8]}", name="Ops Home Tenant")
+    tenant = Tenant(
+        slug=f"ops-{uuid4().hex[:8]}",
+        name="Ops Home Tenant",
+        settings={"beta_comped": True},
+    )
     db.add(tenant)
     await db.flush()
     await set_tenant_in_session(db, tenant.id)
@@ -256,7 +268,7 @@ async def test_beta_analytics_aggregates_cross_tenant_product_usage(
     client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     staff = await _platform_staff_client(client, db, monkeypatch)
-    tenant = Tenant(slug="beta-sparks", name="Beta Sparks")
+    tenant = Tenant(slug="beta-sparks", name="Beta Sparks", settings={"beta_comped": True})
     db.add(tenant)
     await db.flush()
     user_id = uuid4()

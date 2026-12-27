@@ -7,7 +7,6 @@ import {
   type SubscriptionRead,
 } from "../../api/billing";
 import { parseServerDate } from "../../lib/datetime";
-import { useFeatureFlags } from "../../api/featureFlags";
 import { useSteeringFlag } from "../../hooks/useSteeringFlag";
 import { useSubscriptionStore } from "../../store/subscriptionStore";
 import { openInAppBrowser } from "../../lib/inAppBrowser";
@@ -35,11 +34,9 @@ export function SubscriptionCard({
   subscription: SubscriptionRead | null;
   entitlement?: EntitlementRead | null;
 }) {
-  const { data: featureFlags } = useFeatureFlags();
   const { allowExternalPurchase } = useSteeringFlag();
   const manageSubscriptions = useSubscriptionStore((state) => state.manageSubscriptions);
   const loading = useSubscriptionStore((state) => state.loading);
-  const paddleBillingEnabled = featureFlags?.paddleBilling === true;
   const appStoreEntitlement = entitlement?.channel === "app_store" ? entitlement : null;
   const planKey = appStoreEntitlement?.plan ?? subscription?.planKey ?? entitlement?.plan ?? "pro";
   const trialEndMs = subscription?.trialEndsAt
@@ -127,9 +124,7 @@ export function SubscriptionCard({
         />
       ) : (
         <Text variant="caption" color="secondary">
-          {paddleBillingEnabled
-            ? "Your subscription status updates automatically."
-            : "Free beta access is currently enabled for your account."}
+          Your subscription status updates automatically.
         </Text>
       )}
     </View>

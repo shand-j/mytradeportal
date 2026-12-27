@@ -15,6 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture
+def admin_client(uncomped_admin_client: AsyncClient) -> AsyncClient:
+    return uncomped_admin_client
+
+
 def _disable_paddle_billing(monkeypatch: pytest.MonkeyPatch) -> None:
     async def _disabled() -> bool:
         return False
@@ -51,7 +56,6 @@ async def test_checkout_returns_paddle_url(
 ) -> None:
     """POST /billing/checkout hands back a Paddle-hosted URL for the plan."""
     monkeypatch.setattr("app.routers.billing.settings.paddle_price_id_pro", "pri_test_pro")
-    monkeypatch.setattr("app.routers.billing.settings.paddle_beta_discount_id", "")
 
     fake = AsyncMock(
         return_value={"transaction_id": "txn_test_1", "checkout_url": "https://pay.paddle.com/x"}
@@ -65,8 +69,7 @@ async def test_checkout_returns_paddle_url(
     assert body["transaction_id"] == "txn_test_1"
     assert body["checkout_url"].startswith("https://")
 
-    # An incomplete subscription row must be pre-created so the webhook can
-    # find and hydrate it.
+    # Checkout pre-creates an incomplete row so the webhook can hydrate it.
     tenant_id = admin_client.headers["X-Tenant-ID"]
     sub = await db.scalar(select(Subscription).where(Subscription.tenant_id == tenant_id))
     assert sub is not None
@@ -76,34 +79,16 @@ async def test_checkout_returns_paddle_url(
     assert sub.paddle_price_id == "pri_test_pro"
 
     # The Paddle client was called with the tenant_id in custom_data so the
-    # webhook can key back on it. No discount when unset.
+    # webhook can key back on it. Legacy environment discounts are ignored.
     _, kwargs = fake.call_args
     assert kwargs["plan_key"] == "pro"
     assert kwargs["tenant_id"] == tenant_id
     assert kwargs["price_id"] == "pri_test_pro"
-    assert kwargs["discount_id"] is None
+    assert "discount_id" not in kwargs
     # The checkout is bound to the account's Paddle customer so the hosted
     # page prefills the email and keeps it non-editable.
     assert kwargs["customer_id"] == "ctm_test_1"
     assert paddle_customer.call_args.args[0] == "admin@test.local"
-
-
-async def test_checkout_applies_beta_discount_when_configured(
-    admin_client: AsyncClient, monkeypatch: pytest.MonkeyPatch, paddle_customer: AsyncMock
-) -> None:
-    """When PADDLE_BETA_DISCOUNT_ID is set, every checkout auto-applies it."""
-    monkeypatch.setattr("app.routers.billing.settings.paddle_price_id_pro", "pri_test_pro")
-    monkeypatch.setattr("app.routers.billing.settings.paddle_beta_discount_id", "dsc_test_beta")
-
-    fake = AsyncMock(
-        return_value={"transaction_id": "txn_test_beta", "checkout_url": "https://pay.paddle.com/x"}
-    )
-    with patch("app.routers.billing.create_subscription_transaction", new=fake):
-        response = await admin_client.post("/billing/checkout", json={"plan_key": "pro"})
-
-    assert response.status_code == 200
-    _, kwargs = fake.call_args
-    assert kwargs["discount_id"] == "dsc_test_beta"
 
 
 async def test_checkout_rejects_unknown_plan(admin_client: AsyncClient) -> None:
@@ -538,22 +523,25 @@ async def test_paywall_blocks_gated_endpoints_on_incomplete_subscription(
     assert (await admin_client.get("/quotes")).status_code == 200
 
 
-async def test_paywall_allows_tenant_without_subscription_row(admin_client: AsyncClient) -> None:
-    """Beta semantics: no subscription row (legacy/seed tenants) = allowed."""
+async def test_paywall_blocks_tenant_without_subscription_row(admin_client: AsyncClient) -> None:
+    """A missing subscription does not imply free access."""
     response = await admin_client.get("/quotes")
-    assert response.status_code == 200
+    assert response.status_code == 402
+    assert response.json()["detail"] == "subscription_required"
 
 
-async def test_paywall_allows_incomplete_subscription_when_paddle_billing_off(
+async def test_paywall_blocks_incomplete_subscription_when_paddle_billing_off(
     admin_client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The Paddle checkout kill switch does not disable entitlement checks."""
     _disable_paddle_billing(monkeypatch)
     tenant_id = admin_client.headers["X-Tenant-ID"]
     db.add(Subscription(tenant_id=tenant_id, plan_key="pro", status="incomplete"))
     await db.commit()
 
     response = await admin_client.get("/quotes")
-    assert response.status_code == 200
+    assert response.status_code == 402
+    assert response.json()["detail"] == "subscription_required"
 
 
 async def test_paywall_allows_beta_comped_tenant_with_lapsed_subscription(
@@ -653,7 +641,7 @@ async def test_price_id_falls_back_to_legacy_vars(clean_price_env: pytest.Monkey
     assert _price_id_for_plan("pro") == "pri_legacy_pro"
     assert _price_id_for_plan("team") == "pri_legacy_business"
     # Annual interval with only legacy (monthly) prices configured still falls
-    # back so beta checkouts keep working until the new catalog is wired.
+    # back so existing subscriptions keep working with the current catalogue.
     assert _price_id_for_plan("pro", "year") == "pri_legacy_pro"
 
 
@@ -686,7 +674,6 @@ async def test_checkout_ignores_seats_and_sends_flat_subscription(
     client may still POST ``seats`` (the schema field lingers) — it must be
     accepted and ignored, with no quantity reaching the Paddle client."""
     clean_price_env.setenv("PADDLE_PRICE_ID_TEAM_MONTH", "pri_new_team_m")
-    clean_price_env.setattr("app.routers.billing.settings.paddle_beta_discount_id", "")
 
     fake = AsyncMock(
         return_value={"transaction_id": "txn_team", "checkout_url": "https://pay.paddle.com/t"}
@@ -709,7 +696,6 @@ async def test_checkout_annual_interval_uses_year_price(
 ) -> None:
     clean_price_env.setenv("PADDLE_PRICE_ID_PRO_MONTH", "pri_new_pro_m")
     clean_price_env.setenv("PADDLE_PRICE_ID_PRO_YEAR", "pri_new_pro_y")
-    clean_price_env.setattr("app.routers.billing.settings.paddle_beta_discount_id", "")
 
     fake = AsyncMock(
         return_value={"transaction_id": "txn_year", "checkout_url": "https://pay.paddle.com/y"}
@@ -744,7 +730,6 @@ async def test_checkout_never_sends_quantity_for_any_tier_or_interval(
     clean_price_env.setenv("PADDLE_PRICE_ID_PRO_MONTH", "pri_matrix_pro_m")
     clean_price_env.setenv("PADDLE_PRICE_ID_SOLE_TRADER_YEAR", "pri_matrix_st_y")
     clean_price_env.setenv("PADDLE_PRICE_ID_SOLE_TRADER_MONTH", "pri_matrix_st_m")
-    clean_price_env.setattr("app.routers.billing.settings.paddle_beta_discount_id", "")
 
     fake = AsyncMock(
         return_value={"transaction_id": f"txn_{plan_key}_{interval}", "checkout_url": "https://x"}
@@ -1170,7 +1155,7 @@ async def test_past_due_past_grace_hits_paywall(
     assert response.json()["detail"] == "subscription_required"
 
 
-async def test_past_due_without_period_end_keeps_beta_access(
+async def test_past_due_without_period_end_keeps_access(
     admin_client: AsyncClient, db: AsyncSession
 ) -> None:
     """No known period end → permissive default (C22 past_due passes)."""

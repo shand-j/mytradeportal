@@ -10,21 +10,19 @@ as the source of truth for the *current* layout.
 
 ---
 
-## Current beta authority and cloud Copilot delivery
+## Current GA launch authority and cloud Copilot delivery
 
-- `docs/beta-readiness.md` owns current beta scope and go/no-go decisions. The
-  GitHub **Beta** project and master issue #12 own execution state;
-  `docs/beta-test-plan.md` owns verification procedures. Do not use an older
-  PRD, feature file, or runbook to override the current release decision.
-- The current decision is **no-go** for a broad/paid beta. Only a small, free,
-  concierge-led cohort can be authorised after the documented gates pass.
-  Paddle billing, paid subscriptions, certificates, real offline mode,
-  deposits, accounting integrations, BoQ, and operational-alert delivery are
-  outside the current beta scope.
+- Issue #454 and its launch child issues own current App Store and GA execution
+  state. Historical beta documents describe earlier cohorts and must not
+  reintroduce waitlists, free-beta access or pre-launch pricing copy.
+- Paid subscriptions use App Store IAP and the reviewed Paddle web journey.
+  New businesses receive a 14-day no-card trial; explicitly comped demo and
+  reviewer tenants are the only free-access exception. Provider configuration,
+  legal approval and live transaction verification remain release gates.
 - Use GitHub issues as self-contained Copilot assignments: context, exact
   implementation surface, acceptance tests, live/manual residue, and `Depends
   on` / `Blocks` references. Assign new implementation issues to **Copilot**,
-  add them to the Beta project, and create native issue dependencies plus
+  add them to Project 4, and create native issue dependencies plus
   parent/sub-issue links. Reuse existing issues rather than duplicating them.
 - Copilot works in cloud PRs in a swarm only when issues are independent and
   touch non-overlapping surfaces. Do not assign competing changes to the same
@@ -38,7 +36,7 @@ as the source of truth for the *current* layout.
 - Never place secrets, customer PII, real card data, or production credentials
   in issues, plans, committed reports, or CI output. A missing credential,
   unexecuted test, or code inspection is not a live-verification pass.
-- Do not add operational-alert work to beta tickets. Existing product
+- Do not add operational-alert work to launch tickets. Existing product
   notifications and webhook retry correctness are not operational-alert scope.
 
 ## Project overview
@@ -76,12 +74,11 @@ settings, logging, tenancy helpers), installed as an editable package via
 - **`security/`** — security testing harness (OWASP, multi-tenancy, SOC2 evidence).
 It targets the FastAPI API, so it is most useful when run against a live deployed
 backend.
-- **`docs/`** — active documentation: beta scope/go-no-go authority
-  (`beta-readiness.md`), the beta verification map (`beta-test-plan.md`), the
-  go-live runbook, testing accounts/seeded estate, payments money model, data
-  retention, CI hard rules, the SOC2 controls catalogue, the RN stack report,
-  and runbooks in `docs/runbooks/`. The Beta PRD is historical where it
-  conflicts with current release scope. Legacy docs remain in `docs/archived/`.
+- **`docs/`** — active documentation: the go-live runbook, testing
+  accounts/seeded estate, payments money model, data retention, CI hard rules,
+  the SOC2 controls catalogue, the RN stack report, and runbooks in
+  `docs/runbooks/`. Issue #454 is the current GA launch authority. Historical
+  beta documents describe earlier cohorts. Legacy docs remain in `docs/archived/`.
 
 ### AI quote pipeline
 
@@ -167,8 +164,8 @@ enforced by `POST /users/invite`). Admins invite staff via
 their password from a single-use emailed link (`POST /users/accept-invite`,
 links built on `PASSWORD_RESET_BASE_URL`, TTL `INVITE_TOKEN_TTL_DAYS`, and
 requesting a fresh link via `POST /users/invite/magic-link` revokes earlier
-ones). Invite emails embed the public TestFlight link when `TESTFLIGHT_URL`
-is set. Assignment is only meaningful on multi-seat plans, so every
+ones). Invite emails embed the public App Store product page from
+`APP_STORE_URL`. Assignment is only meaningful on multi-seat plans, so every
 job-creation path (`POST /jobs`, quote convert-to-job, the acceptance-time
 draft job) and `POST /appointments` defaults `assigned_user_id` to the
 tenant's ONLY active user when none is supplied
@@ -263,9 +260,9 @@ plus durable cancellation-pending/provider-error fields while local access is re
 App Store subscriptions keep their provider state and require separate client-side
 StoreKit/iOS cancellation. `POST /customer/me/delete` provides authenticated customer
 self-service deletion with email/password confirmation and retention acknowledgement.
-Back-office Paddle cancellation remains conditional on the `paddle_billing` feature
-flag: while billing is disabled for beta, no Paddle call is made and any legacy live
-subscription requires separately recorded provider cleanup.
+Back-office Paddle cancellation remains conditional on the `paddle_billing` operational
+feature flag: while Paddle checkout is disabled, no Paddle call is made and any legacy
+live subscription requires separately recorded provider cleanup.
 
 Cross-channel subscription access (#453) is mirrored into the RLS-scoped
 `subscription_entitlements` table (one current row per tenant and channel, latest event
@@ -921,10 +918,10 @@ Key variables (see `.env.example` for the full template):
 - `EMBEDDING_MODEL`, `EMBEDDING_API_BASE`, `EMBEDDING_API_KEY`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_CLIENT_ID`,
   `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express)
-- `paddle_billing` Railway Signal — server-controlled SaaS billing flag;
-  default/off for the free beta. `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`,
-  `PADDLE_CLIENT_TOKEN`, `PADDLE_SANDBOX`, `PADDLE_PRICE_ID_*` are retained for
-  a separately reviewed post-beta enablement, not required for beta access
+- `paddle_billing` Railway Signal — operational Paddle checkout kill switch;
+  it does not bypass trial or subscription enforcement. `PADDLE_API_KEY`,
+  `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`, `PADDLE_SANDBOX`, and
+  `PADDLE_PRICE_ID_*` configure the reviewed web checkout catalogue
 - `SMSWORKS_API_TOKEN`, `SMSWORKS_FROM_NUMBER`, `SMSWORKS_DELIVERY_REPORT_URL`,
   `SMSWORKS_WEBHOOK_USERNAME`, `SMSWORKS_WEBHOOK_PASSWORD` — SMS appointment
   reminders + inbound webhook
@@ -933,7 +930,7 @@ Key variables (see `.env.example` for the full template):
 - Public URL knobs: `APP_PUBLIC_URL` (back-office origin only),
   `PUBLIC_DOCS_BASE_URL`, `PASSWORD_RESET_BASE_URL`, `PORTAL_BASE_DOMAIN`,
   `CALENDAR_FEED_BASE_URL`, `PUBLIC_API_BASE_URL`
-- `INVITE_TOKEN_TTL_DAYS`, `TESTFLIGHT_URL` — staff team invites
+- `INVITE_TOKEN_TTL_DAYS`, `APP_STORE_URL` — staff team invites
 - `VITE_API_BASE_URL` — web app backend URL
 - `EXPO_PUBLIC_API_BASE_URL` — mobile backend URL (required; there is no offline demo mode)
 - `EXPO_PUBLIC_BUSINESS_SLUG` — white-label target business
@@ -949,7 +946,7 @@ domain `api.mytradeportal.co.uk` is attached and serving
 in IaC and flips on the next `railway config apply` (production previously
 carried the generated `api-production-*` origin).
 2. **Live-verification residue.** Code-complete but only verifiable against
-live providers, tracked in `docs/beta-test-plan.md` §3: a real-card payment
+live providers, tracked in launch issue #454: a real-card payment
 against live Stripe keys (go-live gate), live SMS delivery to a real handset
 (needs provisioned SMS Works number/keys), and background push delivery on a
 physical device (APNs cannot be simulated).
@@ -971,13 +968,13 @@ followed by `pnpm install` usually resolves it.
 - `security/README.md` — security test suite documentation.
 - `docs/user-journeys.md` — implemented user journeys per persona, mapped to
   screens and API endpoints, with evidence status.
-- `docs/beta-readiness.md` — current beta scope, evidence rules, release gates,
+- GitHub issue #454 — current GA launch scope, evidence rules and release gates,
   and go/no-go authority.
 - `docs/prd-beta.md` — Beta scope PRD (historical spec; see the status banner).
-- `docs/beta-test-plan.md` — current verification map for the free concierge beta.
+- `docs/beta-test-plan.md` — historical cohort verification map; use #454 for GA.
 - `docs/go-live-runbook.md` — deploy order, production env wiring, rollback.
 - `docs/testing-accounts.md` — seeded demo estate, logins, manual test flows.
-- `docs/payments-model.md` — how money moves (Stripe Connect + Paddle).
+- `docs/payments-model.md` — how money moves (Stripe Connect + Paddle + Apple IAP).
 - `docs/data-retention.md` — retention schedule and tenant offboarding behaviour.
 - `docs/ci-hard-rules.md` — CI invariants.
 - `docs/runbooks/alerts.md` — alert runbooks.

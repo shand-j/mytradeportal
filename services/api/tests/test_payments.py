@@ -421,7 +421,7 @@ async def test_connect_prefills_known_business_fields(
     tenant = await db.get(Tenant, tenant_id)
     assert tenant is not None
     tenant.structure = "sole_trader"
-    tenant.settings = {"phone": "+447700900123", "postcode": "SK8 3NJ"}
+    tenant.settings = {**tenant.settings, "phone": "+447700900123", "postcode": "SK8 3NJ"}
     await db.commit()
 
     payload = {"return_url": "https://app.example/ok", "refresh_url": "https://app.example/re"}

@@ -5,7 +5,7 @@ import Footer from '@/sections/Footer'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { PostBody } from '@/components/blog/PostBody'
 import { getPostBySlug, formatDate } from '@/content/blog/posts'
-import { TESTFLIGHT_URL } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 
 export default function BlogPost() {
   const { slug } = useParams<{ slug: string }>()
@@ -99,12 +99,12 @@ export default function BlogPost() {
             </p>
             <p className="mt-[var(--space-xs)] max-w-[46ch] text-[14.5px] leading-[1.6] text-[var(--muted)]">
               My Trade Portal drafts quotes, chases customers and sends
-              invoices from your iPhone. Free while we’re in beta.
+              invoices from your iPhone. Start with a 14-day free trial.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-[var(--space-sm)]">
-            <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className="chip chip--fill">
-              Join the beta
+            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="chip chip--fill">
+              Get the app
             </a>
             <Link to="/blog" className="chip">
               More from the blog

@@ -46,7 +46,7 @@ export default function VideoDemo() {
             One job, both sides of the service.
           </h2>
           <p className="reveal mt-[var(--space-md)] text-[15.5px] leading-[1.75] text-[var(--paper-on-dark-muted)]" style={{ ['--i' as string]: 1 }}>
-            Product walkthroughs from the current iOS beta. Features and wording may change before launch.
+            Product walkthroughs from the My Trade Portal iOS app.
           </p>
         </div>
 

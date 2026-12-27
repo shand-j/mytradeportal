@@ -11,7 +11,7 @@ export type SelectableChipProps = {
 /**
  * Pill toggle chip for single/multi-select settings. Selected state fills with
  * the (dark) brand primary, so the label switches to light text — dark-on-dark
- * selected chips were unreadable (beta N16/N22).
+ * selected chips were unreadable (N16/N22).
  */
 export function SelectableChip({ testID, label, selected, onPress }: SelectableChipProps) {
   return (

@@ -6,7 +6,7 @@ import {
   inspectResetToken,
   requestPasswordReset,
 } from '../../lib/reset-api'
-import { TESTFLIGHT_URL, testflightConfigured } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 
 type Status =
   | 'verifying'
@@ -269,19 +269,17 @@ export function ResetPasswordPanel() {
           <p className="mt-[var(--space-md)] text-[14.5px] leading-relaxed">
             You can now return to the My Trade Portal app and log in with your new password.
           </p>
-          {testflightConfigured() && (
-            <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
-              Don’t have the app yet?{' '}
-              <a
-                href={TESTFLIGHT_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link-arrow"
-              >
-                Get it on TestFlight
-              </a>
-            </p>
-          )}
+          <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
+            Don’t have the app yet?{' '}
+            <a
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link-arrow"
+            >
+              Get it on the App Store
+            </a>
+          </p>
         </div>
       )}
     </section>

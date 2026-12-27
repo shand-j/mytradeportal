@@ -233,10 +233,14 @@ def _enable_paddle_billing_flag_for_existing_tests(
     monkeypatch.setattr("app.routers.webhooks.paddle_billing_enabled", _enabled)
 
 
-@pytest_asyncio.fixture(loop_scope="function")
-async def admin_client(client: AsyncClient, db: AsyncSession) -> AsyncClient:
-    """Yield an authenticated client for a freshly created admin user and tenant."""
-    tenant = Tenant(slug=f"test-{uuid4().hex[:8]}", name="Test Electrical")
+async def _create_admin_client(
+    client: AsyncClient, db: AsyncSession, *, comped: bool
+) -> AsyncClient:
+    tenant = Tenant(
+        slug=f"test-{uuid4().hex[:8]}",
+        name="Test Electrical",
+        settings={"beta_comped": True} if comped else {},
+    )
     db.add(tenant)
     await db.flush()
 
@@ -265,3 +269,15 @@ async def admin_client(client: AsyncClient, db: AsyncSession) -> AsyncClient:
     assert response.status_code == 200
     client.headers["X-Tenant-ID"] = str(tenant.id)
     return client
+
+
+@pytest_asyncio.fixture(loop_scope="function")
+async def admin_client(client: AsyncClient, db: AsyncSession) -> AsyncClient:
+    """An authenticated, explicitly comped tenant for non-billing tests."""
+    return await _create_admin_client(client, db, comped=True)
+
+
+@pytest_asyncio.fixture(loop_scope="function")
+async def uncomped_admin_client(client: AsyncClient, db: AsyncSession) -> AsyncClient:
+    """An authenticated tenant subject to normal subscription enforcement."""
+    return await _create_admin_client(client, db, comped=False)

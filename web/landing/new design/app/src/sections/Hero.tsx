@@ -1,6 +1,6 @@
 import HandUnderline from '../components/HandUnderline'
 import TryDemo from './TryDemo'
-import { TESTFLIGHT_URL } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 
 export default function Hero() {
   return (
@@ -27,15 +27,15 @@ export default function Hero() {
             with no app required. Plan for about <b className="font-semibold text-[var(--ink)]">15 minutes</b> to set up.
           </p>
           <div className="reveal mt-8 flex flex-wrap items-center gap-x-6 gap-y-4" style={{ ['--i' as string]: 2 }}>
-            <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className="chip chip--fill">
-              Join the beta →
+            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="chip chip--fill">
+              Get the app →
             </a>
             <a href="#features" className="link-arrow">
               Take the tour
             </a>
           </div>
           <p className="reveal spec-label mt-9 border-t border-[var(--rule)] pt-4 text-[var(--muted)]" style={{ ['--i' as string]: 3 }}>
-            Now in beta for electricians · Other trades after beta · Android to follow
+            Built for electricians · 14-day free trial · No card required
           </p>
         </div>
 

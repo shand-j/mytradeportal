@@ -17,8 +17,8 @@ export const SUBSCRIPTION_TIER_KEY: Record<PlanKey, BillingPlanKey> = {
 
 /**
  * Map a (possibly legacy) subscription plan_key onto a current tier key —
- * mirrors resolve_plan_key in services/api/app/plans.py. Beta subscriptions
- * carry starter|pro|business; new ones store the tier key directly, so both
+ * mirrors resolve_plan_key in services/api/app/plans.py. Legacy subscriptions
+ * carry starter|pro|business; current ones store the tier key directly, so both
  * key sets must resolve.
  */
 export function resolvePlanKey(key: string): BillingPlanKey {

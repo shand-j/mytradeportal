@@ -67,7 +67,7 @@ native code changes between OTA updates.
 
 ## Backend connection (connected mode)
 
-The Beta build runs in **connected mode** against a real `services/api` backend.
+The release build runs in **connected mode** against a real `services/api` backend.
 Set `EXPO_PUBLIC_API_BASE_URL` to a running API instance. Trade login then calls
 `POST /auth/token`, stores the bearer token in the iOS Keychain
 (`expo-secure-store`), and wired screens fetch live data.

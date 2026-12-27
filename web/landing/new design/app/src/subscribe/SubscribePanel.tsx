@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PricingTiers } from '@/constants/pricing-tiers'
 import { usePageMeta } from '@/hooks/usePageMeta'
-import { TESTFLIGHT_URL, testflightConfigured } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 import {
   ACTIVE_SUBSCRIPTION_STATUSES,
   SubscribeApiError,
@@ -773,14 +773,12 @@ function DoneView({ email }: { email?: string }) {
           Open the My Trade Portal app and sign in{email ? ` with ${email}` : ''} — your
           subscription unlocks automatically.
         </p>
-        {testflightConfigured() && (
-          <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
-            Don’t have the app yet?{' '}
-            <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className="link-arrow">
-              Get it on TestFlight
-            </a>
-          </p>
-        )}
+        <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
+          Don’t have the app yet?{' '}
+          <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="link-arrow">
+            Get it on the App Store
+          </a>
+        </p>
         <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
           <Link to="/subscribe" className="link-arrow">
             Manage your subscription

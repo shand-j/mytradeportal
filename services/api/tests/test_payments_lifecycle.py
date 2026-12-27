@@ -133,7 +133,11 @@ async def test_full_stripe_payment_lifecycle(
     # and the webhook handlers' own sessions can see them.
     async with AsyncSession(engine) as session:
         await bypass_rls_in_session(session)
-        tenant = Tenant(slug=f"lc-{uuid4().hex[:8]}", name="Lifecycle Electrical")
+        tenant = Tenant(
+            slug=f"lc-{uuid4().hex[:8]}",
+            name="Lifecycle Electrical",
+            settings={"beta_comped": True},
+        )
         session.add(tenant)
         await session.flush()
         await set_tenant_in_session(session, tenant.id)

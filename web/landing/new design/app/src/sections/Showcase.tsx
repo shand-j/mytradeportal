@@ -46,7 +46,7 @@ export default function Showcase() {
             Take the tour.
           </h2>
           <p className="reveal mt-[var(--space-md)] text-[15.5px] leading-[1.75] text-[var(--muted)]" style={{ ['--i' as string]: 1 }}>
-            Product screens from the current iOS beta. Features and wording may change before launch.
+            Product screens from the My Trade Portal iOS app.
           </p>
         </div>
 

@@ -1,31 +1,27 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-test('beta pricing surface excludes unavailable features and billing claims', async ({ page }) => {
-  const flagsLoaded = page.waitForResponse(
-    (response) => new URL(response.url()).pathname.endsWith('/feature-flags') && response.ok(),
-  )
+test('GA pricing surface offers current plans without unavailable feature claims', async ({ page }) => {
   await page.goto('/')
-  await flagsLoaded
 
   const pricing = page.locator('#pricing')
   await expect(pricing).toBeVisible()
-  await expect(pricing).toContainText(/free while we're in beta/i)
-  await expect(pricing).toContainText(/future launch/i)
-  await expect(pricing).toContainText(/no card or paid subscription/i)
+  await expect(pricing).toContainText(/14-day free trial/i)
+  await expect(pricing).toContainText(/no card required/i)
   await expect(pricing).toContainText(/£39/i)
   await expect(pricing).toContainText(/£59/i)
   await expect(pricing).toContainText(/£119/i)
   await expect(pricing).toContainText(/ex VAT/i)
-  await expect(pricing).toContainText(/14-day free trial, no card required/i)
   await expect(pricing).toContainText(/extend it to 30 days in total/i)
+  await expect(pricing.getByRole('link', { name: 'Choose Sole Trader', exact: true })).toHaveAttribute(
+    'href',
+    '/subscribe?plan=sole_trader&interval=month',
+  )
 
   await expect(pricing).not.toContainText(/Certificates/i)
   await expect(pricing).not.toContainText(/Deposits|partial payments/i)
   await expect(pricing).not.toContainText(/Offline mode|offline operation/i)
   await expect(pricing).not.toContainText(/£25|£69|£250|£690|per user/i)
-  await expect(pricing).not.toContainText(/Paddle/i)
-  await expect(pricing).not.toContainText(/Subscribe/i)
-  await expect(pricing).toContainText(/Join free beta/i)
+  await expect(pricing).not.toContainText(/beta|TestFlight|future launch/i)
 })
 
 test('unknown marketing routes show an accessible branded not-found page', async ({ page }) => {
@@ -119,7 +115,7 @@ for (const { label, viewport, expectsPrimaryNav } of responsiveNavCases) {
     const header = page.locator('header')
     const primaryNav = header.getByRole('navigation', { name: 'Primary' })
     const menuButton = header.getByRole('button', { name: /open menu/i })
-    const ctaDesktop = header.getByRole('link', { name: 'Join the beta', exact: true })
+    const ctaDesktop = header.getByRole('link', { name: 'Get the app', exact: true })
 
     if (expectsPrimaryNav) {
       await expect(primaryNav).toBeVisible()
@@ -147,7 +143,7 @@ for (const { label, viewport, expectsPrimaryNav } of responsiveNavCases) {
     for (const name of ['Try the AI', 'The tour', 'How it works', 'Pricing', 'AI checks', 'Blog']) {
       await expectFullyInViewport(page, mobileNav.getByRole('link', { name, exact: true }))
     }
-    await expectFullyInViewport(page, mobileNav.getByRole('link', { name: 'Join the beta', exact: true }))
+    await expectFullyInViewport(page, mobileNav.getByRole('link', { name: 'Get the app', exact: true }))
   })
 }
 

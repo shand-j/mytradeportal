@@ -1,4 +1,4 @@
-import { TESTFLIGHT_URL } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 
 export default function FinalCta() {
   return (
@@ -15,7 +15,7 @@ export default function FinalCta() {
               branded web portal — no app required.
             </p>
             <div className="reveal mt-[var(--space-xl)]" style={{ ['--i' as string]: 3 }}>
-              <a href={TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer" className="chip chip--accent">Join the beta →</a>
+              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="chip chip--accent">Get the app →</a>
             </div>
           </div>
           <div className="reveal md:col-span-3 md:col-start-10" style={{ ['--i' as string]: 2 }}>

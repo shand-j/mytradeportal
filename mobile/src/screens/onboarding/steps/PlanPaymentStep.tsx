@@ -3,7 +3,6 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { Text } from "../../../components/ui/Text";
 import { useBillingPlans, type BillingPlan, type BillingPlanKey } from "../../../api/billing";
-import { useFeatureFlags } from "../../../api/featureFlags";
 import { useSteeringFlag } from "../../../hooks/useSteeringFlag";
 import { openInAppBrowser } from "../../../lib/inAppBrowser";
 import { config } from "../../../lib/config";
@@ -35,8 +34,8 @@ export const FALLBACK_PLANS: BillingPlan[] = [
     name: "Sole Trader",
     monthlyPriceEnv: "PADDLE_PRICE_ID_SOLE_TRADER_MONTH",
     annualPriceEnv: "PADDLE_PRICE_ID_SOLE_TRADER_YEAR",
-    monthlyPriceGbp: 25,
-    annualPriceGbp: 250,
+    monthlyPriceGbp: 39,
+    annualPriceGbp: 390,
     seats: 1,
     featured: false,
     trialDays: 14,
@@ -48,8 +47,8 @@ export const FALLBACK_PLANS: BillingPlan[] = [
     name: "Pro",
     monthlyPriceEnv: "PADDLE_PRICE_ID_PRO_MONTH",
     annualPriceEnv: "PADDLE_PRICE_ID_PRO_YEAR",
-    monthlyPriceGbp: 39,
-    annualPriceGbp: 390,
+    monthlyPriceGbp: 59,
+    annualPriceGbp: 590,
     seats: 5,
     featured: true,
     trialDays: 14,
@@ -61,8 +60,8 @@ export const FALLBACK_PLANS: BillingPlan[] = [
     name: "Team",
     monthlyPriceEnv: "PADDLE_PRICE_ID_TEAM_MONTH",
     annualPriceEnv: "PADDLE_PRICE_ID_TEAM_YEAR",
-    monthlyPriceGbp: 69,
-    annualPriceGbp: 690,
+    monthlyPriceGbp: 119,
+    annualPriceGbp: 1190,
     seats: 15,
     featured: false,
     trialDays: 14,
@@ -107,9 +106,7 @@ function toDisplayPlan(plan: BillingPlan): Plan {
 
 export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentStepProps) {
   const plansQuery = useBillingPlans();
-  const { data: featureFlags } = useFeatureFlags();
   const { allowExternalPurchase } = useSteeringFlag();
-  const paddleBillingEnabled = featureFlags?.paddleBilling === true;
   const catalog = plansQuery.data ?? FALLBACK_PLANS;
   const plans = catalog.map(toDisplayPlan);
   const trialDays = catalog[0]?.trialDays ?? 14;
@@ -121,11 +118,9 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
           Choose your plan
         </Text>
         <Text variant="body" color="secondary">
-          {paddleBillingEnabled
-            ? allowExternalPurchase
-              ? `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. You can subscribe in the app or on our website.`
-              : `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. Continue to see App Store subscription options.`
-            : "Beta is currently free for all invited businesses — no subscription setup needed right now."}
+          {allowExternalPurchase
+            ? `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. You can subscribe in the app or on our website.`
+            : `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. Continue to see App Store subscription options.`}
         </Text>
 
         {plans.map((p) => (
@@ -182,12 +177,10 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
         <View className="flex-row items-center justify-center gap-1">
           <Icon name="info" size={14} color="#6B7280" />
           <Text variant="caption" color="secondary" align="center">
-            {paddleBillingEnabled
-              ? "Subscription options are available after account setup."
-              : "All plans are unlocked during free beta"}
+            Subscription options are available after account setup.
           </Text>
         </View>
-        {paddleBillingEnabled && allowExternalPurchase && (
+        {allowExternalPurchase && (
           <Button
             testID="plan-external-purchase"
             title="Purchase on mytradeportal.co.uk"

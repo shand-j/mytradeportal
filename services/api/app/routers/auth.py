@@ -269,14 +269,11 @@ async def tenant_status(current_user: ActiveUserDep, db: DbDep) -> dict[str, Any
     at session load to decide between routing to the dashboard or the
     paywall.
 
-    Beta-friendly semantics (mirrors the middleware):
-    - No subscription row → legacy beta tenant, comped: access "active".
+    Access rules (mirrors the middleware):
     - ``beta_comped`` in tenant settings → explicitly comped: "active".
-    - With ``paddle_billing`` disabled, every subscription state keeps active
-      beta access. With it enabled, live states (trialing within trial, active,
-      past_due dunning grace) pass; other states get ``payment_required``.
+    - Live states (trialing within trial, active, past_due dunning grace) pass.
+    - Missing and inactive subscriptions get ``payment_required``.
     """
-    from app.feature_flags import paddle_billing_enabled
     from app.models import Subscription
     from app.routers.billing import is_subscription_active
 
@@ -287,13 +284,8 @@ async def tenant_status(current_user: ActiveUserDep, db: DbDep) -> dict[str, Any
     )
 
     settings_comped = bool(tenant.settings.get("beta_comped")) if tenant else False
-    beta_comped = settings_comped or subscription is None
-    billing_enabled = await paddle_billing_enabled()
-    access = (
-        "active"
-        if (not billing_enabled) or beta_comped or is_subscription_active(subscription)
-        else "payment_required"
-    )
+    beta_comped = settings_comped
+    access = "active" if beta_comped or is_subscription_active(subscription) else "payment_required"
 
     return {
         "tenant_id": str(current_user.tenant_id),

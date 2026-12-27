@@ -176,9 +176,10 @@ PORTAL_MAGIC_TTL_DAYS: int = int(os.environ.get("PORTAL_MAGIC_TTL_DAYS", "30"))
 # Days an invite token stays valid; re-issuing (fresh invite magic link)
 # revokes the user's earlier tokens so only the newest emailed link works.
 INVITE_TOKEN_TTL_DAYS: int = int(os.environ.get("INVITE_TOKEN_TTL_DAYS", "7"))
-# Public TestFlight beta link embedded in invite emails so new team members
-# can install the app. Empty omits the link from the email body.
-TESTFLIGHT_URL: str = os.environ.get("TESTFLIGHT_URL", "").strip()
+# Public App Store product page embedded in staff invite emails.
+APP_STORE_URL: str = os.environ.get(
+    "APP_STORE_URL", "https://apps.apple.com/gb/app/id6809771299"
+).strip()
 
 # --- Resend inbound webhooks (bounce/delivery-failure alerts) -----------------
 # Svix signing secret (whsec_...) for POST /webhooks/resend. Empty disables

@@ -96,18 +96,13 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
 class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
     """Block staff API access when the tenant's subscription is inactive.
 
-    Beta semantics: tenants with NO subscription row are allowed (beta is
-    free; legacy/seed tenants predate billing), and tenants with an explicit
-    ``beta_comped`` flag in their settings bypass the gate even if they carry
-    a lapsed subscription row. A row exists once the tenant reached the plan
-    step; from then on the subscription must be in a live state
-    (trialing/active/past_due grace) — an abandoned or lapsed checkout gets
+    Staff need a live trial or paid subscription. Tenants with an explicit
+    ``beta_comped`` flag in their settings bypass the gate for controlled demo
+    and reviewer access. Missing, abandoned and lapsed subscriptions receive
     402 ``subscription_required`` and the app shows the paywall.
-
-    Post-beta flip: treat "no row" as gated too, then route all new tenants
-    through checkout before the dashboard.
     """
 
+    _EXEMPT_PATHS = frozenset({"/users/me/deletion-disclosure", "/users/me/delete"})
     _EXEMPT_PREFIXES = (
         "/auth",  # login/logout/me must work so the app can load the session
         "/billing",  # checkout creation + subscription read are the escape hatch
@@ -128,14 +123,11 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
         path = request.url.path
-        if request.method == "OPTIONS" or any(
-            path == p or path.startswith(f"{p}/") for p in self._EXEMPT_PREFIXES
+        if (
+            request.method == "OPTIONS"
+            or path in self._EXEMPT_PATHS
+            or any(path == p or path.startswith(f"{p}/") for p in self._EXEMPT_PREFIXES)
         ):
-            return await call_next(request)
-
-        from app.feature_flags import paddle_billing_enabled
-
-        if not await paddle_billing_enabled():
             return await call_next(request)
 
         from app.dependencies import _extract_token
@@ -143,7 +135,7 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
 
         token = _extract_token(request)
         claims = decode_access_token(token) if token else None
-        if not claims or claims.get("subject_type") == "customer":
+        if not claims or claims.get("subject_type") != "user":
             return await call_next(request)
 
         tenant_id_raw = claims.get("tenant_id")
@@ -190,11 +182,11 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
                 return bool((tenant.settings or {}).get("beta_comped")) if tenant else False
 
         subscription = await _read_subscription()
-        if subscription is None or is_subscription_active(subscription):
+        if subscription is not None and is_subscription_active(subscription):
             return await call_next(request)
 
-        # Subscription exists but is inactive. Allow beta-comped tenants to keep
-        # app access despite a lapsed row, matching GET /auth/tenant-status.
+        # Explicitly comped demo and reviewer tenants retain access despite a
+        # missing or lapsed row, matching GET /auth/tenant-status.
         if await _is_beta_comped():
             return await call_next(request)
 
@@ -203,7 +195,7 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
             method=request.method,
             path=path,
             tenant_id=str(tenant_id),
-            subscription_status=subscription.status,
+            subscription_status=subscription.status if subscription else "missing",
         )
         return JSONResponse(
             {"detail": "subscription_required"},

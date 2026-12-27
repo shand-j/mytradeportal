@@ -120,7 +120,6 @@ async def create_subscription_transaction(
     plan_key: str,
     customer_email: str | None = None,
     success_url: str | None = None,
-    discount_id: str | None = None,
     customer_id: str | None = None,
 ) -> dict[str, str]:
     """Create a Paddle Billing transaction for a card-required checkout.
@@ -131,8 +130,7 @@ async def create_subscription_transaction(
     configured on the price are applied by Paddle automatically.
     ``customer_id`` binds the checkout to a Paddle customer so the email is
     prefilled and non-editable; when omitted, Paddle collects the email at
-    checkout. ``discount_id`` auto-applies a Paddle discount at checkout (used
-    by the beta cohort to make plans free).
+    checkout. Discounts are never inherited from legacy environment settings.
 
     Only usable for prices whose trial (if any) REQUIRES a payment method.
     Paddle rejects a rendered checkout for a cardless-trial price
@@ -159,8 +157,6 @@ async def create_subscription_transaction(
         payload["customer_id"] = customer_id
     if success_url:
         payload["checkout"] = {"url": success_url}
-    if discount_id:
-        payload["discount_id"] = discount_id
 
     async with httpx.AsyncClient(base_url=_paddle_base_url(), headers=_headers()) as client:
         response = await client.post("/transactions", json=payload)

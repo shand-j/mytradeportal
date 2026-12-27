@@ -2,7 +2,7 @@
 
 Every UI surface a user can see or touch, mapped to the spec that exercises
 it. Status: `✅` spec written (device run pending WDA signing); `⚠️` partial /
-asserts intended behaviour blocked by a known gap; `—` out of beta scope.
+asserts intended behaviour blocked by a known gap; `—` outside current scope.
 
 | Route | Surface | Spec |
 |---|---|---|
@@ -10,7 +10,7 @@ asserts intended behaviour blocked by a known gap; `—` out of beta scope.
 | `app/trade-login.tsx` | Electrician login (validation, invalid creds, forgot-password, reset deep link) | 01 |
 | `app/customer-login.tsx` | Customer login + register toggle | 01 |
 | `app/reset-password.tsx` | Set-new-password deep-link screen (invalid/expired token paths) | 01 |
-| `mtp://` + hosted bounce/magic-link surfaces | Physical-device deep-link matrix (cold/warm + auth-state checks, notification taps, Stripe bounce return, token-link safety) | ⚠️ Manual release-gate matrix in `docs/beta-test-plan.md` §5.1 |
+| `mtp://` + hosted bounce/magic-link surfaces | Physical-device deep-link matrix (cold/warm + auth-state checks, notification taps, Stripe bounce return, token-link safety) | ⚠️ Manual release-gate matrix in `docs/go-live-runbook.md` §5.1 |
 | `app/onboarding/index.tsx` | 12-step tenant wizard: every step's UI, validation gating, back-nav persistence; stops before plan payment (no real tenant) | 02 |
 | `app/paywall.tsx` | Subscription-required gate: read-only plan pricing, plain-text website mention (no in-app purchase — App Store 3.1.1) | ⚠️ 02 asserts entry point only — creating a real tenant excluded by data-safety rule |
 | `app/(trade)/dashboard.tsx` | Stats, three-dot settings, notification bell, bottom nav (all 5 tabs) | 10 |
@@ -25,9 +25,9 @@ asserts intended behaviour blocked by a known gap; `—` out of beta scope.
 | `app/(trade)/invoices.tsx` + `invoice/[id].tsx` | List, detail totals, create-and-send (status + audit), reminder, mark-paid | 15 |
 | `app/(trade)/messages.tsx` + `inbox.tsx` | Inbox, thread, send message; direction=outbound persisted | 17 |
 | `app/(trade)/notifications.tsx` | Bell → list vs backend rows | 10, 30 |
-| `app/(trade)/analytics.tsx` | AI insights | — pre-beta surface; not in navigation |
-| `app/(trade)/follow-ups.tsx` | Follow-up nudges | — hidden pre-beta |
-| `app/(trade)/certificates.tsx` + `certificate/[id].tsx` | EICR certificates | — post-beta (hidden from UI) |
+| `app/(trade)/analytics.tsx` | AI insights | — pre-launch surface; not in navigation |
+| `app/(trade)/follow-ups.tsx` | Follow-up nudges | — hidden pre-launch |
+| `app/(trade)/certificates.tsx` + `certificate/[id].tsx` | EICR certificates | — follow-up scope (hidden from UI) |
 | `app/(trade)/settings.tsx` | Settings root, identity, subscription plan, logout → entry | 10, 18 |
 | `app/(trade)/branding.tsx` | Brand fields vs API, colour swatch/hex save → persisted → survives relaunch → restore | 18 |
 | `app/(trade)/billing.tsx` | Subscription-aware: read-only status view (plan, status, dates, manage-on-web copy) for tenants with a subscription; read-only plan tiers only when none exists (#302) | — covered by the web-build E2E (regression plan-step section) |

@@ -60,9 +60,6 @@ class Settings(BaseSettings):
     paddle_price_id_starter: str = Field(default="")
     paddle_price_id_pro: str = Field(default="")
     paddle_price_id_business: str = Field(default="")
-    # When set, every new /billing/checkout transaction auto-applies this
-    # discount id. Used during beta to make plans effectively free.
-    paddle_beta_discount_id: str = Field(default="")
 
     # AI / RAG Quote Engine
     openai_api_key: str = Field(default="")

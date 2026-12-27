@@ -1,15 +1,15 @@
-import { Stack, useRouter } from "expo-router";
+import { Stack, usePathname, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { View } from "react-native";
 import { BottomTabBar } from "../../src/components/navigation/BottomTabBar";
 import { NotificationWatcher } from "../../src/components/notifications/NotificationWatcher";
 import { usePaywallStore } from "../../src/stores/paywallStore";
-import { useFeatureFlags } from "../../src/api/featureFlags";
 import { useAuth } from "../../src/contexts/AuthContext";
 
 export default function TradeLayout() {
   const showTabBar = true;
   const router = useRouter();
+  const pathname = usePathname();
   // Expo Router's useRouter identity is not stable across renders; route through
   // a ref so the paywall/auth-guard effects do not re-fire on every render and
   // trigger the refresh loop described in #313.
@@ -17,8 +17,6 @@ export default function TradeLayout() {
   routerRef.current = router;
   const { role, user, sessionRestored } = useAuth();
   const paywallRequired = usePaywallStore((s) => s.required);
-  const { data: featureFlags } = useFeatureFlags();
-  const paddleBillingEnabled = featureFlags?.paddleBilling === true;
   const isAuthenticatedTradeUser = role === "trade" && user !== null;
 
   useEffect(() => {
@@ -33,10 +31,11 @@ export default function TradeLayout() {
   // the gate lives here — it stays mounted for every trade screen and sends
   // the user to /paywall the moment any API call sets the flag.
   useEffect(() => {
-    if (isAuthenticatedTradeUser && paddleBillingEnabled && paywallRequired) {
+    const deletionRoute = pathname.endsWith("/account-deletion");
+    if (isAuthenticatedTradeUser && paywallRequired && !deletionRoute) {
       routerRef.current.replace("/paywall");
     }
-  }, [isAuthenticatedTradeUser, paywallRequired, paddleBillingEnabled]);
+  }, [isAuthenticatedTradeUser, paywallRequired, pathname]);
 
   if (!sessionRestored || !isAuthenticatedTradeUser) {
     return <View className="flex-1" />;
@@ -68,6 +67,7 @@ export default function TradeLayout() {
         <Stack.Screen name="follow-ups" />
         <Stack.Screen name="manual-lead" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="account-deletion" />
         <Stack.Screen name="notifications" />
       </Stack>
       {showTabBar && <BottomTabBar variant="trade" />}

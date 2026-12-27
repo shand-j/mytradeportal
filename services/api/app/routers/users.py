@@ -557,7 +557,7 @@ async def _send_invite_email(request: Request, tenant: Tenant, user: User, raw_t
         business_name=tenant.name,
         invitee_name=user.full_name.split()[0] if user.full_name else None,
         invite_url=invite_url,
-        testflight_url=app_config.TESTFLIGHT_URL or None,
+        app_store_url=app_config.APP_STORE_URL,
         ttl_days=app_config.INVITE_TOKEN_TTL_DAYS,
     )
     # Account mail goes out platform-branded from the no-reply sender (see

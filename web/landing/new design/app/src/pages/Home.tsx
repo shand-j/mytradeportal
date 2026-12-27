@@ -19,7 +19,7 @@ export default function Home() {
   useSmoothScroll()
   usePageMeta(
     'My Trade Portal — AI quotes & invoicing for UK electricians',
-    'My Trade Portal is an AI-powered iOS app for UK electricians: draft guide-priced quotes in seconds, chat with customers, and send invoices — all under your own brand. In beta on TestFlight.',
+    'My Trade Portal is an AI-powered iOS app for UK electricians: draft guide-priced quotes in seconds, chat with customers, and send invoices, all under your own brand. Start with a 14-day free trial.',
   )
 
   /* Reveal-once: one IntersectionObserver adds .is-in to every .reveal */
