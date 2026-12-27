@@ -471,6 +471,44 @@ async def test_get_subscription_returns_state_when_present(
     assert body["paddle_subscription_id"] == "sub_test_1"
 
 
+async def test_subscription_confirmation_has_app_store_link_and_dedupes(
+    admin_client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.subscription_notifications import maybe_send_subscription_confirmation
+
+    tenant_id = UUID(admin_client.headers["X-Tenant-ID"])
+    subscription = Subscription(tenant_id=tenant_id, plan_key="pro", status="active")
+    db.add(subscription)
+    await db.commit()
+
+    send = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.subscription_notifications.send_event_email", send)
+
+    assert await maybe_send_subscription_confirmation(
+        db,
+        tenant_id=tenant_id,
+        provider_subscription_id=subscription.id,
+        plan_key="pro",
+        channel="paddle",
+    )
+    assert await maybe_send_subscription_confirmation(
+        db,
+        tenant_id=tenant_id,
+        provider_subscription_id=subscription.id,
+        plan_key="pro",
+        channel="paddle",
+    )
+
+    assert send.await_count == 1
+    assert send.await_args is not None
+    email = send.await_args.kwargs
+    assert email["to_email"] == "admin@test.local"
+    assert email["template"] == "subscription_confirmed"
+    assert "https://apps.apple.com/gb/app/id6809771299" in email["html_body"]
+    assert "https://apps.apple.com/gb/app/id6809771299" in email["text_body"]
+    assert "Pro" in email["html_body"]
+
+
 async def test_repeat_checkout_reuses_subscription_row(
     admin_client: AsyncClient,
     db: AsyncSession,

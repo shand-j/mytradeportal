@@ -59,7 +59,7 @@ and uses a white-label theme system.
 dashboard, CRM, quotes, jobs, invoices, calendar, reviews, AI insights, and settings.
 - **`web/landing/`** — the marketing site (active app: Vite + React at
   `web/landing/new design/app`; the old Next.js directory is unused). One bundle,
-  host-aware: `www`/apex serves marketing, pricing, blog, the interactive quote
+  host-aware: `www`/apex serves marketing, pricing, the sourced cost-comparison calculator, blog, the interactive quote
   demo, and the secure token pages (`/quote/:token`, `/invoice/:token`,
   `/pay/:token`, `/fair-use`, `/reset-password`); **`{tenant-slug}.mytradeportal.co.uk`
   serves the tenant-branded customer portal** (portal mode, `src/portal/`) —
@@ -414,7 +414,10 @@ send batched screen/action/error/performance/session events to
 `POST /analytics/events`; secure public document pages use the token-scoped
 `POST /public/{kind}/{token}/analytics`. Client payloads are allow-listed and
 routes/ids are normalised — no credentials, access tokens, free-text customer
-content or raw error messages. Platform staff can read cross-tenant beta
+content or raw error messages. Anonymous calculator events use
+`POST /analytics/marketing-events` and the non-tenant `marketing_events` table;
+only allow-listed event names and scalar comparison metrics are stored, never IP
+addresses or free-text customer content. Platform staff can read cross-tenant beta
 funnels, DAU/sessions, screens, actions, errors, client performance and
 per-organisation activation via `GET /staff/ops/beta-analytics`, with raw-event
 drill-down at `GET /staff/ops/beta-events` (both gated by

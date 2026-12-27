@@ -8,6 +8,7 @@ export type AnalyticsProperties = Record<string, AnalyticsValue>
 type Destination =
   | { type: 'public'; kind: 'quote' | 'invoice'; token: string }
   | { type: 'portal'; slug: string }
+  | { type: 'marketing' }
 
 type AnalyticsEvent = {
   category: AnalyticsCategory
@@ -57,7 +58,9 @@ function currentDestination(): Destination | null {
 function destinationKey(destination: Destination): string {
   return destination.type === 'public'
     ? `${destination.type}:${destination.kind}:${destination.token}`
-    : `${destination.type}:${destination.slug}`
+    : destination.type === 'portal'
+      ? `${destination.type}:${destination.slug}`
+      : destination.type
 }
 
 export function normaliseRoute(path: string): string {
@@ -109,6 +112,7 @@ export function captureAnalytics(
   properties: AnalyticsProperties = {},
 ): void {
   const destination = currentDestination()
+    ?? (name.startsWith('calculator_') ? { type: 'marketing' as const } : null)
   if (!destination) return
   queue.push({
     category,
@@ -145,7 +149,7 @@ export async function flushAnalytics(): Promise<void> {
 
   if (destination.type === 'public') {
     url = `${API_BASE}/public/${destination.kind}/${encodeURIComponent(destination.token)}/analytics`
-  } else {
+  } else if (destination.type === 'portal') {
     const session = getSession(destination.slug)
     if (!session) {
       queue = remaining
@@ -154,6 +158,8 @@ export async function flushAnalytics(): Promise<void> {
     }
     url = `${API_BASE}/analytics/events`
     headers.Authorization = `Bearer ${session.accessToken}`
+  } else {
+    url = `${API_BASE}/analytics/marketing-events`
   }
 
   flushInFlight = true

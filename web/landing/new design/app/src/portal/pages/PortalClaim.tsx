@@ -5,7 +5,7 @@ import { usePortal } from '../context'
 import { PortalShell } from '../components/PortalShell'
 import { usePageMeta } from '../../hooks/usePageMeta'
 import { claimAccount, requestMagicLink, PortalApiError } from '../api'
-import { APP_STORE_URL } from '../config'
+import { SUBSCRIBE_URL } from '@/lib/site'
 import { saveSession } from '../session'
 
 type Status = 'ready' | 'submitting' | 'success' | 'invalid' | 'sending' | 'sent'
@@ -206,9 +206,7 @@ export default function PortalClaim() {
               <li>Chat with {config.name}</li>
             </ul>
             <a
-              href={APP_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={SUBSCRIBE_URL}
               className="chip chip--fill mt-[var(--space-lg)] w-full justify-center"
             >
               Get the app

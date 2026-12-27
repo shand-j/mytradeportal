@@ -16,6 +16,10 @@ test('GA pricing surface offers current plans without unavailable feature claims
     'href',
     '/subscribe?plan=sole_trader&interval=month',
   )
+  for (const link of await page.getByRole('link', { name: /^Get the app/ }).all()) {
+    await expect(link).toHaveAttribute('href', '/subscribe')
+    await expect(link).not.toHaveAttribute('target', '_blank')
+  }
 
   await expect(pricing).not.toContainText(/Certificates/i)
   await expect(pricing).not.toContainText(/Deposits|partial payments/i)

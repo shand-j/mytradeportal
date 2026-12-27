@@ -6,7 +6,7 @@ import {
   inspectResetToken,
   requestPasswordReset,
 } from '../../lib/reset-api'
-import { APP_STORE_URL } from '@/lib/site'
+import { SUBSCRIBE_URL } from '@/lib/site'
 
 type Status =
   | 'verifying'
@@ -272,12 +272,10 @@ export function ResetPasswordPanel() {
           <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
             Don’t have the app yet?{' '}
             <a
-              href={APP_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="link-arrow"
+              href={SUBSCRIBE_URL}
+                            className="link-arrow"
             >
-              Get it on the App Store
+              Get started with My Trade Portal
             </a>
           </p>
         </div>

@@ -10,7 +10,7 @@ from fastapi import status as http_status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.client_analytics import record_client_batch
+from app.client_analytics import clean_client_properties, record_client_batch
 from app.database import get_db
 from app.dependencies import (
     TenantDep,
@@ -20,7 +20,17 @@ from app.dependencies import (
     get_current_user,
 )
 from app.limiter import limiter
-from app.models import Customer, Invoice, Job, Quote, QuoteLineItem, Review, Tenant, User
+from app.models import (
+    Customer,
+    Invoice,
+    Job,
+    MarketingEvent,
+    Quote,
+    QuoteLineItem,
+    Review,
+    Tenant,
+    User,
+)
 from app.rls import set_tenant_in_session
 from app.schemas import (
     Activity,
@@ -108,6 +118,62 @@ async def ingest_client_events(
         ) from exc
     await db.commit()
     return {"accepted": accepted}
+
+
+_MARKETING_EVENTS = frozenset(
+    {
+        "calculator_completed",
+        "calculator_platform_selected",
+        "calculator_cta_clicked",
+    }
+)
+
+
+@router.post("/marketing-events", status_code=http_status.HTTP_202_ACCEPTED)
+@limiter.limit("60/minute")
+async def ingest_marketing_events(
+    request: Request,
+    batch: ClientAnalyticsBatch,
+    db: DbDep,
+) -> dict[str, int]:
+    """Store anonymous calculator interactions without IP or customer content."""
+    now = datetime.utcnow()
+    prepared: list[MarketingEvent] = []
+    for index, event in enumerate(batch.events):
+        if event.category != "action" or event.name not in _MARKETING_EVENTS:
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"events[{index}] is not an allowed marketing event",
+            )
+        if event.occurred_at > now + timedelta(minutes=5):
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"events[{index}].occurred_at is too far in the future",
+            )
+        if event.occurred_at < now - timedelta(days=30):
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"events[{index}].occurred_at is older than 30 days",
+            )
+        try:
+            properties = clean_client_properties(event.properties)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=http_status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"events[{index}].properties: {exc}",
+            ) from exc
+        prepared.append(
+            MarketingEvent(
+                occurred_at=event.occurred_at,
+                session_id=event.session_id,
+                event_type=event.name,
+                payload=properties,
+            )
+        )
+
+    db.add_all(prepared)
+    await db.commit()
+    return {"accepted": len(prepared)}
 
 
 # Time-saved assumption: drafting a comparable quote manually (turning site

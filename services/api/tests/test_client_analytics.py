@@ -211,3 +211,55 @@ async def test_client_events_validate_numeric_properties(admin_client: AsyncClie
 
     assert response.status_code == 422
     assert "duration_ms must be numeric" in response.json()["detail"]
+
+
+async def test_marketing_calculator_event_is_anonymous_and_validated(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    from app.models import MarketingEvent
+
+    session_id = uuid4()
+    response = await client.post(
+        "/analytics/marketing-events",
+        json=_batch(
+            category="action",
+            name="calculator_completed",
+            session_id=str(session_id),
+            properties={
+                "platform": "tradify",
+                "users": 5,
+                "monthly_card_volume": 15000,
+                "saving_gbp": 156,
+                "saving_pct": 34.5,
+                "recommended_plan": "pro",
+            },
+        ),
+    )
+
+    assert response.status_code == 202, response.text
+    row = (await db.execute(select(MarketingEvent))).scalar_one()
+    assert row.session_id == session_id
+    assert row.event_type == "calculator_completed"
+    assert row.payload["users"] == 5
+    assert row.payload["monthly_card_volume"] == 15000
+    assert not hasattr(row, "ip_hash")
+
+
+async def test_marketing_calculator_rejects_unknown_event_and_content_keys(
+    client: AsyncClient,
+) -> None:
+    unknown_event = await client.post(
+        "/analytics/marketing-events",
+        json=_batch(category="action", name="other_event"),
+    )
+    assert unknown_event.status_code == 422
+
+    content_key = await client.post(
+        "/analytics/marketing-events",
+        json=_batch(
+            category="action",
+            name="calculator_completed",
+            properties={"email": "person@example.com"},
+        ),
+    )
+    assert content_key.status_code == 422

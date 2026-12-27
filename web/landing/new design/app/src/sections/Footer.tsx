@@ -1,5 +1,5 @@
 import Logo from '../components/Logo'
-import { APP_STORE_URL } from '@/lib/site'
+import { SUBSCRIBE_URL } from '@/lib/site'
 import { useLocation } from 'react-router'
 
 const linkClass = 'underline-offset-4 transition-colors duration-[length:var(--dur-micro)] hover:text-[var(--paper-on-dark)] hover:underline'
@@ -30,7 +30,7 @@ export default function Footer() {
             <a href={resolveHref('#ai-review')} className={linkClass}>AI checks</a>
             <a href="/blog" className={linkClass}>Blog</a>
             <a href="/help" className={linkClass}>Help</a>
-            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>Get the app</a>
+            <a href={SUBSCRIBE_URL} className={linkClass}>Get the app</a>
           </nav>
         </div>
 
