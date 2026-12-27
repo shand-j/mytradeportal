@@ -18,9 +18,9 @@ test("legal routes render and expose policy links", async ({ page }) => {
 
   await page.goto("/fair-use");
   await expect(page.getByRole("heading", { name: "Fair-use policy" })).toBeVisible();
-  await expect(page.getByText(/around 500 AI actions a month/i)).toBeVisible();
+  await expect(page.getByText(/around 500 uses of the quote and customer tools/i)).toBeVisible();
   await expect(page.getByText(/always talk to you before limiting anything/i)).toBeVisible();
-  await expect(page.getByText(/never a hard block without a human reviewing/i)).toBeVisible();
+  await expect(page.getByText(/A real person will review your account first/i)).toBeVisible();
 
   await page.goto("/");
   await expect(page.locator("#pricing").getByRole("link", { name: "fair-use policy" })).toHaveAttribute(
@@ -39,13 +39,6 @@ test("tenant portal legal routes stay in portal mode", async ({ page }) => {
 
   await page.goto("/privacy?slug=demo");
   await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
-});
-
-test("unapproved legal drafts are not publicly routable", async ({ page }) => {
-  for (const path of ["/dpa", "/consumer-terms"]) {
-    await page.goto(path);
-    await expect(page.getByRole("heading", { name: "That page isn't here" })).toBeVisible();
-  }
 });
 
 test("unapproved legal drafts are not publicly routable", async ({ page }) => {
