@@ -3,25 +3,17 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { usePaddlePrices } from '@/hooks/usePaddlePrices'
 import { PricingTiers } from '@/constants/pricing-tiers'
-import { TESTFLIGHT_URL } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 import { useFeatureFlags } from '@/lib/feature-flags'
 
-/**
- * Pricing — flat per business, seat-capped tiers (1 / 5 / 15 users), AI
- * unmetered on every plan.
- * Prices remain future launch planning only. While the paddle_billing flag
- * is disabled, no provider preview or checkout is shown and beta access is free.
- * When enabled, previews and checkout also require the explicit live-pricing
- * opt-in and the rebuilt flat per-business catalogue.
- */
+/** Flat per-business pricing with seat-capped tiers and AI on every plan. */
 export default function Pricing() {
   const { paddleBilling } = useFeatureFlags()
   const [frequency, setFrequency] = useState<'month' | 'year'>('month')
   const [paddle, setPaddle] = useState<Paddle | undefined>()
-  // Live Paddle preview stays off until the catalog is rebuilt with the flat
-  // per-business prices — the sandbox still returns the old hybrid prices.
-  // Set VITE_PADDLE_LIVE_PRICING=true once the new catalog exists.
   const livePricing = import.meta.env.VITE_PADDLE_LIVE_PRICING === 'true'
+  // Provider previews wait for the reviewed catalogue; static GBP prices and
+  // the subscribe journey remain available while the operational flag is off.
   const paddleConfigured =
     paddleBilling && livePricing && Boolean(import.meta.env.VITE_PADDLE_CLIENT_TOKEN)
 
@@ -47,9 +39,8 @@ export default function Pricing() {
               Every price on the page.
             </h2>
             <p className="reveal mt-[var(--space-md)] max-w-[44ch] text-[15.5px] leading-[1.75] text-[var(--muted)]" style={{ ['--i' as string]: 1 }}>
-              Free while we&apos;re in beta — join TestFlight for a
-              concierge-led beta. Paid plans and checkout are not active.
-              Future launch prices are shown for planning only.
+              Start with a 14-day free trial. No card is required, and no paid
+              subscription starts automatically.
             </p>
           </div>
 
@@ -125,7 +116,7 @@ export default function Pricing() {
                         {shown}
                       </span>
                       <span className={`pb-1.5 text-[13px] font-medium ${tier.featured ? 'text-[var(--paper-on-dark-muted)]' : 'text-[var(--muted)]'}`}>
-                        future /{frequency === 'year' ? 'yr' : 'mo'} · ex VAT
+                        /{frequency === 'year' ? 'yr' : 'mo'} · ex VAT
                       </span>
                     </>
                   )}
@@ -160,25 +151,14 @@ export default function Pricing() {
                   ))}
                 </ul>
                 <div className="mt-[var(--space-xl)] flex flex-col items-stretch gap-[var(--space-sm)]">
-                  {paddleBilling ? (
-                    <Link
-                      to={`/subscribe?plan=${tier.id}&interval=${frequency}`}
-                      className={`chip justify-center ${tier.featured ? 'chip--accent' : 'chip--fill'}`}
-                    >
-                      Subscribe{frequency === 'year' ? ' yearly' : ''} — {shown}
-                    </Link>
-                  ) : (
-                    <a
-                      href={TESTFLIGHT_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`chip justify-center ${tier.featured ? 'chip--accent' : 'chip--fill'}`}
-                    >
-                      Join free beta
-                    </a>
-                  )}
+                  <Link
+                    to={`/subscribe?plan=${tier.id}&interval=${frequency}`}
+                    className={`chip justify-center ${tier.featured ? 'chip--accent' : 'chip--fill'}`}
+                  >
+                    Choose {tier.name}{frequency === 'year' ? ' yearly' : ''}
+                  </Link>
                   <a
-                    href={TESTFLIGHT_URL}
+                    href={APP_STORE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={`text-center text-[12px] font-semibold uppercase tracking-[0.1em] underline decoration-2 underline-offset-4 transition-colors duration-[length:var(--dur-micro)] ${
@@ -187,7 +167,7 @@ export default function Pricing() {
                         : 'text-[var(--muted)] decoration-transparent hover:text-[var(--ink)] hover:decoration-[var(--accent)]'
                     }`}
                   >
-                    Free during beta — get the app on TestFlight
+                    Get the app on the App Store
                   </a>
                 </div>
               </div>
@@ -200,11 +180,11 @@ export default function Pricing() {
           style={{ ['--i' as string]: 3 }}
         >
           <p className="font-display text-[13px] font-bold uppercase tracking-[0.12em] text-[var(--ink)]">
-            Beta access is free — no card or paid subscription.
+            14-day free trial. No card required.
           </p>
           <p className="mt-1 max-w-[58ch] text-[13.5px] leading-[1.6] text-[var(--muted)] md:mt-0 md:text-right">
-            At launch: 14-day free trial, no card required. Send 3 AI-drafted quotes during the
-            trial to extend it to 30 days in total. Future pricing is not available to buy in beta.
+            Send 3 AI-drafted quotes during the trial to extend it to 30 days in total.
+            Choose a plan and subscribe only when you are ready.
           </p>
         </div>
 
@@ -213,7 +193,7 @@ export default function Pricing() {
           <Link to="/fair-use" className="link-arrow">
             fair-use policy
           </Link>{' '}
-          that only exists to stop abuse. Beta access does not require a trial or payment.
+          that only exists to stop abuse.
         </p>
       </div>
     </section>

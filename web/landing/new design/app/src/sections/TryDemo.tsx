@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import PhoneFrame from '../components/PhoneFrame'
-import { TESTFLIGHT_URL } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 import {
   captureUtm,
   type DemoLineItem,
@@ -167,12 +167,12 @@ function IntakeScreen({
             <div className="mt-2 flex flex-wrap gap-2">
               {isLocked ? (
                 <a
-                  href={TESTFLIGHT_URL}
+                  href={APP_STORE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center rounded-xl bg-[#2563eb] px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm"
                 >
-                  Join the beta
+                  Get the app
                 </a>
               ) : (
                 <button
@@ -185,12 +185,12 @@ function IntakeScreen({
               )}
               {!isLocked && (
                 <a
-                  href={TESTFLIGHT_URL}
+                  href={APP_STORE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center rounded-xl bg-[#2563eb] px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm"
                 >
-                  Join the beta
+                  Get the app
                 </a>
               )}
             </div>

@@ -37,13 +37,13 @@ export const articles: HelpArticle[] = [
   {
     slug: 'getting-started',
     audience: 'electricians',
-    title: 'Getting started: install, set up your business and join the beta',
+    title: 'Getting started: install and set up your business',
     summary:
-      'From download to a fully set-up business in about 15 minutes — onboarding, bank details, card payments and free beta access.',
+      'From download to a fully set-up business in about 15 minutes, including onboarding, bank details and card payments.',
     blocks: [
       {
         type: 'p',
-        text: 'My Trade Portal is an iPhone app for UK electricians: quotes, jobs, invoices and customer messages in one place. Install it from the link on our website (TestFlight while we’re in beta), open it and tap **Set up my business**.',
+        text: 'My Trade Portal is an iPhone app for UK electricians: quotes, jobs, invoices and customer messages in one place. Install it from the App Store link on our website, open it and tap **Set up my business**.',
       },
       { type: 'shot', label: 'Onboarding welcome screen' },
       {
@@ -64,28 +64,28 @@ export const articles: HelpArticle[] = [
           '**Review** — check everything, then launch. Your business is created here.',
           '**Bank details** — sort code and account number. These print on every invoice so customers can pay by bank transfer.',
           '**Card payments** — “Will you take card payments?” Say yes to complete Stripe’s secure setup without leaving the app (takes a few minutes), or **Not now** and do it later from **Settings → Payments**.',
-          '**Beta access** — invited businesses get free beta access. No subscription or card is needed to use the app during the free concierge beta.',
+          '**Plan** — review the available plans. Every new business starts with a 14-day free trial and no card is required.',
         ],
       },
       {
         type: 'h2',
-        text: 'Beta access',
+        text: 'Plans and your free trial',
       },
       {
         type: 'p',
-        text: 'During the free concierge beta, invited businesses get full app access at no charge. Paddle billing is paused, so app access does not require a card or a subscription.',
+        text: 'Every new business starts with a 14-day free trial with full app access. No card is required. Send 3 AI-drafted quotes during the trial to extend it to 30 days in total.',
       },
       {
         type: 'ul',
         items: [
-          '**Sole Trader — future launch plan:** £39/month or £390/year, ex VAT; 1 user.',
-          '**Pro — future launch plan:** £59/month or £590/year, ex VAT; up to 5 users.',
-          '**Team — future launch plan:** £119/month or £1,190/year, ex VAT; up to 15 users.',
+          '**Sole Trader:** £39/month or £390/year, ex VAT; 1 user.',
+          '**Pro:** £59/month or £590/year, ex VAT; up to 5 users.',
+          '**Team:** £119/month or £1,190/year, ex VAT; up to 15 users.',
         ],
       },
       {
         type: 'p',
-        text: 'If you are invited to the beta, you do not need to subscribe or enter card details. At launch, every plan starts with a 14-day free trial with no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days in total. No paid subscription starts automatically: you choose a plan and complete Paddle web checkout or an explicit App Store purchase when you are ready.',
+        text: 'No paid subscription starts automatically. When you are ready, choose a plan and complete Paddle web checkout or an explicit App Store purchase.',
       },
     ],
   },
@@ -271,7 +271,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: '**Pending invites count toward your seats** until they’re accepted, so a full plan can’t hold open invitations. During the free beta, seat changes are managed by the concierge team; future plan changes and seat limits will be announced before paid billing starts.',
+        text: '**Pending invites count toward your seats** until they’re accepted, so a full plan can’t hold open invitations. Choose a plan with enough seats for your active staff and pending invitations.',
       },
       {
         type: 'p',
@@ -355,7 +355,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Included for beta businesses, unmetered. No credits, no allowances and no per-quote charges during the free beta. A fair-use policy applies to abuse, not to normal busy weeks.',
+        text: 'AI is included on every plan, with no credits or per-quote charges. A fair-use policy applies to abuse, not to normal busy weeks.',
       },
       {
         type: 'h2',
@@ -375,15 +375,15 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What will plans cost after the beta?',
+        text: 'What do plans cost?',
       },
       {
         type: 'p',
-        text: 'Sole Trader is £39/month or £390/year for 1 user; Pro is £59/month or £590/year for up to 5 users; Team is £119/month or £1,190/year for up to 15 users. Prices are per business and exclude VAT. Paid checkout is paused during the free beta.',
+        text: 'Sole Trader is £39/month or £390/year for 1 user; Pro is £59/month or £590/year for up to 5 users; Team is £119/month or £1,190/year for up to 15 users. Prices are per business and exclude VAT.',
       },
       {
         type: 'h2',
-        text: 'How does the launch trial work?',
+        text: 'How does the free trial work?',
       },
       {
         type: 'p',
@@ -391,19 +391,11 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'h2',
-        text: 'What happens during the beta?',
+        text: 'Can I change plans?',
       },
       {
         type: 'p',
-        text: 'Invited beta businesses keep free app access; there is no paid trial and Paddle billing is paused, so no subscription charge starts automatically. Your beta terms and any future paid plans will be confirmed before paid billing begins.',
-      },
-      {
-        type: 'h2',
-        text: 'Can I change plans during the beta?',
-      },
-      {
-        type: 'p',
-        text: 'Plan changes and paid billing are not active during the free beta. Seat and access changes are managed by the concierge team while the current cohort is in place.',
+        text: 'Yes. Open your subscription settings to choose the plan that fits your business. Plan seat limits apply to active staff and pending invitations.',
       },
       {
         type: 'h2',
@@ -411,7 +403,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Not yet — we’re iPhone-first while we’re in beta. Your customers don’t need any app at all: quotes, the portal and card payments all work in their web browser.',
+        text: 'Not yet. My Trade Portal is currently available on iPhone. Your customers don’t need any app at all: quotes, the portal and card payments all work in their web browser.',
       },
       {
         type: 'h2',

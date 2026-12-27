@@ -144,7 +144,11 @@ async def test_account_deletion_requires_auth(client: AsyncClient) -> None:
 
 
 async def test_account_deletion_requires_admin_role(client: AsyncClient, db: AsyncSession) -> None:
-    tenant = Tenant(slug=f"delete-engineer-{uuid4().hex[:8]}", name="Engineer Co")
+    tenant = Tenant(
+        slug=f"delete-engineer-{uuid4().hex[:8]}",
+        name="Engineer Co",
+        settings={"beta_comped": True},
+    )
     db.add(tenant)
     await db.flush()
     await set_tenant_in_session(db, tenant.id)
@@ -170,6 +174,24 @@ async def test_account_deletion_requires_admin_role(client: AsyncClient, db: Asy
 
     assert response.status_code == 403
     assert tenant.is_active is True
+
+
+async def test_expired_account_can_read_disclosure_and_delete(
+    uncomped_admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant = await db.get(Tenant, _tenant_id(uncomped_admin_client))
+    assert tenant is not None
+    db.add(Subscription(tenant_id=tenant.id, plan_key="pro", status="trial_expired"))
+    await db.commit()
+
+    disclosure = await uncomped_admin_client.get("/users/me/deletion-disclosure")
+    assert disclosure.status_code == 200
+
+    response = await uncomped_admin_client.post(DELETE_URL, json=_payload(tenant))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "offboarded"
+    assert tenant.is_active is False
 
 
 async def test_account_deletion_requires_current_password(

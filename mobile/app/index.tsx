@@ -5,7 +5,6 @@ import { useAuth } from "../src/contexts/AuthContext";
 import { useBusinessStore } from "../src/stores/businessStore";
 import { usePaywallStore } from "../src/stores/paywallStore";
 import { config } from "../src/lib/config";
-import { useFeatureFlags } from "../src/api/featureFlags";
 
 export default function Index() {
   const { isAuthenticated, role, onboardingComplete, isRegistering } = useAuth();
@@ -18,8 +17,6 @@ export default function Index() {
   routerRef.current = router;
   const business = useBusinessStore((state) => state.business);
   const loadBusiness = useBusinessStore((state) => state.loadBusiness);
-  const { data: featureFlags } = useFeatureFlags();
-  const paddleBillingEnabled = featureFlags?.paddleBilling === true;
 
   // White-label bootstrap: a per-tenant build targets one business slug. When
   // connected, fetch its public config once and theme the app for that tenant.
@@ -37,7 +34,7 @@ export default function Index() {
       return;
     }
     if (isAuthenticated && role !== "guest") {
-      if (role === "trade" && paddleBillingEnabled && paywallRequired) {
+      if (role === "trade" && paywallRequired) {
         routerRef.current.replace("/paywall");
       } else if (role === "trade" && !onboardingComplete) {
         // Registered but never finished onboarding: resume at the right step.
@@ -48,7 +45,7 @@ export default function Index() {
         routerRef.current.replace("/(customer)/requests");
       }
     }
-  }, [isAuthenticated, role, onboardingComplete, isRegistering, paywallRequired, paddleBillingEnabled]);
+  }, [isAuthenticated, role, onboardingComplete, isRegistering, paywallRequired]);
 
   return <EntryScreen />;
 }

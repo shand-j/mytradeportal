@@ -7,9 +7,8 @@
 //    thread is the customer's own async channel and stays available — the
 //    gating applies to the tradesperson's composer, which is the app-side
 //    ContactCustomerCard (mobile suite covers that half).
-//  * During free beta, delayed Paddle subscription events gate neither STAFF
-//    API surfaces nor the customer portal: public config, intake, customer auth,
-//    and staff work all stay live for inactive subscription rows.
+//  * Inactive subscriptions gate staff work while public config, intake,
+//    customer auth and existing customer portal access remain available.
 //
 // See docs/e2e-coverage-gaps.md rows G25/G8.
 
@@ -133,19 +132,21 @@ test("portal quote detail surfaces phone/email contact channels", async ({ page 
   await expect(emailChip).toHaveAttribute("href", new RegExp(`^mailto:${email}`));
 });
 
-test("inactive Paddle state cannot gate staff or customer surfaces in free beta", async () => {
+test("inactive subscriptions gate staff without interrupting customer surfaces", async () => {
   test.skip(!PADDLE_WEBHOOK_SECRET, "TEST_PADDLE_WEBHOOK_SECRET not set");
 
-  // Baseline: no subscription row → beta semantics allow staff access.
   const before = await staffApiRaw(tenant, "/quotes");
   expect(before.status).toBe(200);
 
-  // Valid delayed Paddle events are acknowledged but cannot mutate beta access.
   const canceled = await forgePaddleSubscription(tenant, "subscription.canceled", "canceled");
   expect(canceled.status).toBe(200);
 
+  const flagsResponse = await fetch(`${process.env.TEST_API_BASE_URL}/feature-flags`);
+  const flags = (await flagsResponse.json()) as { paddle_billing?: boolean };
+  const expectedInactiveStatus = flags.paddle_billing === true ? 402 : 200;
+
   const staffWhileCanceled = await staffApiRaw(tenant, "/quotes");
-  expect(staffWhileCanceled.status).toBe(200);
+  expect(staffWhileCanceled.status).toBe(expectedInactiveStatus);
 
   // Customer-facing surfaces stay live (middleware exempts /businesses +
   // /customer — the portal keeps working for a lapsed tenant's customers).
@@ -164,7 +165,7 @@ test("inactive Paddle state cannot gate staff or customer surfaces in free beta"
   const quotes = await customerApi<Array<unknown>>(session, "/customer/quotes");
   expect(Array.isArray(quotes)).toBe(true);
 
-  // Reactivation is also delayed while disabled and does not change access.
+  // Reactivation restores staff access when Paddle event processing is enabled.
   const activated = await forgePaddleSubscription(tenant, "subscription.activated", "active");
   expect(activated.status).toBe(200);
   const after = await staffApiRaw(tenant, "/quotes");

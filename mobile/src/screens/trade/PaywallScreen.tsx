@@ -15,7 +15,6 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusiness } from "../../theme/ThemeProvider";
 import { usePaywallStore } from "../../stores/paywallStore";
-import { useFeatureFlags } from "../../api/featureFlags";
 import { useSubscriptionStore } from "../../store/subscriptionStore";
 import { useSteeringFlag } from "../../hooks/useSteeringFlag";
 import { config } from "../../lib/config";
@@ -28,8 +27,6 @@ export function PaywallScreen() {
   const { setBusiness } = useBusiness();
   const { data: subscription } = useSubscription({ pollWhileInactive: true });
   const { data: serverEntitlement } = useEntitlement({ pollWhileInactive: true });
-  const { data: featureFlags, isLoading: featureFlagsLoading } = useFeatureFlags();
-  const paddleBillingEnabled = featureFlags?.paddleBilling === true;
   const { allowExternalPurchase } = useSteeringFlag();
   const products = useSubscriptionStore((state) => state.products);
   const activeEntitlement = useSubscriptionStore((state) => state.activeEntitlement);
@@ -57,17 +54,11 @@ export function PaywallScreen() {
   }, [loadProducts]);
 
   useEffect(() => {
-    if (featureFlagsLoading) return;
-    if (!paddleBillingEnabled) {
-      setRequired(false);
-      router.replace("/(trade)/dashboard");
-      return;
-    }
     if (active) {
       setRequired(false);
       router.replace("/(trade)/dashboard");
     }
-  }, [active, featureFlagsLoading, paddleBillingEnabled, router, setRequired]);
+  }, [active, router, setRequired]);
 
   const signInAgain = () => {
     setBusiness(null);
@@ -197,6 +188,12 @@ export function PaywallScreen() {
         </View>
 
         <Button testID="paywall-sign-in" title="Sign in" variant="ghost" onPress={signInAgain} />
+        <Button
+          testID="paywall-delete-account"
+          title="Delete account"
+          variant="ghost"
+          onPress={() => router.push("/(trade)/account-deletion")}
+        />
         <Text variant="caption" color="secondary" align="center">
           Already subscribed with a different account? Sign in again to switch.
         </Text>

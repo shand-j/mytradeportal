@@ -722,7 +722,7 @@ test.describe.serial("F — In-app chat", () => {
 test.describe.serial("G — Fresh business signup", () => {
   test("owner starts the business signup wizard from the entry screen", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    // Full-onboarding coverage lives in a dedicated wizard suite (post-beta);
+    // Full-onboarding coverage lives in a dedicated wizard suite;
     // this smoke asserts the register-business path opens the onboarding
     // wizard rather than a broken dead-end. The wizard header shows
     // "Onboarding" until the business name is set, so we anchor on that.
@@ -866,18 +866,18 @@ test.describe.serial("G — Fresh business signup", () => {
     await tap(page, "onboarding-card-payments-no");
     await tap(page, "onboarding-card-payments-continue");
 
-    // The plan step remains read-only: plan cards render with future pricing,
-    // while free-beta copy replaces subscription setup and no checkout occurs.
+    // The plan step presents the current catalogue and trial without starting
+    // a checkout during account setup.
     await waitText(page, "Choose your plan", 60000);
     await page.locator('[data-testid="plan-sole_trader"]').waitFor({ state: "visible", timeout: 30000 });
     await page.locator('[data-testid="plan-pro"]').waitFor({ state: "visible", timeout: 30000 });
     await page.locator('[data-testid="plan-team"]').waitFor({ state: "visible", timeout: 30000 });
-    await waitText(page, "All plans are unlocked during free beta", 30000);
+    await waitText(page, "Subscription options are available after account setup.", 30000);
     expect(await bodyText(page)).not.toMatch(/internal server error|\b500\b|payment setup failed/i);
     // Final continue must be idempotent: rapid double activation should still
     // complete onboarding once and land on Dashboard (not Customers).
     await page.locator('[data-testid="plan-continue"]').dblclick({ delay: 25 });
-    // Free-beta access must not depend on a subscription row or paywall.
+    // The signup trial takes the new business straight to the dashboard.
     await page.waitForURL(/\/dashboard(?:$|[?#/])/, { timeout: 60000 });
     expect(page.url()).not.toMatch(/\/customers(?:$|[?#/])/);
   });
@@ -952,7 +952,7 @@ test.describe.serial("H — Refine quote round-trip", () => {
 test.describe.serial("I — Multi-user tenant (owner + engineer)", () => {
   let tenant: Tenant;
   let engineerEmail: string;
-  const engineerPassword = "EngineerBeta1!";
+  const engineerPassword = "EngineerTest1!";
 
   test.beforeAll(async () => {
     tenant = await createTestTenant("multi-user");

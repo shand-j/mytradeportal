@@ -7,17 +7,16 @@ export interface Tier {
   highlight: string
   features: string[]
   featured: boolean
-  /** Static launch prices used when Paddle isn't configured or preview fails. */
+  /** Static prices used when Paddle isn't configured or preview fails. */
   fallbackPrice: { month: string; year: string }
   /** Monthly/yearly Paddle price IDs - empty string when not configured. */
   priceId: { month: string; year: string }
 }
 
 /**
- * Launch pricing: flat per business with seat-capped tiers (Sole Trader 1
+ * Current pricing: flat per business with seat-capped tiers (Sole Trader 1
  * user, Pro up to 5, Team up to 15 - mirrors GET /billing/plans), with the
  * quote generator included on every plan (subject to /fair-use).
- * Provisional until the launch pricing review.
  */
 export const PricingTiers: Tier[] = [
   {
@@ -53,9 +52,8 @@ export const PricingTiers: Tier[] = [
       'Up to 5 users',
       'Check photos & drawings',
       'Customer chat assistant',
-      'Certificates',
-      'Deposits & optional quote lines',
-      'Works without signal',
+      'Team assignment',
+      'Shared team calendar',
       'Priority support',
     ],
     featured: true,

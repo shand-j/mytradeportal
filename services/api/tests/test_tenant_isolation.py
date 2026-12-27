@@ -30,7 +30,11 @@ if TYPE_CHECKING:
 async def _create_tenant_with_admin(
     db: AsyncSession, slug: str, email: str, password: str = "admin-password-123"
 ) -> tuple[Tenant, User]:
-    tenant = Tenant(slug=slug, name=f"{slug.title()} Electrical")
+    tenant = Tenant(
+        slug=slug,
+        name=f"{slug.title()} Electrical",
+        settings={"beta_comped": True},
+    )
     db.add(tenant)
     await db.flush()
     # Switch the session into this tenant before inserting rows that the
@@ -151,8 +155,8 @@ async def test_rls_blocks_raw_sql_cross_tenant_reads(db: AsyncSession) -> None:
     ``WHERE tenant_id = :id`` to a query, the policy makes the rows invisible.
     """
     # Tenants table is not tenant-scoped, so create both tenants first.
-    tenant_a = Tenant(slug=f"a-{uuid4().hex[:6]}", name="Tenant A")
-    tenant_b = Tenant(slug=f"b-{uuid4().hex[:6]}", name="Tenant B")
+    tenant_a = Tenant(slug=f"a-{uuid4().hex[:6]}", name="Tenant A", settings={"beta_comped": True})
+    tenant_b = Tenant(slug=f"b-{uuid4().hex[:6]}", name="Tenant B", settings={"beta_comped": True})
     db.add_all([tenant_a, tenant_b])
     await db.flush()
 
@@ -188,8 +192,8 @@ async def test_rls_blocks_cross_tenant_inserts(db: AsyncSession) -> None:
     Defends against an application bug that takes a tenant_id from the
     request body or query string instead of the authenticated context.
     """
-    tenant_a = Tenant(slug=f"a-{uuid4().hex[:6]}", name="Tenant A")
-    tenant_b = Tenant(slug=f"b-{uuid4().hex[:6]}", name="Tenant B")
+    tenant_a = Tenant(slug=f"a-{uuid4().hex[:6]}", name="Tenant A", settings={"beta_comped": True})
+    tenant_b = Tenant(slug=f"b-{uuid4().hex[:6]}", name="Tenant B", settings={"beta_comped": True})
     db.add_all([tenant_a, tenant_b])
     await db.flush()
 
@@ -211,8 +215,8 @@ async def test_bypass_rls_session_setting_works_for_admin_tasks(
     query returns all rows. This guarantees we have an audited escape hatch
     for cross-tenant maintenance tasks.
     """
-    tenant_a = Tenant(slug=f"a-{uuid4().hex[:6]}", name="Tenant A")
-    tenant_b = Tenant(slug=f"b-{uuid4().hex[:6]}", name="Tenant B")
+    tenant_a = Tenant(slug=f"a-{uuid4().hex[:6]}", name="Tenant A", settings={"beta_comped": True})
+    tenant_b = Tenant(slug=f"b-{uuid4().hex[:6]}", name="Tenant B", settings={"beta_comped": True})
     db.add_all([tenant_a, tenant_b])
     await db.flush()
 

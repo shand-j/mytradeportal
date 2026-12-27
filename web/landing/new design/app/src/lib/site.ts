@@ -1,4 +1,2 @@
-export const TESTFLIGHT_URL = import.meta.env.VITE_TESTFLIGHT_URL ?? '#beta'
-
-/** True when the TestFlight link hasn't been configured yet. */
-export const testflightConfigured = () => Boolean(import.meta.env.VITE_TESTFLIGHT_URL)
+export const APP_STORE_URL =
+  import.meta.env.VITE_APP_STORE_URL ?? 'https://apps.apple.com/gb/app/id6809771299'

@@ -46,24 +46,17 @@ def staff_invite(
     business_name: str,
     invitee_name: str | None,
     invite_url: str,
-    testflight_url: str | None,
+    app_store_url: str,
     ttl_days: int,
 ) -> tuple[str, str, str]:
     """Team-member invite: set-password link plus the app download pointer."""
     greeting = f"Hi {invitee_name}," if invitee_name else "Hi,"
     subject = f"{business_name} has invited you to My Trade Portal"
-    if testflight_url:
-        app_step_text = f"1. Get the app (beta) via TestFlight: {testflight_url}\n"
-        app_step_html = (
-            f'<li>Get the app (beta) via <a href="{testflight_url}" '
-            f'style="color:#CC8F00;">TestFlight</a>.</li>'
-        )
-    else:
-        app_step_text = "1. Install the My Trade Portal app (ask the person who invited you for the beta link).\n"
-        app_step_html = (
-            "<li>Install the My Trade Portal app (ask the person who invited you "
-            "for the beta link).</li>"
-        )
+    app_step_text = f"1. Get the app on the App Store: {app_store_url}\n"
+    app_step_html = (
+        f'<li>Get the app on the <a href="{app_store_url}" '
+        f'style="color:#CC8F00;">App Store</a>.</li>'
+    )
     text = (
         f"{greeting}\n\n"
         f"{business_name} has invited you to join their team on My Trade Portal — "

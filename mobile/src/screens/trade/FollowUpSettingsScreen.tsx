@@ -40,7 +40,7 @@ export function FollowUpSettingsScreen({ onClose }: FollowUpSettingsScreenProps)
   const [error, setError] = useState<string | null>(null);
   // Hydrate local state from the server exactly once — a late-resolving query
   // must not clobber a rounding choice the user has already tapped (the
-  // selected-chip state was unreadable at beta, so the revert was invisible).
+  // selected-chip state was unreadable, so the revert was invisible).
   const hydrated = useRef(false);
 
   useEffect(() => {

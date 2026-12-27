@@ -317,8 +317,15 @@ async def test_logout_clears_cookie(client: AsyncClient, admin_credentials: dict
 
 
 async def test_create_user_requires_admin(
-    client: AsyncClient, admin_credentials: dict[str, Any]
+    client: AsyncClient, db: AsyncSession, admin_credentials: dict[str, Any]
 ) -> None:
+    from app.models import Subscription
+
+    tenant_id = UUID(admin_credentials["tenant_id"])
+    await set_tenant_in_session(db, tenant_id)
+    db.add(Subscription(tenant_id=tenant_id, plan_key="pro", status="active"))
+    await db.commit()
+
     await client.post(
         "/auth/login",
         headers={"host": admin_credentials["host"]},
@@ -675,16 +682,15 @@ async def test_tenant_status_requires_authentication(client: AsyncClient) -> Non
     assert response.status_code in (401, 403)
 
 
-async def test_tenant_status_no_subscription_is_beta_comped(
+async def test_tenant_status_no_subscription_requires_payment(
     client: AsyncClient, db: AsyncSession, admin_credentials: dict[str, Any]
 ) -> None:
-    """C22: tenants with no subscription row (the existing beta cohort) pass
-    the gate — beta is free, but the check exists and reports the comp."""
+    """A missing subscription is not implicit free access."""
     data = await _login_and_get_tenant_status(client, admin_credentials)
     assert data["tenant_id"] == admin_credentials["tenant_id"]
     assert data["subscription_status"] is None
-    assert data["access"] == "active"
-    assert data["beta_comped"] is True
+    assert data["access"] == "payment_required"
+    assert data["beta_comped"] is False
 
 
 async def test_tenant_status_incomplete_subscription_requires_payment(
@@ -766,7 +772,7 @@ async def test_tenant_status_beta_comped_setting_overrides_lapsed_subscription(
     assert data["beta_comped"] is True
 
 
-async def test_tenant_status_allows_lapsed_subscription_when_paddle_billing_off(
+async def test_tenant_status_requires_payment_when_paddle_billing_off(
     client: AsyncClient,
     db: AsyncSession,
     admin_credentials: dict[str, Any],
@@ -786,5 +792,5 @@ async def test_tenant_status_allows_lapsed_subscription_when_paddle_billing_off(
 
     data = await _login_and_get_tenant_status(client, admin_credentials)
     assert data["subscription_status"] == "canceled"
-    assert data["access"] == "active"
+    assert data["access"] == "payment_required"
     assert data["beta_comped"] is False

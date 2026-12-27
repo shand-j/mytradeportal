@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { usePageMeta } from '../../hooks/usePageMeta'
 import { acceptInvite } from '../../lib/invite-api'
-import { TESTFLIGHT_URL, testflightConfigured } from '@/lib/site'
+import { APP_STORE_URL } from '@/lib/site'
 
 type Status = 'ready' | 'invalid' | 'submitting' | 'success'
 
@@ -146,19 +146,17 @@ export function AcceptInvitePanel() {
             Open the My Trade Portal app and log in with this email address and your new
             password.
           </p>
-          {testflightConfigured() && (
-            <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
-              Don’t have the app yet?{' '}
-              <a
-                href={TESTFLIGHT_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link-arrow"
-              >
-                Get it on TestFlight
-              </a>
-            </p>
-          )}
+          <p className="mt-[var(--space-md)] text-[13.5px] text-[var(--muted)]">
+            Don’t have the app yet?{' '}
+            <a
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link-arrow"
+            >
+              Get it on the App Store
+            </a>
+          </p>
         </div>
       )}
     </section>

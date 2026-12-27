@@ -12,7 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 async def _admin_client(base_client: AsyncClient, db: AsyncSession) -> tuple[AsyncClient, Tenant]:
     """Create a tenant + admin and authenticate a new client for that tenant."""
-    tenant = Tenant(slug=f"lead-{uuid4().hex[:8]}", name="Lead Test Electrical")
+    tenant = Tenant(
+        slug=f"lead-{uuid4().hex[:8]}",
+        name="Lead Test Electrical",
+        settings={"beta_comped": True},
+    )
     db.add(tenant)
     await db.flush()
 

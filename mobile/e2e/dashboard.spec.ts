@@ -65,7 +65,7 @@ test.describe.serial("M — Dashboard & navigation", () => {
     await waitText(page, "Hours saved by AI");
   });
 
-  test("beta UI does not promise offline saving, synchronization or certificate issuance", async ({
+  test("launch UI does not promise offline saving, synchronization or certificate issuance", async ({
     page,
   }) => {
     await loginAsTradeOwner(page, tenant);

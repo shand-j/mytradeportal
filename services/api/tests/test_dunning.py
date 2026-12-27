@@ -24,6 +24,12 @@ from httpx import ASGITransport, AsyncClient
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.fixture
+def admin_client(uncomped_admin_client: AsyncClient) -> AsyncClient:
+    """Exercise dunning without a comped-access override."""
+    return uncomped_admin_client
+
+
 def _make_signature_payload(secret: str, body: bytes, timestamp: str = "1234567890") -> str:
     signature = hmac.new(
         secret.encode(), f"{timestamp}:".encode() + body, hashlib.sha256

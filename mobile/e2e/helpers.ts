@@ -123,7 +123,11 @@ export async function gotoEntryRole(page: Page, role: "trade" | "customer"): Pro
   await tap(page, role === "trade" ? "role-electrician" : "role-customer");
 }
 
-export async function loginAsTradeOwner(page: Page, tenant: Tenant): Promise<void> {
+export async function loginAsTradeOwner(
+  page: Page,
+  tenant: Tenant,
+  expectedDestination = "Dashboard"
+): Promise<void> {
   await gotoEntryRole(page, "trade");
   await tap(page, "entry-trade-login");
   await waitText(page, "Electrician login");
@@ -157,7 +161,7 @@ export async function loginAsTradeOwner(page: Page, tenant: Tenant): Promise<voi
       throw new Error(`Trade login failed for ${tenant.adminEmail}: invalid credentials.`);
     }
 
-    await waitText(page, "Dashboard", 30000);
+    await waitText(page, expectedDestination, 30000);
     await settleAfterLogin();
     return;
   }

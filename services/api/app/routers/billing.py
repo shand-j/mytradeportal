@@ -392,7 +392,6 @@ async def create_checkout(
                 plan_key=data.plan_key,
                 customer_email=customer_email,
                 success_url=data.success_url,
-                discount_id=settings.paddle_beta_discount_id or None,
                 customer_id=customer_id,
             )
     except HTTPException:
@@ -701,14 +700,12 @@ PAST_DUE_GRACE_DAYS = 7
 
 
 def is_subscription_active(subscription: Subscription | None) -> bool:
-    """Beta gate: any status where we still let the tenant use the app.
+    """Return whether the subscription currently grants staff app access.
 
-    Excludes ``paused`` and ``canceled``. ``past_due`` passes only within
-    :data:`PAST_DUE_GRACE_DAYS` of the failed period's end date — grace while
-    Paddle/our dunning chases the payment, then the paywall re-engages. A
-    past-due row with no known period end keeps the permissive beta default
-    (access allowed) rather than kicking a tenant on incomplete data. Not
-    currently enforced anywhere because beta = track only.
+    Excludes missing, locally revoked, ``paused`` and ``canceled`` access.
+    ``past_due`` passes only within :data:`PAST_DUE_GRACE_DAYS` of the failed
+    period's end date. A past-due row with no known period end keeps access
+    rather than locking a tenant out on incomplete provider data.
     """
     if subscription is None:
         return False

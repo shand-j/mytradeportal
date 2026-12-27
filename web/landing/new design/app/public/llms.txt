@@ -15,6 +15,6 @@ Key features:
 - Invoices issued straight from a job
 - White-label branding: the app wears each business's name, logo and colours
 
-Availability: iOS, currently in beta via Apple TestFlight.
+Availability: iOS for UK electricians, with a 14-day free trial.
 
 Site: https://www.mytradeportal.co.uk/

@@ -256,7 +256,7 @@ export const posts: BlogPost[] = [
       },
       {
         type: 'p',
-        text: 'None of this requires becoming a different person — just deciding that your evenings are worth defending, then giving the paperwork a smaller box to live in. It’s also the entire reason we built My Trade Portal: quotes, chasing and invoicing that take minutes, from the van, on your phone. In beta now, free while it is — worth a look if the kitchen-table paperwork has worn thin.',
+        text: 'None of this requires becoming a different person, just deciding that your evenings are worth defending, then giving the paperwork a smaller box to live in. It’s also the entire reason we built My Trade Portal: quotes, chasing and invoicing that take minutes, from the van, on your phone. Start with a 14-day free trial if the kitchen-table paperwork has worn thin.',
       },
     ],
   },
@@ -324,11 +324,11 @@ export const posts: BlogPost[] = [
       },
       {
         type: 'p',
-        text: 'Future launch prices are **£39/month or £390/year for Sole Trader (1 user), £59/month or £590/year for Pro (up to 5 users), and £119/month or £1,190/year for Team (up to 15 users), all ex VAT**. At launch, the 14-day free trial needs no card and extends to 30 days in total after you send 3 AI-drafted quotes. No paid subscription starts automatically.',
+        text: 'Prices are **£39/month or £390/year for Sole Trader (1 user), £59/month or £590/year for Pro (up to 5 users), and £119/month or £1,190/year for Team (up to 15 users), all ex VAT**. The 14-day free trial needs no card and extends to 30 days in total after you send 3 AI-drafted quotes. No paid subscription starts automatically.',
       },
       {
         type: 'p',
-        text: 'Now the honest caveats, because you deserve them: **we’re new, and we’re in beta.** That means free concierge-led access, direct access to the people building it, and a product that improves weekly. Scheduling and job tracking are available, but some advanced integrations and workflows are still being refined. We’re iOS-only for now, and you’d be an early adopter, not customer number fifty thousand. Some people love that; some need the safer established choice. Both are reasonable.',
+        text: 'Now the honest caveats, because you deserve them: **we’re new.** You get direct access to the people building My Trade Portal, and the product improves regularly. Scheduling and job tracking are available, but some advanced integrations and workflows are still being refined. We’re iOS-only for now. Some people value that focus; others need a longer-established choice. Both are reasonable.',
       },
       {
         type: 'h2',
@@ -349,7 +349,7 @@ export const posts: BlogPost[] = [
       },
       {
         type: 'p',
-        text: 'If a fast, UK-first quoting flow sounds like your kind of thing, My Trade Portal is on TestFlight now and free during beta. And if you try it alongside the established names and the others win — genuinely, take the tool that fits. The only bad choice is another year of kitchen-table paperwork.',
+        text: 'If a fast, UK-first quoting flow sounds like your kind of thing, try My Trade Portal free for 14 days. And if you try it alongside the established names and the others win, genuinely, take the tool that fits. The only bad choice is another year of kitchen-table paperwork.',
       },
     ],
   },
