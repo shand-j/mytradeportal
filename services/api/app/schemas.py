@@ -1708,6 +1708,19 @@ class PasswordResetConfirm(BaseModel):
     new_password: str = Field(..., min_length=8, max_length=128)
 
 
+class PublicBusinessSignupCreate(BaseModel):
+    """Public, rate-limited web signup for a trade business and its owner."""
+
+    business_name: str = Field(..., min_length=2, max_length=255)
+    full_name: str = Field(..., min_length=2, max_length=255)
+    email: EmailStr
+    password: str = Field(..., min_length=8, max_length=128)
+    phone: str | None = Field(default=None, max_length=50)
+    plan_key: str = "pro"
+    interval: Literal["month", "year"] = "month"
+    terms_accepted: Literal[True]
+
+
 class TokenResponse(BaseModel):
     """Bearer token response for native (iOS) clients.
 

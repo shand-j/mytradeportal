@@ -53,6 +53,7 @@ from app.routers import (
     payments,
     pricing,
     public_docs,
+    public_signup,
     public_threads,
     quote_requests,
     quotes,
@@ -193,6 +194,7 @@ app.include_router(feature_flags.router)
 app.include_router(demo.router)
 app.include_router(tenants.router)
 app.include_router(auth.router)
+app.include_router(public_signup.router)
 app.include_router(users.router)
 app.include_router(contacts.router)
 app.include_router(customers.router)

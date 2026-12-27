@@ -873,6 +873,7 @@ test.describe.serial("G — Fresh business signup", () => {
     await page.locator('[data-testid="plan-pro"]').waitFor({ state: "visible", timeout: 30000 });
     await page.locator('[data-testid="plan-team"]').waitFor({ state: "visible", timeout: 30000 });
     await waitText(page, "Subscription options are available after account setup.", 30000);
+    await expect(page.getByTestId("plan-store-options")).toBeVisible();
     expect(await bodyText(page)).not.toMatch(/internal server error|\b500\b|payment setup failed/i);
     // Final continue must be idempotent: rapid double activation should still
     // complete onboarding once and land on Dashboard (not Customers).

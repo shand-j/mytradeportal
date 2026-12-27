@@ -258,8 +258,11 @@ export function OnboardingStepperScreen() {
       completeOnboarding();
       // Keep the disabled CTA visible for one tap cadence so a double-tap
       // cannot fall through onto the newly mounted dashboard tabs.
+      const destination = stepData?.showSubscriptionOptions === true
+        ? "/paywall"
+        : "/(trade)/dashboard";
       finalizeNavigationTimeoutRef.current = setTimeout(() => {
-        router.replace("/(trade)/dashboard");
+        router.replace(destination);
       }, 300);
     } else {
       setStepIndex((i) => i + 1);
