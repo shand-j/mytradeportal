@@ -93,6 +93,44 @@ export async function loginTrade(email: string, password: string): Promise<Trade
   }
 }
 
+export interface PublicSignupInput {
+  businessName: string
+  fullName: string
+  email: string
+  password: string
+  phone?: string
+  planKey: string
+  interval: 'month' | 'year'
+  termsAccepted: true
+}
+
+/** Create a business and owner, then return the same session as native login. */
+export async function signupTrade(input: PublicSignupInput): Promise<TradeSession> {
+  const res = await fetch(`${API}/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      business_name: input.businessName,
+      full_name: input.fullName,
+      email: input.email,
+      password: input.password,
+      ...(input.phone ? { phone: input.phone } : {}),
+      plan_key: input.planKey,
+      interval: input.interval,
+      terms_accepted: input.termsAccepted,
+    }),
+  })
+  if (!res.ok) await parseError(res)
+  const data = (await res.json()) as TokenResponseBody
+  return {
+    accessToken: data.access_token,
+    tenantId: data.user.tenant_id,
+    tenantSlug: data.tenant_slug,
+    email: data.user.email,
+    fullName: data.user.full_name,
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Billing                                                             */
 /* ------------------------------------------------------------------ */

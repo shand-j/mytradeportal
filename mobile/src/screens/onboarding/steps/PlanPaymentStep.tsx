@@ -191,9 +191,16 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
 
         <Button
           testID="plan-continue"
-          title="Continue"
+          title="Continue with free trial"
           disabled={isFinalizing}
           onPress={() => onNext()}
+        />
+        <Button
+          testID="plan-store-options"
+          title="View App Store subscription options"
+          variant="outline"
+          disabled={isFinalizing}
+          onPress={() => onNext({ showSubscriptionOptions: true })}
         />
       </View>
     </ScrollView>

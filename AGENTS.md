@@ -17,8 +17,12 @@ as the source of truth for the *current* layout.
   reintroduce waitlists, free-beta access or pre-launch pricing copy.
 - Paid subscriptions use App Store IAP and the reviewed Paddle web journey.
   New businesses receive a 14-day no-card trial; explicitly comped demo and
-  reviewer tenants are the only free-access exception. Provider configuration,
-  legal approval and live transaction verification remain release gates.
+  reviewer tenants are the only free-access exception. `POST /auth/signup` is
+  the rate-limited public web signup: it creates the tenant/owner, records legal
+  and displayed-plan acceptance, returns a bearer session, and emails the App
+  Store link. Native onboarding also offers the StoreKit paywall after account
+  creation. Provider configuration, legal approval and live transaction
+  verification remain release gates.
 - Use GitHub issues as self-contained Copilot assignments: context, exact
   implementation surface, acceptance tests, live/manual residue, and `Depends
   on` / `Blocks` references. Assign new implementation issues to **Copilot**,

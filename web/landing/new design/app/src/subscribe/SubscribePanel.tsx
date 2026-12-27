@@ -13,6 +13,7 @@ import {
   fetchSubscription,
   fetchTenantProfile,
   loginTrade,
+  signupTrade,
   type BillingPlan,
   type SubscriptionState,
   type TradeSession,
@@ -44,7 +45,7 @@ import {
  * re-open an already-completed checkout.
  */
 
-type View = 'checkout' | 'done' | 'login' | 'plans'
+type View = 'checkout' | 'done' | 'login' | 'plans' | 'signup'
 
 type Interval = 'month' | 'year'
 
@@ -142,7 +143,17 @@ export function SubscribePanel() {
         />
       )}
       {view === 'done' && <DoneView email={session?.email} />}
-      {view === 'login' && <LoginView onSignedIn={signIn} />}
+      {view === 'login' && (
+        <LoginView onSignedIn={signIn} onShowSignup={() => setView('signup')} />
+      )}
+      {view === 'signup' && (
+        <SignupView
+          planKey={planParam ? resolvePlanKey(planParam) : 'pro'}
+          interval={interval}
+          onSignedIn={signIn}
+          onShowLogin={() => setView('login')}
+        />
+      )}
       {view === 'plans' && session && (
         <PlansView
           session={session}
@@ -161,7 +172,13 @@ export function SubscribePanel() {
 /* Login                                                               */
 /* ------------------------------------------------------------------ */
 
-function LoginView({ onSignedIn }: { onSignedIn: (session: TradeSession) => void }) {
+function LoginView({
+  onSignedIn,
+  onShowSignup,
+}: {
+  onSignedIn: (session: TradeSession) => void
+  onShowSignup: () => void
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -244,12 +261,195 @@ function LoginView({ onSignedIn }: { onSignedIn: (session: TradeSession) => void
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
 
-        <p className="text-[13px] leading-relaxed text-[var(--muted)]">
-          Forgotten your password? Reset it from the app&apos;s sign-in screen first, then come
-          back here.{' '}
-          <Link to="/" className="link-arrow">
-            Back home
-          </Link>
+        <div className="space-y-2 text-[13px] leading-relaxed text-[var(--muted)]">
+          <p>
+            New to My Trade Portal?{' '}
+            <button type="button" onClick={onShowSignup} className="link-arrow">
+              Create an account
+            </button>
+          </p>
+          <p>
+            Forgotten your password? Reset it from the app&apos;s sign-in screen first, then come
+            back here.{' '}
+            <Link to="/" className="link-arrow">
+              Back home
+            </Link>
+          </p>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function SignupView({
+  planKey,
+  interval,
+  onSignedIn,
+  onShowLogin,
+}: {
+  planKey: string
+  interval: Interval
+  onSignedIn: (session: TradeSession) => void
+  onShowLogin: () => void
+}) {
+  const safePlanKey = ['sole_trader', 'pro', 'team'].includes(planKey) ? planKey : 'pro'
+  const plan = PricingTiers.find((tier) => tier.id === safePlanKey) ?? PricingTiers[1]
+  const [businessName, setBusinessName] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [error, setError] = useState('')
+  const [duplicateAccount, setDuplicateAccount] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const canSubmit =
+    businessName.trim().length >= 2 &&
+    fullName.trim().length >= 2 &&
+    email.includes('@') &&
+    password.length >= 8 &&
+    termsAccepted &&
+    !submitting
+
+  const onSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!canSubmit) return
+    setSubmitting(true)
+    setError('')
+    setDuplicateAccount(false)
+    try {
+      onSignedIn(await signupTrade({
+        businessName: businessName.trim(),
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
+        planKey: safePlanKey,
+        interval,
+        termsAccepted: true,
+      }))
+    } catch (err) {
+      if (err instanceof SubscribeApiError) {
+        setError(err.message)
+        setDuplicateAccount(err.status === 409)
+      } else {
+        setError('Could not create your account. Please try again.')
+      }
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[620px] border-2 border-[var(--ink)] bg-[var(--paper)] p-6 md:p-10">
+      <p className="spec-label text-[var(--muted)]">Create account</p>
+      <h1 className="mt-[var(--space-xs)] font-display text-[clamp(1.6rem,3.5vw,2.25rem)] font-extrabold uppercase leading-tight tracking-[0.02em]">
+        Start your free trial
+      </h1>
+      <p className="mt-[var(--space-sm)] text-[14px] leading-relaxed text-[var(--muted)]">
+        Create your business account on the web. Your 14-day trial starts immediately, with no card required. Review subscription plans next, then download the app.
+      </p>
+      <p className="mt-[var(--space-sm)] border-2 border-[var(--rule)] bg-[var(--paper-2)] p-3 text-[13px] text-[var(--muted)]">
+        Selected plan: <strong>{plan.name}</strong>, {interval === 'year' ? plan.fallbackPrice.year : plan.fallbackPrice.month} per {interval === 'year' ? 'year' : 'month'}, ex VAT. You can review every plan after signup.
+      </p>
+
+      <form onSubmit={onSubmit} className="mt-[var(--space-lg)] space-y-[var(--space-md)]">
+        <div className="grid gap-[var(--space-md)] md:grid-cols-2">
+          <div>
+            <label htmlFor="signup-full-name" className="spec-label text-[var(--muted)]">Full name</label>
+            <input
+              id="signup-full-name"
+              autoComplete="name"
+              required
+              value={fullName}
+              onChange={(event) => setFullName(event.target.value)}
+              className="mt-[var(--space-2xs)] w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[15px]"
+            />
+          </div>
+          <div>
+            <label htmlFor="signup-business-name" className="spec-label text-[var(--muted)]">Business name</label>
+            <input
+              id="signup-business-name"
+              autoComplete="organization"
+              required
+              value={businessName}
+              onChange={(event) => setBusinessName(event.target.value)}
+              className="mt-[var(--space-2xs)] w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[15px]"
+            />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="signup-email" className="spec-label text-[var(--muted)]">Work email</label>
+          <input
+            id="signup-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className="mt-[var(--space-2xs)] w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[15px]"
+          />
+        </div>
+        <div>
+          <label htmlFor="signup-phone" className="spec-label text-[var(--muted)]">Phone (optional)</label>
+          <input
+            id="signup-phone"
+            type="tel"
+            autoComplete="tel"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            className="mt-[var(--space-2xs)] w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[15px]"
+          />
+        </div>
+        <div>
+          <label htmlFor="signup-password" className="spec-label text-[var(--muted)]">Password</label>
+          <input
+            id="signup-password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="mt-[var(--space-2xs)] w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[15px]"
+          />
+          <p className="mt-1 text-[12px] text-[var(--muted)]">At least 8 characters.</p>
+        </div>
+
+        <label className="flex items-start gap-3 text-[13px] leading-relaxed text-[var(--muted)]">
+          <input
+            type="checkbox"
+            checked={termsAccepted}
+            onChange={(event) => setTermsAccepted(event.target.checked)}
+            className="mt-1 h-4 w-4 shrink-0"
+          />
+          <span>
+            I confirm I am subscribing on behalf of a business (sole trader, partnership, or company) and agree to the{' '}
+            <Link to="/terms" className="link-arrow">Terms & Conditions</Link>, Data Processing Agreement, and{' '}
+            <Link to="/privacy" className="link-arrow">Privacy Notice</Link>.
+          </span>
+        </label>
+
+        {error && (
+          <div role="alert" className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-3.5 text-[13.5px] leading-relaxed">
+            <p>{error}</p>
+            {duplicateAccount && (
+              <button type="button" onClick={onShowLogin} className="link-arrow mt-2">
+                Sign in to the existing account
+              </button>
+            )}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={!canSubmit}
+          className="chip chip--fill w-full justify-center disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {submitting ? 'Creating your account…' : 'Create account and review plans'}
+        </button>
+        <p className="text-center text-[13px] text-[var(--muted)]">
+          Already have an account?{' '}
+          <button type="button" onClick={onShowLogin} className="link-arrow">Sign in</button>
         </p>
       </form>
     </div>
@@ -323,6 +523,10 @@ function PlansView({
 
   const activeSubscription =
     subscription && ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status) ? subscription : null
+  const hasPaidSubscription = activeSubscription?.status !== 'trialing'
+    ? activeSubscription
+    : null
+  const showPlanChoices = plans && (!activeSubscription || activeSubscription.status === 'trialing')
 
   const postcodeNeeded = postcodeForced || tenantPostcode === null
 
@@ -414,7 +618,7 @@ function PlansView({
           </p>
         </div>
 
-        {!activeSubscription && (
+        {!hasPaidSubscription && (
           <div
             role="group"
             aria-label="Billing frequency"
@@ -476,18 +680,22 @@ function PlansView({
               ? 'Your last payment failed — update your payment method to keep access. '
               : ''}
             {activeSubscription.seats} {activeSubscription.seats === 1 ? 'user' : 'users'} included
-            ({activeSubscription.seats_in_use} in use). Your plan is already active in the app —
-            manage payment method, invoices or cancellation via Paddle.
+            ({activeSubscription.seats_in_use} in use). Your plan is active in the app.
+            {activeSubscription.status !== 'trialing'
+              ? ' Manage payment method, invoices or cancellation via Paddle.'
+              : ' Choose a plan below when you are ready to continue after the trial.'}
           </p>
           <div className="mt-[var(--space-md)] flex flex-wrap items-center gap-[var(--space-md)]">
-            <button
-              type="button"
-              onClick={manage}
-              disabled={managing}
-              className="chip chip--fill disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {managing ? 'Opening…' : 'Manage subscription'}
-            </button>
+            {activeSubscription.status !== 'trialing' && (
+              <button
+                type="button"
+                onClick={manage}
+                disabled={managing}
+                className="chip chip--fill disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {managing ? 'Opening…' : 'Manage subscription'}
+              </button>
+            )}
             {checkoutError && (
               <p role="alert" className="text-[13.5px] text-[var(--accent-dark)]">
                 {checkoutError}
@@ -497,7 +705,7 @@ function PlansView({
         </div>
       )}
 
-      {plans && !activeSubscription && (
+      {showPlanChoices && (
         <>
           {subscription?.status === 'incomplete' && (
             <p className="mt-[var(--space-md)] border-[1.5px] border-[var(--rule)] bg-[var(--paper-2)] px-4 py-3 text-[13.5px] leading-relaxed text-[var(--muted)]">
