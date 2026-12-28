@@ -36,7 +36,10 @@ test.describe("TryDemo cooldown UI", () => {
       await route.fulfill({
         status: 429,
         contentType: "application/json",
-        headers: { "Retry-After": "300" },
+        headers: {
+          "Retry-After": "300",
+          "Access-Control-Expose-Headers": "Retry-After",
+        },
         body: JSON.stringify({
           detail:
             "You've already tried the AI demo — download the app for unlimited quotes.",
