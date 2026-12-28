@@ -65,7 +65,7 @@ export default function Showcase() {
         <div data-tour-scroller className="hidden md:grid md:grid-cols-12 md:gap-[var(--space-2xl)]">
           <div className="self-stretch md:col-span-5">
             <div data-tour-phone className="sticky top-24 flex flex-col items-center justify-center gap-4">
-              <div className="relative aspect-[787/1635] h-[min(72vh,740px)] w-auto max-w-full overflow-hidden border border-[var(--rule)] bg-[var(--paper-2)]">
+              <div data-tour-frame className="relative aspect-[787/1635] h-[min(72vh,740px)] w-auto max-w-full overflow-hidden">
                 {STOPS.map((stop, index) => (
                   <img
                     key={stop.img}
@@ -135,7 +135,7 @@ export default function Showcase() {
           {STOPS.map((stop, index) => (
             <li key={stop.img}>
               <figure>
-                <div className="border border-[var(--rule)] bg-[var(--paper-2)] p-3">
+                <div data-tour-mobile-frame>
                   <img
                     src={stop.img}
                     alt={stop.alt}

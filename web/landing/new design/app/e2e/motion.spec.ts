@@ -14,6 +14,8 @@ test('desktop tour keeps one phone frame in view and transitions screens with th
 
   const phone = page.locator('[data-tour-phone]')
   await expect(phone).toBeVisible()
+  await expect(page.locator('[data-tour-frame]')).toHaveCSS('border-width', '0px')
+  await expect(page.locator('[data-tour-frame]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await centreTourStop(page, 1)
   await expect(page.locator('[data-tour-stop="1"]')).toHaveAttribute('data-active', 'true')
   await expect(page.locator('[data-tour-image="1"]')).toHaveCSS('opacity', '1')
@@ -53,6 +55,8 @@ test('mobile tour uses a stacked layout without horizontal overflow', async ({ p
   await expect(page.locator('[data-tour-scroller]')).toBeHidden()
   await expect(page.locator('[data-tour-mobile]')).toBeVisible()
   await expect(page.locator('[data-tour-mobile] img')).toHaveCount(6)
+  await expect(page.locator('[data-tour-mobile-frame]').first()).toHaveCSS('border-width', '0px')
+  await expect(page.locator('[data-tour-mobile-frame]').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
   const dimensions = await page.evaluate(() => ({
     contentWidth: document.documentElement.scrollWidth,
