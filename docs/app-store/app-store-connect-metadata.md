@@ -48,19 +48,19 @@ Fill in all `[OWNER: ...]` placeholders before copying into App Store Connect.
 
 ## Support URL
 
-[OWNER: e.g. https://mytradeportal.co.uk/help]
+https://www.mytradeportal.co.uk/help
 
 ## Marketing URL
 
-[OWNER: e.g. https://mytradeportal.co.uk]
+https://www.mytradeportal.co.uk
 
 ## Privacy Policy URL
 
-[OWNER: e.g. https://mytradeportal.co.uk/privacy]
+https://www.mytradeportal.co.uk/privacy
 
 ## Terms of Use URL (EULA)
 
-[OWNER: e.g. https://mytradeportal.co.uk/terms]
+https://www.mytradeportal.co.uk/terms
 
 ## App Privacy Details
 

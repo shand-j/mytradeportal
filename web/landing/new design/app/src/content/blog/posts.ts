@@ -159,7 +159,7 @@ export const posts: BlogPost[] = [
         items: [
           'Quote drafting: roughly an hour saved, several times a week',
           'Chasing and customer messages: 15–30 minutes saved, most evenings',
-          'Invoicing: 30–45 minutes saved on job days',
+          'Invoicing: less admin on job days',
           'The mental overhead of starting: harder to measure, but real — editing a draft is far easier than facing a blank page',
         ],
       },
@@ -324,7 +324,7 @@ export const posts: BlogPost[] = [
       },
       {
         type: 'p',
-        text: 'Prices are **£39/month or £390/year for Sole Trader (1 user), £59/month or £590/year for Pro (up to 5 users), and £119/month or £1,190/year for Team (up to 15 users), all ex VAT**. The 14-day free trial needs no card and extends to 30 days in total after you send 3 AI-drafted quotes. No paid subscription starts automatically.',
+        text: 'Prices are **£39/month or £390/year for Sole Trader (1 user), £59/month or £590/year for Pro (up to 5 users), and £119/month or £1,190/year for Team (up to 15 users), all with no VAT charged**. The 14-day free trial needs no card and extends to 30 days in total after you send 3 AI-drafted quotes. No paid subscription starts automatically.',
       },
       {
         type: 'p',

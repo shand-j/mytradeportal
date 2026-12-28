@@ -1,49 +1,72 @@
 import { expect, test } from "@playwright/test";
 
-test("legal routes render and expose policy links", async ({ page }) => {
+test("approved legal routes publish Terms, DPA, Privacy and the sub-processor register", async ({ page }) => {
   await page.goto("/terms");
-  await expect(page.getByRole("heading", { name: "Terms of Service" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Fair-use policy", exact: true })).toHaveAttribute(
-    "href",
-    "/fair-use",
-  );
-  await expect(page.getByRole("link", { name: "Privacy", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Terms & Conditions", exact: true })).toBeVisible();
+  await expect(page.getByText(/Business use only/)).toBeVisible();
+  await expect(page.getByText(/3 Newhaven Close, Cheadle, United Kingdom, SK8 7GF/).first()).toBeVisible();
+  await expect(page.getByText(/at least 30 days before renewal/)).toBeVisible();
+  await expect(page.getByText(/14-day full-feature trial/)).toBeVisible();
+  await expect(page.getByText(/30 days in total from the original trial start/)).toBeVisible();
+  await expect(page.getByText(/no VAT is charged/i).first()).toBeVisible();
+
+  await page.goto("/dpa");
+  await expect(page.getByRole("heading", { name: "Data Processing Agreement", exact: true })).toBeVisible();
+  await expect(page.getByText(/Article 28 UK GDPR/)).toBeVisible();
+  await expect(page.getByText(/Moonshot AI PTE. LTD./).first()).toBeVisible();
+  await expect(page.getByText(/at least 30 days' advance notice/)).toBeVisible();
 
   await page.goto("/privacy");
-  await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Terms", exact: true }).first()).toBeVisible();
-  await expect(page.getByText("AI-assisted quote and follow-up processing")).toBeVisible();
-  await expect(page.getByText("Payments and PCI posture")).toBeVisible();
-  await expect(page.getByText("My Trade Portal never receives or stores", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Privacy Notice", exact: true })).toBeVisible();
+  await expect(page.getByText(/kieran@mytradeportal.co.uk/)).toBeVisible();
+  await expect(page.getByText(/not used to train, fine-tune or improve/)).toBeVisible();
+  await expect(page.getByText(/6 years from the end of the relevant financial year/)).toBeVisible();
 
-  await page.goto("/fair-use");
-  await expect(page.getByRole("heading", { name: "Fair-use policy" })).toBeVisible();
-  await expect(page.getByText(/around 500 uses of the quote and customer tools/i)).toBeVisible();
-  await expect(page.getByText(/always talk to you before limiting anything/i)).toBeVisible();
-  await expect(page.getByText(/A real person will review your account first/i)).toBeVisible();
+  await page.goto("/subprocessors");
+  await expect(page.getByRole("heading", { name: "Sub-processor Register", exact: true })).toBeVisible();
+  await expect(page.getByText(/The SMS Works Ltd/).first()).toBeVisible();
+  await expect(page.getByText(/Railway Corporation/).first()).toBeVisible();
+  await expect(page.getByText(/at least 30 days' advance notice/)).toBeVisible();
 
   await page.goto("/");
-  await expect(page.locator("#pricing").getByRole("link", { name: "fair-use policy" })).toHaveAttribute(
-    "href",
-    "/fair-use",
-  );
-  await expect(page.locator("footer").getByRole("link", { name: "Fair use" })).toHaveAttribute(
-    "href",
-    "/fair-use",
-  );
+  await expect(page.locator("footer").getByRole("link", { name: "DPA", exact: true })).toHaveAttribute("href", "/dpa");
+  await expect(page.locator("footer").getByRole("link", { name: "Sub-processors", exact: true })).toHaveAttribute("href", "/subprocessors");
+});
+
+test("signup links to every legal document and the sub-processor register", async ({ page }) => {
+  await page.goto("/subscribe");
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await expect(page.getByRole("link", { name: "Terms & Conditions" })).toHaveAttribute("href", "/terms");
+  await expect(page.getByRole("link", { name: "Data Processing Agreement" })).toHaveAttribute("href", "/dpa");
+  await expect(page.getByRole("link", { name: "Privacy Notice" })).toHaveAttribute("href", "/privacy");
+  await expect(page.getByRole("link", { name: "sub-processor register" })).toHaveAttribute("href", "/subprocessors");
 });
 
 test("tenant portal legal routes stay in portal mode", async ({ page }) => {
-  await page.goto("/terms?slug=demo");
-  await expect(page.getByRole("heading", { name: "Terms of Service" })).toBeVisible();
-
-  await page.goto("/privacy?slug=demo");
-  await expect(page.getByRole("heading", { name: "Privacy notice" })).toBeVisible();
+  for (const [path, heading] of [
+    ["/terms", "Terms & Conditions"],
+    ["/privacy", "Privacy Notice"],
+    ["/dpa", "Data Processing Agreement"],
+    ["/subprocessors", "Sub-processor Register"],
+  ]) {
+    await page.goto(`${path}?slug=demo`);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  }
 });
 
-test("unapproved legal drafts are not publicly routable", async ({ page }) => {
-  for (const path of ["/dpa", "/consumer-terms"]) {
+test("legal tables stay within the mobile page viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/dpa", "/privacy", "/subprocessors"]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "That page isn't here" })).toBeVisible();
+    const dimensions = await page.evaluate(() => ({
+      contentWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+    }));
+    expect(dimensions.contentWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
   }
+});
+
+test("unapproved consumer terms are not publicly routable", async ({ page }) => {
+  await page.goto("/consumer-terms");
+  await expect(page.getByRole("heading", { name: "That page isn't here" })).toBeVisible();
 });

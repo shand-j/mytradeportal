@@ -5,6 +5,7 @@ import { usePaddlePrices } from '@/hooks/usePaddlePrices'
 import { PricingTiers } from '@/constants/pricing-tiers'
 import { SUBSCRIBE_URL } from '@/lib/site'
 import { useFeatureFlags } from '@/lib/feature-flags'
+import CompactCostCalculator from '@/components/calculator/CompactCostCalculator'
 
 /** Flat per-business pricing with seat-capped tiers and AI on every plan. */
 export default function Pricing() {
@@ -33,8 +34,8 @@ export default function Pricing() {
   return (
     <section id="pricing" className="border-b-2 border-[var(--ink)]">
       <div className="mx-auto max-w-[1400px] px-5 py-[var(--space-3xl)] md:px-10 md:py-[var(--space-4xl)]">
-        <div className="mb-[var(--space-3xl)] grid gap-[var(--space-lg)] md:grid-cols-12">
-          <div className="md:col-span-7">
+        <div className="mb-[var(--space-3xl)] grid items-start gap-[var(--space-xl)] md:grid-cols-12">
+          <div className="md:col-span-5">
             <h2 className="reveal font-display text-[clamp(2rem,4.4vw,4rem)] leading-[0.98] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
               Every price on the page.
             </h2>
@@ -42,19 +43,16 @@ export default function Pricing() {
               Start with a 14-day free trial. No card is required, and no paid
               subscription starts automatically.
             </p>
-          </div>
-
-          <div className="reveal self-end md:col-span-4 md:col-start-9" style={{ ['--i' as string]: 2 }}>
             <div
               role="group"
               aria-label="Billing frequency"
-              className="flex w-fit border-[1.5px] border-[var(--ink)]"
+              className="mt-[var(--space-lg)] flex w-fit border-[1.5px] border-[var(--ink)]"
             >
               <button
                 type="button"
                 aria-pressed={frequency === 'month'}
                 onClick={() => setFrequency('month')}
-                className={`px-5 py-2.5 font-display text-[12px] font-bold uppercase tracking-[0.12em] transition-colors duration-[length:var(--dur-micro)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`min-h-11 px-5 py-2.5 font-display text-[12px] font-bold uppercase tracking-[0.12em] transition-colors duration-[length:var(--dur-micro)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   frequency === 'month'
                     ? 'bg-[var(--ink)] text-[var(--paper)]'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -66,7 +64,7 @@ export default function Pricing() {
                 type="button"
                 aria-pressed={frequency === 'year'}
                 onClick={() => setFrequency('year')}
-                className={`px-5 py-2.5 font-display text-[12px] font-bold uppercase tracking-[0.12em] transition-colors duration-[length:var(--dur-micro)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`min-h-11 px-5 py-2.5 font-display text-[12px] font-bold uppercase tracking-[0.12em] transition-colors duration-[length:var(--dur-micro)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   frequency === 'year'
                     ? 'bg-[var(--ink)] text-[var(--paper)]'
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
@@ -75,6 +73,10 @@ export default function Pricing() {
                 Yearly
               </button>
             </div>
+          </div>
+
+          <div className="md:col-span-7">
+            <CompactCostCalculator placement="pricing" />
           </div>
         </div>
 
@@ -116,7 +118,7 @@ export default function Pricing() {
                         {shown}
                       </span>
                       <span className={`pb-1.5 text-[13px] font-medium ${tier.featured ? 'text-[var(--paper-on-dark-muted)]' : 'text-[var(--muted)]'}`}>
-                        /{frequency === 'year' ? 'yr' : 'mo'} · ex VAT
+                        /{frequency === 'year' ? 'yr' : 'mo'} · no VAT charged
                       </span>
                     </>
                   )}

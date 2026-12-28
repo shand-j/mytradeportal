@@ -349,7 +349,7 @@ function SignupView({
         Create your business account on the web. Your 14-day trial starts immediately, with no card required. Review subscription plans next, then download the app.
       </p>
       <p className="mt-[var(--space-sm)] border-2 border-[var(--rule)] bg-[var(--paper-2)] p-3 text-[13px] text-[var(--muted)]">
-        Selected plan: <strong>{plan.name}</strong>, {interval === 'year' ? plan.fallbackPrice.year : plan.fallbackPrice.month} per {interval === 'year' ? 'year' : 'month'}, ex VAT. You can review every plan after signup.
+        Selected plan: <strong>{plan.name}</strong>, {interval === 'year' ? plan.fallbackPrice.year : plan.fallbackPrice.month} per {interval === 'year' ? 'year' : 'month'}, no VAT charged. You can review every plan after signup.
       </p>
 
       <form onSubmit={onSubmit} className="mt-[var(--space-lg)] space-y-[var(--space-md)]">
@@ -424,10 +424,14 @@ function SignupView({
           />
           <span>
             I confirm I am subscribing on behalf of a business (sole trader, partnership, or company) and agree to the{' '}
-            <Link to="/terms" className="link-arrow">Terms & Conditions</Link>, Data Processing Agreement, and{' '}
+            <Link to="/terms" className="link-arrow">Terms & Conditions</Link>,{' '}
+            <Link to="/dpa" className="link-arrow">Data Processing Agreement</Link>, and{' '}
             <Link to="/privacy" className="link-arrow">Privacy Notice</Link>.
           </span>
         </label>
+        <p className="text-[12px] leading-relaxed text-[var(--muted)]">
+          See the <Link to="/subprocessors" className="link-arrow">sub-processor register</Link> for the providers that process service data and the change-notice terms.
+        </p>
 
         {error && (
           <div role="alert" className="border-2 border-[var(--accent-dark)] bg-[var(--accent)]/15 p-3.5 text-[13.5px] leading-relaxed">
@@ -778,7 +782,7 @@ function PlansView({
                     <span
                       className={`pb-1.5 text-[13px] font-medium ${featured ? 'text-[var(--paper-on-dark-muted)]' : 'text-[var(--muted)]'}`}
                     >
-                      per business /{interval === 'year' ? 'yr' : 'mo'} · ex VAT
+                      per business /{interval === 'year' ? 'yr' : 'mo'} · no VAT charged
                     </span>
                   </p>
                   <p
@@ -832,7 +836,7 @@ function PlansView({
           <p className="mt-[var(--space-md)] text-[12.5px] leading-[1.7] text-[var(--muted)]">
             Every plan starts with a {plans[0]?.trial_days ?? 14}-day free trial — full features,
             no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days
-            in total. No paid subscription starts automatically. Prices are per business, ex VAT.
+            in total. No paid subscription starts automatically. Prices are per business, no VAT charged.
             Payment is handled securely by Paddle. AI is unmetered on every plan, subject to a
             generous{' '}
             <Link to="/fair-use" className="link-arrow">

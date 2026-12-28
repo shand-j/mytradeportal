@@ -2,12 +2,12 @@ const STEPS = [
   {
     n: '1.0',
     title: 'Create account',
-    body: 'Create your account and choose your plan in the app. When paid billing is enabled, complete the subscription securely on our website.',
+    body: 'Create your account on the web or in the app. Your 14-day trial starts immediately, with no card required.',
   },
   {
     n: '2.0',
     title: 'Onboard your business',
-    body: 'Guided setup: your details, logo, brand colour, services and qualifications. Plan for about 15 minutes overall.',
+    body: 'Guided setup: add your details, logo, brand colour, services and qualifications one step at a time.',
   },
   {
     n: '3.0',
@@ -22,7 +22,7 @@ export default function HowItWorks() {
       <div className="mx-auto max-w-[1400px] px-5 py-[var(--space-3xl)] md:px-10 md:py-[var(--space-4xl)]">
         <div className="mb-[var(--space-3xl)] grid gap-[var(--space-lg)] md:grid-cols-12">
           <h2 className="reveal font-display text-[clamp(2rem,4.4vw,4rem)] leading-[0.98] font-extrabold tracking-[-0.02em] text-[var(--ink)] md:col-span-7">
-            Plan for about 15 minutes.
+            Set up your business, step by step.
           </h2>
           <p className="reveal max-w-[38ch] self-end text-[15.5px] leading-[1.75] text-[var(--muted)] md:col-span-4 md:col-start-9" style={{ ['--i' as string]: 1 }}>
             No coding. No developer accounts. Create your account,
