@@ -1,66 +1,82 @@
 # App Store Connect metadata
 
-Fill in all `[OWNER: ...]` placeholders before copying into App Store Connect.
+Fill remaining `[OWNER: ...]` fields before submission. Legal URLs and public copy were verified in production after PR #531 on 28 December 2026.
 
 ## App Information
 
 | Field | Value |
 |-------|-------|
 | Name | My Trade Portal |
-| Subtitle | [OWNER: e.g. Quotes, jobs & invoices for trades] |
+| Subtitle | AI Quotes, Jobs & Invoices |
 | Category | Business |
 | Secondary Category | Productivity |
-| Content Rights | [OWNER: confirm all screenshots/content rights] |
+| Content Rights | [OWNER: confirm all screenshots/content rights and asset/font/device-frame licences] |
 
 ## Pricing and Availability
 
 | Field | Value |
 |-------|-------|
 | Price | Free app with in-app subscriptions |
-| Small Business Program | [OWNER: confirm enrolled] |
-| Territories | [OWNER: initial launch territory, e.g. UK only] |
+| Apple account conversion | Individual-to-organisation request submitted for My Trade Portal Limited; awaiting Apple |
+| Small Business Program | [OWNER: enrol after conversion/agreements and record approval/effective date] |
+| Territories | [OWNER: choose UK-only or complete EU DSA trader verification before enabling EU storefronts] |
 
 ## App Review Information
 
 | Field | Value |
 |-------|-------|
 | Sign-in required? | Yes |
-| Demo account | See reviewer-accounts.md |
-| Contact information | [OWNER: name, phone, email] |
-| Notes | See review-notes.md |
+| Demo account | See `reviewer-accounts.md`; real credentials remain unconfigured |
+| Contact information | John Shand · compliance@mytradeportal.co.uk · [OWNER: monitored phone if required] |
+| Notes | See `review-notes.md` |
 
 ## App Store Screenshots
 
-| Device set | Required | Status |
-|------------|----------|--------|
-| iPhone 6.7" Display | 3-10 | [OWNER: attach or link] |
-| iPhone 6.5" Display | 3-10 | [OWNER: attach or link] |
-| iPad Pro 6th Gen 12.9" | Optional | [OWNER: attach or link] |
-| iPad Pro 2nd Gen 12.9" | Optional | [OWNER: attach or link] |
+Use `screenshot-inventory.md` as the required shot list, capture manifest and acceptance gate. Current-release captures are missing.
+
+| Device class | Current Apple target | Required scene set | Status |
+|------------|----------------------|--------------------|--------|
+| iPhone with Dynamic Island, medium | 1206 × 2622 px portrait from the paired iPhone 17 Pro; 1179 × 2556 px also accepted | Eight scenes in `screenshot-inventory.md` | [OWNER/QA: capture and upload] |
+| iPad 13-inch while `supportsTablet: true` | 2064 × 2752 px portrait; 2048 × 2732 px also accepted | Same eight scenes | [OWNER/QA: capture and upload, or deliberately disable iPad and rebuild] |
+
+Apple allows one to ten PNG/JPEG screenshots per required device size and prohibits alpha/transparency. Historical 787 × 1635 mockups and September 2026 `docs/screenshots/` captures are not submission evidence.
 
 ## App Description (max 4,000 chars)
 
-[OWNER: paste final App Store description here]
+```text
+My Trade Portal helps UK electricians manage enquiries, quotes, jobs, customers and invoices from one iPhone app.
+
+Create AI-assisted, guide-priced quote drafts from a job description, then review and edit every line before sending. Add selected photos, manage customer messages, schedule work, and give customers a branded portal for quotes, bookings and invoices.
+
+Features include:
+• Customer enquiries and AI-assisted quote drafting
+• Editable quotes, VAT and optional job-summary line styles
+• Jobs, appointments and calendar sharing
+• Branded customer portal and six-digit business code
+• Invoices, bank-transfer details and optional Stripe card payments
+• Staff invites, assignment and business branding
+
+AI output can contain mistakes and is provided as a drafting aid. You remain responsible for pricing, technical decisions, testing and certification.
+
+A My Trade Portal business subscription is required after any applicable free trial. Subscription options and terms are shown before purchase. Customer card payments for electrical work are processed separately through the electrician’s Stripe account.
+```
 
 ## Keywords (max 100 chars)
 
-[OWNER: comma-separated keywords, e.g. electrician, quote, invoice, job, trade]
+```text
+electrician,quotes,invoices,jobs,CRM,schedule,estimates,AI,contractor,UK
+```
 
-## Support URL
+## Public URLs
 
-https://www.mytradeportal.co.uk/help
-
-## Marketing URL
-
-https://www.mytradeportal.co.uk
-
-## Privacy Policy URL
-
-https://www.mytradeportal.co.uk/privacy
-
-## Terms of Use URL (EULA)
-
-https://www.mytradeportal.co.uk/terms
+| Field | Value | Production status |
+|-------|-------|-------------------|
+| Support URL | https://www.mytradeportal.co.uk/help | Live; mailbox evidence remains #529 |
+| Marketing URL | https://www.mytradeportal.co.uk | Live |
+| Privacy Policy URL | https://www.mytradeportal.co.uk/privacy | Published and browser-verified 28 Dec 2026 |
+| Terms of Use URL (EULA) | https://www.mytradeportal.co.uk/terms | Published and browser-verified 28 Dec 2026 |
+| Data Processing Agreement | https://www.mytradeportal.co.uk/dpa | Published and browser-verified 28 Dec 2026 |
+| Sub-processor register | https://www.mytradeportal.co.uk/subprocessors | Published and browser-verified 28 Dec 2026 |
 
 ## App Privacy Details
 
@@ -72,6 +88,6 @@ https://www.mytradeportal.co.uk/terms
 | Usage Data | Product analytics | Yes | No |
 | Diagnostics | Crash reporting | No | No |
 
-Note: Location is not requested in the current build. Photo library access is used, not camera.
+Location is not requested in the current build. Photo library access is used, not camera.
 
-[OWNER: reconcile with final App Store Connect privacy questionnaire]
+[OWNER: reconcile with the final release IPA, merged Info.plist, SDK privacy report and App Store Connect privacy questionnaire]

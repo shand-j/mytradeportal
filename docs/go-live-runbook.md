@@ -41,6 +41,8 @@ not authorise a release or replace live/device evidence.
   the lead is flagged **Requires callback** with AI-suggested call questions
   for the electrician, captured details, and a tap-to-call button.
 - **Admin** (`services/admin`) — Django back-office.
+- **Approved legal surfaces** — `/terms`, `/privacy`, `/dpa` and `/subprocessors` are live after PR #531; company/contact details and signup/footer links are included. Tenant-portal legal verification still requires a valid review tenant.
+- **Price comparison** — the web hero rotates between the AI demo and a compact calculator, with another compact calculator beside pricing and the full sourced comparison below.
 
 Deliberately NOT in this release (follow-up scope): voice-to-quote, voice-to-EICR,
 OCERP/BoQ (endpoints return 501), dashboard voice analytics, demand
@@ -76,6 +78,11 @@ forecasting. No UI path leads to any of these.
 | `PLATFORM_STAFF_EMAILS` | comma-separated founder/ops emails allowed to read cross-tenant AI and beta analytics; empty denies everyone | api |
 | `POSTHOG_API_KEY` / `POSTHOG_HOST` | optional server-side mirror; product analytics work without a client SDK or key | api |
 | `VITE_APP_VERSION` | optional release/version string attached to browser events | web, landing |
+
+Current AI provider gate: production's OpenAI credential expired on 28 December
+2026 and blocked both embeddings and public demo generation. Rotation and live
+verification are tracked in #532. Do not mark AI demo/quote acceptance complete
+until the replacement credential is applied and a synthetic generation succeeds.
 
 `settings.validate_production()` fails the API boot fast if dev secrets or
 wildcard CORS survive — if the API won't boot, check its logs first.
