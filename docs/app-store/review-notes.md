@@ -43,4 +43,4 @@ My Trade Portal Limited, company no. 17146051, registered office 3 Newhaven Clos
 
 ## Contact
 
-For questions during review, contact [OWNER: support email].
+For questions during review, contact compliance@mytradeportal.co.uk. Support is monitored Monday to Saturday, 08:00–17:00 UK time. Mailbox completion evidence is tracked in #529.

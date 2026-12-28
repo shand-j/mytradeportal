@@ -8,6 +8,17 @@
 - Original static result: **NOT READY / E2E NOT RUN**. At audited base `647a36c`, there was no IAP implementation or in-app deletion UI, no trial-expiry email path, and no implemented certificate/deposit journey to review. Owner-only fields remain **BLOCKED** below. See the appended independent verification for the current local E2E result and later head.
 - Preservation: sanitized copy of `/tmp/qa-launch-report.md`; local account credentials and the local customer identifier were intentionally removed. Independent verification results are appended below.
 
+## Post-audit release updates — 28 December 2026
+
+These updates supersede the status of resolved findings without changing the historical evidence below:
+
+- PR #531 published the approved Terms, DPA, Privacy Notice and sub-processor register in production. Production deployment/readiness and nine public browser checks passed. Tenant-portal legal rendering still needs a valid review/demo tenant fixture.
+- Certificates, deposits/partial payments and offline mode are excluded from launch. Trial terms are final: 14 days standard, extending to 30 days in total after three AI-drafted quotes are generated and sent.
+- The current rotating hero includes an interactive price comparison and a compact pricing calculator. Legal/ASA approval of comparison claims remains separate under #479.
+- Production AI demo verification is blocked by an expired OpenAI credential under #532 until rotation and live verification complete.
+- The current required screenshot list, Apple dimensions, existing-asset disposition and evidence manifest are in `docs/app-store/screenshot-inventory.md`.
+- Human decisions and manual release actions are consolidated in #528.
+
 ## Reviewer Demo Accounts
 
 ### Required reviewer estate specification

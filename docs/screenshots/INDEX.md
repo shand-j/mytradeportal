@@ -1,4 +1,6 @@
-# Screenshot index — go-live visual record
+# Screenshot index — historical visual record
+
+This September 2026 set is retained for QA history. It is not the current App Store submission set and includes screens and scope that have since changed. The required current-release capture list is `docs/app-store/screenshot-inventory.md`.
 
 Captured 2026-09-01 against the local seeded demo estate (tenant `sparks`,
 Sparks & Sons Electrical) with `scripts/capture-screenshots.mjs`:
