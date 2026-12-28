@@ -9,7 +9,7 @@
 ## Part A — Terms & Conditions
 
 My Trade Portal is a business tool for electrical businesses. These terms are the contract between
-[provider legal name] (“we”, “us”) and the business subscribing to the service (“you”).
+My Trade Portal Limited (“we”, “us”) and the business subscribing to the service (“you”).
 
 ### Read this first — the five things that matter most
 
@@ -21,7 +21,7 @@ My Trade Portal is a business tool for electrical businesses. These terms are th
 
 ### 1. About these terms
 
-**1.1 Who we are.** We are [provider legal name], a company registered in England and Wales (company no. [●]), registered office [address]. Contact us at [support email].
+**1.1 Who we are.** We are My Trade Portal Limited, a company registered in England and Wales (company no. 17146051), registered office [address]. Contact us at [support email].
 
 **1.2 Business customers only.** The service is offered strictly to customers acting in the course of a trade, business or profession. At checkout you must tick an unticked box confirming: “I confirm I am subscribing on behalf of a business (sole trader, partnership, or company) and agree to the Terms & Conditions and Data Processing Agreement.” Because this is a business contract, statutory consumer cooling-off rights and consumer subscription regimes do not apply. If you are subscribing as a consumer, do not subscribe — contact us instead.
 
@@ -263,13 +263,13 @@ The live list at [sub-processor page URL] is authoritative. The position at the 
 
 ## Part B — Privacy Notice
 
-This notice explains how [provider legal name] (“we”) handles personal data when we act as controller — mainly data about sole traders, partners and account users. Sole traders and partners are identifiable individuals, so UK GDPR protects their data even though the service is for businesses.
+This notice explains how My Trade Portal Limited (“we”) handles personal data when we act as controller — mainly data about sole traders, partners and account users. Sole traders and partners are identifiable individuals, so UK GDPR protects their data even though the service is for businesses.
 
 > **Homeowner data is different.** For homeowner and job data that an electrician puts into My Trade Portal, the electrician is the controller and we act only as their processor under Schedule 1. Homeowners should contact their electrician about that data; we will pass requests on where we can identify the electrician.
 
 ### 1. Who we are
 
-[Provider legal name], company no. [●], registered office [address]. Privacy contact: [privacy email]. [State whether a data protection officer is appointed; if not, name the privacy contact.]
+My Trade Portal Limited, company no. 17146051, registered office [address]. Privacy contact: [privacy email]. [State whether a data protection officer is appointed; if not, name the privacy contact.]
 
 ### 2. What we collect, why, and our lawful basis
 

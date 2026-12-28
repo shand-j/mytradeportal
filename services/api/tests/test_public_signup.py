@@ -55,7 +55,7 @@ async def test_public_signup_creates_trial_session_acceptance_and_welcome_email(
     assert acceptance["plan_key"] == "pro"
     assert acceptance["price_gbp"] == 59
     assert acceptance["terms_accepted"] is True
-    assert acceptance["vat_treatment"] == "ex_vat"
+    assert acceptance["vat_treatment"] == "not_vat_registered"
     assert acceptance["user_id"] == body["user"]["id"]
 
     subscription = await db.scalar(select(Subscription).where(Subscription.tenant_id == tenant.id))

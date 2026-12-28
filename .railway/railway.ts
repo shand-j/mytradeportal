@@ -255,6 +255,13 @@ export default defineRailway(() => {
       // /reset-password page (NOT the back office).
       PASSWORD_RESET_BASE_URL: "https://www.mytradeportal.co.uk",
       APP_STORE_URL: "https://apps.apple.com/gb/app/id6809771299",
+      APP_STORE_BUNDLE_ID: "com.mytradeportal.mobile",
+      // Empty accepts both Sandbox and Production signed notifications during
+      // sandbox acceptance and after launch.
+      APP_STORE_ENVIRONMENT: "",
+      APP_STORE_ROOT_CA_PEM: preserve(),
+      APP_STORE_NOTIFICATION_PUBLIC_KEY: preserve(),
+      APP_STORE_PRODUCT_PLAN_MAP: preserve(),
       // JWT lifetime for staff + customer sessions: 90 days (129600 min).
       AUTH_ACCESS_TOKEN_EXPIRE_MINUTES: "129600",
       // Public browser origins: the Django admin and the marketing landing

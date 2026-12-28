@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiInvoice, ApiInvoiceLineItem, UpdateInvoiceInput } from "../../api/invoices";
 import { Button } from "../../components/ui/Button";
 import { Header } from "../../components/ui/Header";
+import { HomeownerMessagingNotice } from "../../components/ui/HomeownerMessagingNotice";
 import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
 import { Screen } from "../../components/ui/Screen";
@@ -574,6 +575,7 @@ export function InvoiceDetailScreen({
           </>
         ) : (
           <>
+            {!isPaid && <HomeownerMessagingNotice />}
             {isPaid && (
               <>
                 <Button

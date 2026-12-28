@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
 import { AiProcessingNotice } from "../../components/ui/AiProcessingNotice";
+import { HomeownerMessagingNotice } from "../../components/ui/HomeownerMessagingNotice";
 import { Header } from "../../components/ui/Header";
 import { Icon } from "../../components/ui/Icon";
 import { IconButton } from "../../components/ui/IconButton";
@@ -659,6 +660,17 @@ export function QuoteEditScreen({
           </View>
         )}
 
+        {(seedQuote?.aiGenerated || items.some((item) => item.aiGenerated)) && (
+          <View
+            testID="electrical-draft-warning"
+            className="rounded-xl border border-warning-200 bg-amber-50 p-3"
+          >
+            <Text variant="caption" color="warning" weight="semibold">
+              Draft quoting aid only — verify all BS 7671, Part P, sizing, and pricing details on site before ordering or installing.
+            </Text>
+          </View>
+        )}
+
         {items.map((item, index) => (
           <View key={item.id} className="rounded-2xl border border-slate-200 bg-white p-3 gap-2">
             <View className="flex-row items-center justify-between">
@@ -925,6 +937,8 @@ export function QuoteEditScreen({
             </>
           )}
         </View>
+
+        {showSendPrimary && <HomeownerMessagingNotice />}
 
         {(hasPrimaryAction || showMoreToggle) && (
           <View className="flex-row gap-2">

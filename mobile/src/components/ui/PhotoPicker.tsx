@@ -102,6 +102,9 @@ export function PhotoPicker({ photos, onChange, maxPhotos = 5, testID }: PhotoPi
           </Text>
         </View>
       </Pressable>
+      <Text variant="caption" color="secondary">
+        Avoid capturing faces, personal documents, or sensitive household items. Crop photos to the work area where you can.
+      </Text>
       {error && (
         <Text variant="caption" style={{ color: "#DC2626" }}>
           {error}

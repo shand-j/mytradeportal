@@ -753,7 +753,7 @@ test.describe.serial("G — Fresh business signup", () => {
     await page.getByPlaceholder("you@business.com").fill(email);
     await page.getByPlaceholder("07700 123 456").fill("07700 900778");
     await page.getByPlaceholder("At least 8 characters").fill("E2E-Resume-1");
-    await tapText(page, "I accept the Terms of Service");
+    await tap(page, "account-terms-checkbox");
     await tapText(page, "Continue");
     await waitText(page, "Business identity");
 
@@ -799,7 +799,7 @@ test.describe.serial("G — Fresh business signup", () => {
     await page.getByPlaceholder("you@business.com").fill(email);
     await page.getByPlaceholder("07700 123 456").fill("07700 900777");
     await page.getByPlaceholder("At least 8 characters").fill("E2E-Signup-1");
-    await tapText(page, "I accept the Terms of Service");
+    await tap(page, "account-terms-checkbox");
     await tapText(page, "Continue");
 
     // Business identity — only the trading name is required.
