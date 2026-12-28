@@ -1,49 +1,58 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-const tourImages = '[data-tour-parallax][data-speed="0.025"]'
-const tourCopy = '[data-tour-parallax][data-speed="-0.012"]'
+async function centreTourStop(page: Page, index: number) {
+  await page.locator(`[data-tour-stop="${index}"]`).evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    window.scrollTo(0, rect.top + window.scrollY + rect.height / 2 - window.innerHeight / 2)
+  })
+}
 
-test('tour images move with desktop scrolling without moving beyond their clamp', async ({ page }) => {
+test('desktop tour keeps one phone frame in view and transitions screens with the descriptions', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/')
+  await page.goto('/#features')
 
-  const firstImage = page.locator(tourImages).first()
-  await firstImage.scrollIntoViewIfNeeded()
-  await expect(firstImage).toBeVisible()
-  const before = await firstImage.evaluate((element) => (element as HTMLElement).style.transform)
+  const phone = page.locator('[data-tour-phone]')
+  await expect(phone).toBeVisible()
+  await centreTourStop(page, 1)
+  await expect(page.locator('[data-tour-stop="1"]')).toHaveAttribute('data-active', 'true')
+  await expect(page.locator('[data-tour-image="1"]')).toHaveCSS('opacity', '1')
+  await expect.poll(async () => Math.round((await phone.boundingBox())?.y ?? 0)).toBe(96)
+  const initialPhoneBox = await phone.boundingBox()
 
-  await page.locator(tourImages).nth(2).scrollIntoViewIfNeeded()
-  await expect.poll(() => firstImage.evaluate((element) => (element as HTMLElement).style.transform)).not.toBe(before)
+  await centreTourStop(page, 3)
+  await expect(page.locator('[data-tour-stop="3"]')).toHaveAttribute('data-active', 'true')
+  await expect(page.locator('[data-tour-image="3"]')).toHaveCSS('opacity', '1')
+  await expect(page.locator('[data-tour-image="1"]')).toHaveCSS('opacity', '0')
+  await expect(phone.getByText('Tour 04 / 06', { exact: true })).toBeVisible()
 
-  const offset = await firstImage.evaluate((element) => (
-    new DOMMatrixReadOnly(getComputedStyle(element).transform).m42
-  ))
-  expect(Number.isFinite(offset)).toBe(true)
-  expect(Math.abs(offset)).toBeLessThanOrEqual(28)
+  const scrolledPhoneBox = await phone.boundingBox()
+  expect(initialPhoneBox).not.toBeNull()
+  expect(scrolledPhoneBox).not.toBeNull()
+  expect(Math.abs((initialPhoneBox?.y ?? 0) - (scrolledPhoneBox?.y ?? 0))).toBeLessThanOrEqual(1)
+
+  await page.getByRole('button', { name: 'Show tour 5: Every lead in one place' }).click()
+  await expect(page.locator('[data-tour-stop="4"]')).toHaveAttribute('data-active', 'true')
+  await expect(page.locator('[data-tour-image="4"]')).toHaveCSS('opacity', '1')
 })
 
-test('reduced motion keeps the tour static', async ({ page }) => {
+test('reduced motion uses immediate screen changes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/#features')
-  const elements = page.locator('[data-tour-parallax]')
-  await expect(elements.first()).toBeVisible()
 
-  await page.locator(tourImages).nth(2).scrollIntoViewIfNeeded()
-  const transforms = await elements.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).style.transform))
-  expect(transforms.every((transform) => transform === '')).toBe(true)
+  await centreTourStop(page, 1)
+  const image = page.locator('[data-tour-image="1"]')
+  await expect(image).toHaveCSS('opacity', '1')
+  expect(await image.evaluate((element) => getComputedStyle(element).transitionProperty)).toBe('none')
 })
 
-test('mobile tour uses restrained image movement and static copy without overflow', async ({ page }) => {
+test('mobile tour uses a stacked layout without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/#features')
 
-  const firstImage = page.locator(tourImages).first()
-  await expect(firstImage).toBeVisible()
-  await expect.poll(() => firstImage.evaluate((element) => (element as HTMLElement).style.transform)).not.toBe('')
-  const copyTransforms = await page.locator(tourCopy).evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).style.transform))
-  expect(copyTransforms.every((transform) => transform === '')).toBe(true)
+  await expect(page.locator('[data-tour-scroller]')).toBeHidden()
+  await expect(page.locator('[data-tour-mobile]')).toBeVisible()
+  await expect(page.locator('[data-tour-mobile] img')).toHaveCount(6)
 
   const dimensions = await page.evaluate(() => ({
     contentWidth: document.documentElement.scrollWidth,

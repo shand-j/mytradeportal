@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { useTourParallax } from '@/hooks/useTourParallax'
+import { useTourScroller } from '@/hooks/useTourScroller'
 
 const STOPS = [
   {
@@ -42,7 +42,13 @@ const STOPS = [
 
 export default function Showcase() {
   const root = useRef<HTMLElement>(null)
-  useTourParallax(root)
+  const activeStop = useTourScroller(root)
+
+  const selectStop = (index: number) => {
+    const stop = root.current?.querySelector(`[data-tour-stop="${index}"]`)
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    stop?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' })
+  }
 
   return (
     <section ref={root} id="features" className="border-b-2 border-[var(--ink)]">
@@ -56,60 +62,104 @@ export default function Showcase() {
           </p>
         </div>
 
-        <ol className="flex flex-col gap-[var(--space-3xl)] md:gap-[var(--space-4xl)]">
-          {STOPS.map((s, i) => {
-            const flip = i % 2 === 1
-            return (
+        <div data-tour-scroller className="hidden md:grid md:grid-cols-12 md:gap-[var(--space-2xl)]">
+          <div className="self-stretch md:col-span-5">
+            <div data-tour-phone className="sticky top-24 flex flex-col items-center justify-center gap-4">
+              <div className="relative aspect-[787/1635] h-[min(72vh,740px)] w-auto max-w-full overflow-hidden border border-[var(--rule)] bg-[var(--paper-2)]">
+                {STOPS.map((stop, index) => (
+                  <img
+                    key={stop.img}
+                    data-tour-image={index}
+                    src={stop.img}
+                    alt={stop.alt}
+                    width={787}
+                    height={1635}
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    aria-hidden={activeStop !== index}
+                    className={`absolute inset-0 block h-full w-full object-contain motion-safe:transition-opacity motion-safe:duration-500 motion-reduce:transition-none ${
+                      activeStop === index ? 'opacity-100' : 'opacity-0'
+                    }`}
+                    draggable={false}
+                  />
+                ))}
+              </div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--muted)]" aria-live="polite">
+                Tour {String(activeStop + 1).padStart(2, '0')} / {String(STOPS.length).padStart(2, '0')}
+              </p>
+              <div className="flex justify-center" role="group" aria-label="Choose tour screen">
+                {STOPS.map((stop, index) => (
+                  <button
+                    key={stop.img}
+                    type="button"
+                    aria-label={`Show tour ${index + 1}: ${stop.title}`}
+                    aria-pressed={activeStop === index}
+                    onClick={() => selectStop(index)}
+                    className="flex h-11 w-9 items-center justify-center"
+                  >
+                    <span className={`h-1.5 w-5 ${activeStop === index ? 'bg-[var(--accent)]' : 'bg-[var(--rule)]'}`} aria-hidden />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <ol className="md:col-span-6 md:col-start-7">
+            {STOPS.map((stop, index) => (
               <li
-                key={s.img}
-                className="grid items-center gap-[var(--space-lg)] md:grid-cols-12 md:gap-[var(--space-2xl)]"
+                key={stop.img}
+                data-tour-stop={index}
+                data-active={activeStop === index}
+                aria-current={activeStop === index ? 'step' : undefined}
+                className="flex min-h-[72vh] items-center"
               >
-                <figure className={`reveal md:col-span-5 ${flip ? 'md:order-2 md:col-start-8' : ''}`} style={{ ['--i' as string]: 0 }}>
-                  <div
-                    data-tour-parallax
-                    data-speed="0.025"
-                    data-limit="28"
-                    data-mobile-speed="0.008"
-                    data-mobile-limit="8"
-                    className="border border-[var(--rule)] bg-[var(--paper-2)] p-3 md:p-5"
-                  >
-                    <div className="mx-auto aspect-[1444/3000] w-full max-w-[340px]">
-                      <img
-                        src={s.img}
-                        alt={s.alt}
-                        width={787}
-                        height={1635}
-                        loading={i === 0 ? 'eager' : 'lazy'}
-                        decoding="async"
-                        className="block h-full w-full object-cover"
-                        draggable={false}
-                      />
-                    </div>
-                  </div>
-                  <figcaption className="mt-[var(--space-sm)] flex items-center gap-[var(--space-xs)] font-mono text-[11px] tracking-[0.08em] text-[var(--muted)] uppercase">
-                    <span className="inline-block h-2 w-2 bg-[var(--accent)]" aria-hidden />
-                    Tour {String(i + 1).padStart(2, '0')} / {String(STOPS.length).padStart(2, '0')}
-                  </figcaption>
-                </figure>
-                <div className={`reveal md:col-span-5 ${flip ? 'md:order-1 md:col-start-1' : 'md:col-start-7'}`} style={{ ['--i' as string]: 1 }}>
-                  <div
-                    data-tour-parallax
-                    data-speed="-0.012"
-                    data-limit="12"
-                    data-mobile-speed="0"
-                    data-mobile-limit="0"
-                  >
-                    <h3 className="font-display text-[clamp(1.4rem,2.2vw,2rem)] leading-[1.05] font-bold tracking-[-0.015em] text-[var(--ink)]">
-                      {s.title}
-                    </h3>
-                    <p className="mt-[var(--space-sm)] max-w-[42ch] text-[15px] leading-[1.75] text-[var(--muted)]">
-                      {s.body}
-                    </p>
-                  </div>
+                <div className={`border-l-2 pl-6 motion-safe:transition-colors ${
+                  activeStop === index ? 'border-[var(--accent)]' : 'border-transparent'
+                }`}>
+                  <p className="spec-label mb-4 text-[var(--muted)]">
+                    {String(index + 1).padStart(2, '0')} / {String(STOPS.length).padStart(2, '0')}
+                  </p>
+                  <h3 className="font-display text-[clamp(1.8rem,3vw,3rem)] leading-[1.02] font-bold tracking-[-0.015em] text-[var(--ink)]">
+                    {stop.title}
+                  </h3>
+                  <p className="mt-[var(--space-md)] max-w-[42ch] text-[16px] leading-[1.75] text-[var(--muted)]">
+                    {stop.body}
+                  </p>
                 </div>
               </li>
-            )
-          })}
+            ))}
+          </ol>
+        </div>
+
+        <ol data-tour-mobile className="flex flex-col gap-[var(--space-3xl)] md:hidden">
+          {STOPS.map((stop, index) => (
+            <li key={stop.img}>
+              <figure>
+                <div className="border border-[var(--rule)] bg-[var(--paper-2)] p-3">
+                  <img
+                    src={stop.img}
+                    alt={stop.alt}
+                    width={787}
+                    height={1635}
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    className="mx-auto block h-auto w-full max-w-[340px]"
+                    draggable={false}
+                  />
+                </div>
+                <figcaption className="mt-[var(--space-sm)] flex items-center gap-[var(--space-xs)] font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--muted)]">
+                  <span className="inline-block h-2 w-2 bg-[var(--accent)]" aria-hidden />
+                  Tour {String(index + 1).padStart(2, '0')} / {String(STOPS.length).padStart(2, '0')}
+                </figcaption>
+              </figure>
+              <h3 className="mt-5 font-display text-[1.6rem] leading-[1.05] font-bold tracking-[-0.015em] text-[var(--ink)]">
+                {stop.title}
+              </h3>
+              <p className="mt-[var(--space-sm)] text-[15px] leading-[1.75] text-[var(--muted)]">
+                {stop.body}
+              </p>
+            </li>
+          ))}
         </ol>
       </div>
     </section>
