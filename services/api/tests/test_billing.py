@@ -944,6 +944,7 @@ async def test_cancel_at_period_end_schedules_and_mirrors(
     with (
         patch("app.routers.billing.schedule_subscription_cancellation", new=fake),
         patch("app.routers.billing._upsert_subscription", new=fake_upsert),
+        patch("app.routers.billing.paddle_billing_enabled", new=AsyncMock(return_value=False)),
     ):
         response = await admin_client.post("/billing/cancel-at-period-end")
 

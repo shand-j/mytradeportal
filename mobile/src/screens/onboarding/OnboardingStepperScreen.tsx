@@ -73,6 +73,7 @@ function buildRegisterInput(data: Record<string, unknown>): RegisterBusinessInpu
     password,
     phone: account.phone as string | undefined,
     role: account.role as string | undefined,
+    termsAccepted: account.termsAccepted === true,
     tradingName: (identity.tradingName as string | undefined) ?? "My Electrical Business",
     address: (address.address as string | undefined) ?? undefined,
     postcode: (address.postcode as string | undefined) ?? undefined,

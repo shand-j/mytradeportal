@@ -508,9 +508,11 @@ async def cancel_at_period_end(
     current_user: CurrentUserDep,
     db: DbDep,
 ) -> SubscriptionRead:
-    """Schedule cancellation at the end of the current Paddle billing period."""
-    if not await paddle_billing_enabled():
-        raise _paddle_disabled_error()
+    """Schedule cancellation at the end of the current Paddle billing period.
+
+    Cancellation remains available for existing subscriptions even while new
+    Paddle checkouts are disabled.
+    """
     if current_user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -3,7 +3,8 @@
 ``GET /export/my-data`` returns a streaming JSON snapshot of everything the
 authenticated tenant owns: business profile/settings, contacts, customer
 accounts, quotes (with line items), jobs, invoices (with line items), and
-communication history.
+communication history. ``GET /export/my-data/csv`` returns a ZIP containing
+CSV files for contacts, quotes, jobs, invoices and their line items.
 
 Isolation is enforced at two layers like every other staff endpoint: the
 ``TenantDep`` dependency pins the PostgreSQL RLS session GUC to the caller's
@@ -30,8 +31,11 @@ Secrets are never exported: password hashes, magic-link tokens, Paddle
 checkout ids and similar credentials are deliberately excluded.
 """
 
+import csv
+import io
 import json
-from collections.abc import AsyncIterator
+import zipfile
+from collections.abc import AsyncIterator, Iterable, Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -332,6 +336,132 @@ async def _build_export(tenant: Tenant, db: DbDep) -> dict[str, Any]:
     }
 
 
+CONTACT_CSV_COLUMNS = (
+    "id",
+    "name",
+    "email",
+    "phone",
+    "address",
+    "postcode",
+    "notes",
+    "created_at",
+    "updated_at",
+)
+QUOTE_CSV_COLUMNS = (
+    "id",
+    "contact_id",
+    "title",
+    "description",
+    "status",
+    "subtotal",
+    "vat_rate",
+    "vat_amount",
+    "total",
+    "rounding_adjustment",
+    "valid_until",
+    "sent_at",
+    "approved_at",
+    "created_at",
+    "updated_at",
+)
+JOB_CSV_COLUMNS = (
+    "id",
+    "contact_id",
+    "quote_id",
+    "title",
+    "description",
+    "status",
+    "scheduled_start",
+    "scheduled_end",
+    "completed_at",
+    "address",
+    "postcode",
+    "notes",
+    "created_at",
+    "updated_at",
+)
+INVOICE_CSV_COLUMNS = (
+    "id",
+    "contact_id",
+    "job_id",
+    "quote_id",
+    "invoice_number",
+    "status",
+    "issue_date",
+    "due_date",
+    "subtotal",
+    "vat_rate",
+    "vat_amount",
+    "total",
+    "rounding_adjustment",
+    "paid_at",
+    "notes",
+    "created_at",
+    "updated_at",
+)
+QUOTE_LINE_CSV_COLUMNS = (
+    "quote_id",
+    "id",
+    "description",
+    "quantity",
+    "unit",
+    "unit_price",
+    "total",
+    "ai_generated",
+)
+INVOICE_LINE_CSV_COLUMNS = (
+    "invoice_id",
+    "id",
+    "description",
+    "quantity",
+    "unit_price",
+    "total",
+)
+
+
+def _csv_cell(value: Any) -> Any:
+    if value is None:
+        return ""
+    if isinstance(value, dict | list):
+        return json.dumps(value, separators=(",", ":"))
+    return value
+
+
+def _csv_document(rows: Iterable[dict[str, Any]], columns: Sequence[str]) -> str:
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({column: _csv_cell(row.get(column)) for column in columns})
+    return buffer.getvalue()
+
+
+def _csv_archive(payload: dict[str, Any]) -> bytes:
+    quote_lines = [
+        {"quote_id": quote["id"], **line}
+        for quote in payload["quotes"]
+        for line in quote["line_items"]
+    ]
+    invoice_lines = [
+        {"invoice_id": invoice["id"], **line}
+        for invoice in payload["invoices"]
+        for line in invoice["line_items"]
+    ]
+    tables = (
+        ("contacts.csv", payload["contacts"], CONTACT_CSV_COLUMNS),
+        ("quotes.csv", payload["quotes"], QUOTE_CSV_COLUMNS),
+        ("quote_lines.csv", quote_lines, QUOTE_LINE_CSV_COLUMNS),
+        ("jobs.csv", payload["jobs"], JOB_CSV_COLUMNS),
+        ("invoices.csv", payload["invoices"], INVOICE_CSV_COLUMNS),
+        ("invoice_lines.csv", invoice_lines, INVOICE_LINE_CSV_COLUMNS),
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for filename, rows, columns in tables:
+            archive.writestr(filename, _csv_document(rows, columns))
+    return buffer.getvalue()
+
+
 def _stream_json(payload: dict[str, Any]) -> AsyncIterator[str]:
     """Yield the JSON document in chunks so large exports stream."""
 
@@ -362,5 +492,22 @@ async def export_my_data(
     return StreamingResponse(
         _stream_json(payload),
         media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/my-data/csv")
+@limiter.limit("6/hour", key_func=tenant_key)
+async def export_my_data_csv(
+    request: Request,
+    tenant: TenantDep,
+    db: DbDep,
+    user: ActiveUserDep,
+) -> StreamingResponse:
+    payload = await _build_export(tenant, db)
+    filename = f"mytradeportal-export-{tenant.slug}-{datetime.utcnow():%Y%m%d}.zip"
+    return StreamingResponse(
+        iter([_csv_archive(payload)]),
+        media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

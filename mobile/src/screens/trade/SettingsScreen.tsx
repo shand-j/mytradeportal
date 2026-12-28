@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Share, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, Share, View } from "react-native";
 import { Button } from "../../components/ui/Button";
 import { Header } from "../../components/ui/Header";
 import { Screen } from "../../components/ui/Screen";
@@ -10,6 +10,7 @@ import { useBusiness } from "../../theme/ThemeProvider";
 import { useEntitlement, useSubscription } from "../../api/billing";
 import { api, ApiError } from "../../lib/apiClient";
 import { openCalendarSubscription } from "../../api/calendar";
+import { downloadBusinessCsvExport } from "../../api/dataExport";
 import { config } from "../../lib/config";
 import { openInAppBrowser } from "../../lib/inAppBrowser";
 import { PortalQrSheet } from "../../components/trade/PortalQrSheet";
@@ -63,6 +64,8 @@ export function SettingsScreen() {
   const [calendarLinkLoading, setCalendarLinkLoading] = useState(false);
   const [calendarLinkError, setCalendarLinkError] = useState<string | null>(null);
   const [showQrSheet, setShowQrSheet] = useState(false);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const { allowExternalPurchase } = useSteeringFlag();
 
   const handleCalendarSubscription = async () => {
@@ -94,6 +97,24 @@ export function SettingsScreen() {
     await Share.share({
       message: `Find me on My Trade Portal with code ${business.code}`,
     });
+  };
+
+  const handleDataExport = async () => {
+    if (exportLoading) return;
+    setExportLoading(true);
+    setExportError(null);
+    try {
+      const uri = await downloadBusinessCsvExport();
+      if (Platform.OS === "web") {
+        await Linking.openURL(uri);
+      } else {
+        await Share.share({ url: uri, title: "My Trade Portal business data" });
+      }
+    } catch {
+      setExportError("Could not export your business data. Please try again.");
+    } finally {
+      setExportLoading(false);
+    }
   };
 
   const sections = [
@@ -174,6 +195,11 @@ export function SettingsScreen() {
           title: "Working hours",
           subtitle: "Working day times & days for scheduling",
           onPress: () => router.push("/(trade)/working-hours"),
+        },
+        {
+          title: exportLoading ? "Preparing export…" : "Export business data",
+          subtitle: "Contacts, quotes, jobs and invoices as CSV files",
+          onPress: () => void handleDataExport(),
         },
         {
           title: "Help & guides",
@@ -270,6 +296,12 @@ export function SettingsScreen() {
             </View>
           </View>
         ))}
+
+        {exportError && (
+          <Text testID="settings-export-error" variant="caption" color="warning">
+            {exportError}
+          </Text>
+        )}
 
         <Pressable
           testID="settings-calendar-subscription"

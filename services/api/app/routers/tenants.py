@@ -19,6 +19,7 @@ from app.audit import Actions, write_audit_log
 from app.database import get_db
 from app.dependencies import ActiveUserDep, RequireAdminDep, TenantDep
 from app.feature_flags import paddle_billing_enabled
+from app.legal import record_legal_acceptance
 from app.limiter import limiter
 from app.models import (
     Communication,
@@ -36,7 +37,7 @@ from app.models import (
     User,
     UserInviteToken,
 )
-from app.plans import DEFAULT_PLAN_KEY, TRIAL_DAYS
+from app.plans import DEFAULT_PLAN_KEY, TRIAL_DAYS, get_plan
 from app.rls import bypass_rls_for_transaction, set_tenant_in_session
 from app.schemas import (
     EmailAvailabilityRead,
@@ -225,6 +226,19 @@ async def create_tenant(
         )
         db.add(admin_user)
         await db.flush()
+
+    if data.terms_accepted:
+        assert admin_user is not None
+        plan = get_plan(DEFAULT_PLAN_KEY)
+        await record_legal_acceptance(
+            db,
+            tenant=tenant,
+            user=admin_user,
+            plan_key=plan.key,
+            interval="month",
+            price_gbp=plan.monthly_price_gbp,
+            source="native_onboarding",
+        )
 
     await write_audit_log(
         db,

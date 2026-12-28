@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Platform, Pressable, ScrollView, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Linking, Platform, Pressable, ScrollView, Share, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
@@ -19,6 +19,7 @@ import { useSubscriptionStore } from "../../store/subscriptionStore";
 import { useSteeringFlag } from "../../hooks/useSteeringFlag";
 import { config } from "../../lib/config";
 import { openInAppBrowser } from "../../lib/inAppBrowser";
+import { downloadBusinessCsvExport } from "../../api/dataExport";
 
 export function PaywallScreen() {
   const router = useRouter();
@@ -36,6 +37,8 @@ export function PaywallScreen() {
   const purchase = useSubscriptionStore((state) => state.purchase);
   const restorePurchases = useSubscriptionStore((state) => state.restorePurchases);
   const manageSubscriptions = useSubscriptionStore((state) => state.manageSubscriptions);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const entitlement = serverEntitlement === undefined ? activeEntitlement : serverEntitlement;
   const hasBillingRecord = Boolean(subscription || entitlement);
@@ -64,6 +67,24 @@ export function PaywallScreen() {
     setBusiness(null);
     logout();
     router.replace("/");
+  };
+
+  const exportData = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const uri = await downloadBusinessCsvExport();
+      if (Platform.OS === "web") {
+        await Linking.openURL(uri);
+      } else {
+        await Share.share({ url: uri, title: "My Trade Portal business data" });
+      }
+    } catch {
+      setExportError("Could not export your business data. Please try again.");
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -187,6 +208,18 @@ export function PaywallScreen() {
           </Pressable>
         </View>
 
+        <Button
+          testID="paywall-export-data"
+          title={exporting ? "Preparing export…" : "Export business data"}
+          variant="outline"
+          disabled={exporting}
+          onPress={() => void exportData()}
+        />
+        {exportError && (
+          <Text testID="paywall-export-error" variant="caption" color="warning" align="center">
+            {exportError}
+          </Text>
+        )}
         <Button testID="paywall-sign-in" title="Sign in" variant="ghost" onPress={signInAgain} />
         <Button
           testID="paywall-delete-account"

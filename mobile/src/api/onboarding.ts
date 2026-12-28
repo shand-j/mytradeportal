@@ -9,6 +9,7 @@ export type RegisterBusinessInput = {
   password: string;
   phone?: string;
   role?: string;
+  termsAccepted: boolean;
   tradingName: string;
   /** Trading address/postcode captured in onboarding; persisted on the tenant. */
   address?: string;
@@ -44,6 +45,7 @@ async function createTenant(slug: string, input: RegisterBusinessInput): Promise
       adminEmail: input.email,
       adminName: input.fullName,
       adminPassword: input.password,
+      termsAccepted: input.termsAccepted,
       // The wizard's "Work email" is also the business's public contact email
       // (portal "Email us" chip, quote/invoice Reply-To).
       email: input.email,

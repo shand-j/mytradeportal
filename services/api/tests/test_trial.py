@@ -235,7 +235,7 @@ async def test_trial_extension_fires_at_exactly_three_sent_ai_quotes(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     """2 sent AI quotes: no extension. The 3rd extends the trial to
-    TRIAL_EXTENSION_DAYS from now, and a 4th send does not move it again."""
+    TRIAL_EXTENSION_DAYS from its start, and a 4th send does not move it again."""
     tenant_id = await _signup_and_login(client, f"trial-{uuid4().hex[:8]}")
     contact_id = await _create_contact(client, tenant_id)
     assert TRIAL_EXTENSION_SENT_AI_QUOTES == 3  # guards the loop counts below
@@ -259,7 +259,14 @@ async def test_trial_extension_fires_at_exactly_three_sent_ai_quotes(
     sub = await _get_subscription(db, tenant_id)
     assert sub.trial_ends_at is not None
     assert sub.trial_ends_at > original_trial_end
-    assert sub.trial_ends_at >= datetime.utcnow() + timedelta(days=TRIAL_EXTENSION_DAYS - 1)
+    assert (
+        abs(
+            (
+                sub.trial_ends_at - (sub.created_at + timedelta(days=TRIAL_EXTENSION_DAYS))
+            ).total_seconds()
+        )
+        < 1
+    )
     extended_trial_end = sub.trial_ends_at
     await db.refresh(tenant)
     assert tenant.settings[TRIAL_EXTENDED_SETTINGS_KEY]
@@ -337,7 +344,7 @@ async def test_beta_comped_override_survives_trial_rows(
 
 def test_trial_constants_intact() -> None:
     """The commercial numbers the whole funnel agrees on: 14-day trial,
-    +30 days from extension, triggered at exactly 3 sent AI quotes."""
+    30 days in total after extension, triggered at exactly 3 sent AI quotes."""
     assert TRIAL_DAYS == 14
     assert TRIAL_EXTENSION_DAYS == 30
     assert TRIAL_EXTENSION_SENT_AI_QUOTES == 3

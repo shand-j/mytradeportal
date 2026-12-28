@@ -67,6 +67,7 @@ test.describe("Paywall — billing enforcement (DEFECT-013/014)", () => {
     await waitText(page, "Choose your plan", 30000);
     await expect(page.getByTestId("paywall-products")).toBeVisible();
     await expect(page.getByTestId("paywall-restore")).toBeVisible();
+    await expect(page.getByTestId("paywall-export-data")).toBeVisible();
     await expect(page.getByTestId("paywall-delete-account")).toBeVisible();
     const body = await bodyText(page);
     expect(body).not.toContain("undefined");

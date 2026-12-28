@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
 from typing import Annotated
 from uuid import uuid4
 
@@ -12,11 +11,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.analytics import track
-from app.audit import write_audit_log
 from app.config import APP_STORE_URL, settings
 from app.database import get_db
 from app.email import send_event_email
 from app.email_templates import signup_welcome
+from app.legal import record_legal_acceptance
 from app.limiter import limiter
 from app.models import Subscription, Tenant
 from app.plans import get_plan
@@ -26,7 +25,6 @@ from app.security import create_access_token
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 DbDep = Annotated[AsyncSession, Depends(get_db)]
-CURRENT_LEGAL_VERSION = "2026-11-20"
 
 
 def _slug_base(business_name: str) -> str:
@@ -83,45 +81,18 @@ async def signup_business(
         trial.plan_key = plan.key
 
     admin = result.admin_user
-    accepted_at = datetime.now(UTC).isoformat()
     price_gbp = plan.monthly_price_gbp if data.interval == "month" else plan.annual_price_gbp
     tenant = await db.get(Tenant, result.id)
     if tenant is None:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    tenant.settings = {
-        **tenant.settings,
-        "legal_acceptance": {
-            "accepted_at": accepted_at,
-            "terms_accepted": True,
-            "terms_version": CURRENT_LEGAL_VERSION,
-            "dpa_version": CURRENT_LEGAL_VERSION,
-            "privacy_version": CURRENT_LEGAL_VERSION,
-            "user_id": str(admin.id),
-            "email": admin.email,
-            "plan_key": plan.key,
-            "interval": data.interval,
-            "price_gbp": price_gbp,
-            "currency": "GBP",
-            "vat_treatment": "ex_vat",
-        },
-    }
-    await write_audit_log(
+    await record_legal_acceptance(
         db,
-        tenant_id=result.id,
-        actor=None,
-        action="tenant.terms_accepted",
-        entity_type="tenant",
-        entity_id=result.id,
-        payload={
-            "user_id": str(admin.id),
-            "accepted_at": accepted_at,
-            "terms_version": CURRENT_LEGAL_VERSION,
-            "dpa_version": CURRENT_LEGAL_VERSION,
-            "plan_key": plan.key,
-            "interval": data.interval,
-            "price_gbp": price_gbp,
-            "source": "web_signup",
-        },
+        tenant=tenant,
+        user=admin,
+        plan_key=plan.key,
+        interval=data.interval,
+        price_gbp=price_gbp,
+        source="web_signup",
     )
     await track(
         "web_signup_completed",

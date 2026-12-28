@@ -64,6 +64,7 @@ class TenantCreate(BaseModel):
     admin_email: EmailStr | None = None
     admin_password: str | None = Field(default=None, min_length=8, max_length=128)
     admin_name: str | None = Field(default=None, min_length=1, max_length=255)
+    terms_accepted: Literal[True] | None = None
 
     @field_validator("admin_email")
     @classmethod
@@ -78,6 +79,8 @@ class TenantCreate(BaseModel):
         provided = (self.admin_email, self.admin_password, self.admin_name)
         if any(v is not None for v in provided) and not all(v is not None for v in provided):
             raise ValueError("admin_email, admin_password and admin_name must be provided together")
+        if self.terms_accepted and not all(v is not None for v in provided):
+            raise ValueError("Legal acceptance requires the first administrator account")
         return self
 
 

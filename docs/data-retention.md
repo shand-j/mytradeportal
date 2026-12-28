@@ -14,9 +14,11 @@ and additionally requires the admin's current password as recent
 re-authentication plus the acknowledgements returned by
 `GET /users/me/deletion-disclosure`. That disclosure distinguishes immediate local
 access revocation, financial-record retention, Paddle cancellation and separate App
-Store cancellation. Tenants are expected to export their data first via
-`GET /export/my-data` (the "no lock-in" export); the deletion response does
-not include an export. In-app deletion sends a fail-open completion email.
+Store cancellation. Tenants can export their data first via
+`GET /export/my-data` for JSON or `GET /export/my-data/csv` for a ZIP of CSV
+files covering contacts, quotes, jobs, invoices and line items. The deletion
+response does not include an export. In-app deletion sends a fail-open
+completion email.
 
 One transaction performs, in order:
 

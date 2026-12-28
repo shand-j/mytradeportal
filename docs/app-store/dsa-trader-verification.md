@@ -6,9 +6,9 @@ The Digital Services Act (DSA) requires trader verification for platforms offeri
 
 | Field | Value |
 |-------|-------|
-| Legal name | [OWNER: e.g. MyTradePortal Ltd] |
+| Legal name | My Trade Portal Limited |
 | Registered address | [OWNER: full UK registered office address] |
-| Company registration number | [OWNER: e.g. 12345678] |
+| Company registration number | 17146051 |
 | VAT number | [OWNER: if applicable] |
 | Contact email | [OWNER: e.g. support@mytradeportal.co.uk] |
 | Contact phone | [OWNER: if displayed to users] |
