@@ -383,7 +383,7 @@ function LineItemCard({ item, index }: { item: DemoLineItem; index: number }) {
  * Everything is ephemeral: nothing is stored, and only the demo endpoints
  * are called (with UTM params forwarded for attribution).
  */
-export default function TryDemo() {
+export default function TryDemo({ onSubmit }: { onSubmit?: () => void }) {
   const [description, setDescription] = useState('')
   const [quote, setQuote] = useState<DemoQuote | null>(null)
   const [quoteDescription, setQuoteDescription] = useState('')
@@ -426,6 +426,7 @@ export default function TryDemo() {
   }
 
   const run = async (kind: 'generate' | 'refine') => {
+    onSubmit?.()
     const controller = new AbortController()
     abortRef.current = controller
     setBusy(kind)

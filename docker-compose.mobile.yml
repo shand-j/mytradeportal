@@ -108,6 +108,7 @@ services:
       MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
       MINIO_BUCKET: ${MINIO_BUCKET:-mtp-uploads}
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8090}
       AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-dev-auth-secret-key-change-in-production}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       APP_ROLE_NAME: ${APP_ROLE_NAME:-mtp_app}

@@ -159,6 +159,18 @@ export async function createTenant(prefix: string): Promise<Tenant> {
     throw new Error(`Could not authenticate seeded admin: ${String(lastError)}`);
   }
 
+  await api("/onboarding/step/tax", {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${auth.access_token}`,
+      "X-Tenant-ID": auth.user.tenant_id,
+    },
+    body: {
+      step: "tax",
+      value: { vat_registered: true, vat_number: "GB123456789", vat_scheme: "standard" },
+    },
+  });
+
   currentTenantId = auth.user.tenant_id;
   return {
     slug,
@@ -276,6 +288,20 @@ export function customerApi<T = unknown>(
 
 /** Exchange a raw portal magic-link token (from a Mailpit email) for a
  * customer session, exactly like the portal's /auth/magic page does. */
+export async function browserCustomerSession(
+  page: import("@playwright/test").Page,
+  tenant: Tenant,
+): Promise<CustomerSession> {
+  const stored = await page.evaluate((key) => {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  }, `mtp_portal_${tenant.slug}`);
+  if (!stored?.accessToken || !stored.customer) {
+    throw new Error("No customer session stored after magic-link sign-in");
+  }
+  return { token: stored.accessToken, customer: stored.customer };
+}
+
 export async function exchangeMagicToken(token: string): Promise<CustomerSession> {
   const res = (await api("/customer/auth/magic", {
     method: "POST",

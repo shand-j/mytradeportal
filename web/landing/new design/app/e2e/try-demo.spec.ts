@@ -4,6 +4,30 @@ const DEMO_URL = "**/demo/quotes/generate";
 const VALID_DESCRIPTION =
   "I need two extra double sockets installed in the kitchen walls";
 
+test("submits without allowing the rotating hero to replace the demo", async ({ page }) => {
+  let releaseRequest: (() => void) | undefined;
+  await page.clock.install();
+  await page.route(DEMO_URL, async (route) => {
+    await new Promise<void>((resolve) => {
+      releaseRequest = resolve;
+    });
+    await route.abort();
+  });
+
+  await page.goto("/#try-ai");
+  await page.locator("#demo-description").fill(VALID_DESCRIPTION);
+  await page.getByRole("button", { name: "Generate quote" }).click();
+  await expect(page.getByText("Quote is generating")).toBeVisible();
+
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(16_000);
+
+  await expect(page.getByTestId("hero-demo-panel")).toBeVisible();
+  await expect(page.getByText("Quote is generating")).toBeVisible();
+  await expect(page.getByTestId("compact-calculator-hero")).toHaveCount(0);
+  releaseRequest?.();
+});
+
 test.describe("TryDemo cooldown UI", () => {
   test("shows a live countdown and disables generate when the demo gate returns 429 with Retry-After", async ({
     page,

@@ -1,3 +1,6 @@
+import { useRef } from 'react'
+import { useTourParallax } from '@/hooks/useTourParallax'
+
 const STOPS = [
   {
     title: 'Your brand, from portal sign-in',
@@ -38,8 +41,11 @@ const STOPS = [
 ]
 
 export default function Showcase() {
+  const root = useRef<HTMLElement>(null)
+  useTourParallax(root)
+
   return (
-    <section id="features" className="border-b-2 border-[var(--ink)]">
+    <section ref={root} id="features" className="border-b-2 border-[var(--ink)]">
       <div className="mx-auto max-w-[1400px] px-5 py-[var(--space-3xl)] md:px-10 md:py-[var(--space-4xl)]">
         <div className="mb-[var(--space-3xl)] max-w-[46ch]">
           <h2 className="reveal font-display text-[clamp(2rem,4.4vw,4rem)] leading-[0.98] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
@@ -59,7 +65,14 @@ export default function Showcase() {
                 className="grid items-center gap-[var(--space-lg)] md:grid-cols-12 md:gap-[var(--space-2xl)]"
               >
                 <figure className={`reveal md:col-span-5 ${flip ? 'md:order-2 md:col-start-8' : ''}`} style={{ ['--i' as string]: 0 }}>
-                  <div className="border border-[var(--rule)] bg-[var(--paper-2)] p-3 md:p-5">
+                  <div
+                    data-tour-parallax
+                    data-speed="0.025"
+                    data-limit="28"
+                    data-mobile-speed="0.008"
+                    data-mobile-limit="8"
+                    className="border border-[var(--rule)] bg-[var(--paper-2)] p-3 md:p-5"
+                  >
                     <div className="mx-auto aspect-[1444/3000] w-full max-w-[340px]">
                       <img
                         src={s.img}
@@ -79,12 +92,20 @@ export default function Showcase() {
                   </figcaption>
                 </figure>
                 <div className={`reveal md:col-span-5 ${flip ? 'md:order-1 md:col-start-1' : 'md:col-start-7'}`} style={{ ['--i' as string]: 1 }}>
-                  <h3 className="font-display text-[clamp(1.4rem,2.2vw,2rem)] leading-[1.05] font-bold tracking-[-0.015em] text-[var(--ink)]">
-                    {s.title}
-                  </h3>
-                  <p className="mt-[var(--space-sm)] max-w-[42ch] text-[15px] leading-[1.75] text-[var(--muted)]">
-                    {s.body}
-                  </p>
+                  <div
+                    data-tour-parallax
+                    data-speed="-0.012"
+                    data-limit="12"
+                    data-mobile-speed="0"
+                    data-mobile-limit="0"
+                  >
+                    <h3 className="font-display text-[clamp(1.4rem,2.2vw,2rem)] leading-[1.05] font-bold tracking-[-0.015em] text-[var(--ink)]">
+                      {s.title}
+                    </h3>
+                    <p className="mt-[var(--space-sm)] max-w-[42ch] text-[15px] leading-[1.75] text-[var(--muted)]">
+                      {s.body}
+                    </p>
+                  </div>
                 </div>
               </li>
             )

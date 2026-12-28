@@ -4,7 +4,7 @@ import Logo from '../components/Logo'
 import { SUBSCRIBE_URL } from '@/lib/site'
 
 const LINKS = [
-  ['Try the AI', '#try-ai'],
+  ['Try it', '#try-ai'],
   ['The tour', '#features'],
   ['How it works', '#how'],
   ['Pricing', '#pricing'],

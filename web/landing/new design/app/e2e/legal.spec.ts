@@ -43,13 +43,14 @@ test("signup links to every legal document and the sub-processor register", asyn
 });
 
 test("tenant portal legal routes stay in portal mode", async ({ page }) => {
+  const portalSlug = process.env.TEST_PORTAL_SLUG ?? "demo";
   for (const [path, heading] of [
     ["/terms", "Terms & Conditions"],
     ["/privacy", "Privacy Notice"],
     ["/dpa", "Data Processing Agreement"],
     ["/subprocessors", "Sub-processor Register"],
   ]) {
-    await page.goto(`${path}?slug=demo`);
+    await page.goto(`${path}?slug=${portalSlug}`);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   }
 });

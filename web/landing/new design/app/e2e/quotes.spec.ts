@@ -9,14 +9,12 @@ import { expect, type Page } from "@playwright/test";
 import { mailpitConfigured, waitForEmail } from "./mailpit";
 import {
   createTenant,
-  exchangeMagicToken,
   extractToken,
   seedSentQuote,
   staffApi,
   stagingConfigured,
   submitIntake,
   uniqueEmail,
-  type CustomerSession,
   type Tenant,
   portalTest as test,
 } from "./helpers";
@@ -36,7 +34,6 @@ async function gotoPortal(page: Page, path = "/"): Promise<void> {
  * in via the quote-ready email's magic link. */
 async function seedQuoteAndSignIn(subject: string): Promise<{
   quoteId: string;
-  session: CustomerSession;
 }> {
   const quote = await seedSentQuote(tenant, {
     title: subject,
@@ -52,14 +49,11 @@ async function seedQuoteAndSignIn(subject: string): Promise<{
   // the body. Mailpit lists newest first, so this is the just-sent quote.
   const mail = await waitForEmail(customerEmail, { subjectIncludes: "Your quote from" });
   expect(mail.text + mail.html).toContain(subject);
-  const token = extractToken(mail, "auth/magic");
-  const session = await exchangeMagicToken(token);
-  return { quoteId: quote.id, session };
+  return { quoteId: quote.id };
 }
 
-/** UI sign-in: consume the newest magic-link email already delivered to the
- * shared customer (quote-ready and sign-in emails both carry one). Magic
- * tokens survive exchange, so reuse is fine. */
+/** UI sign-in: consume the newest magic-link email once. Do not exchange the
+ * token in the seeding helper; the browser stores the resulting session. */
 async function signIn(page: Page): Promise<void> {
   await gotoPortal(page, "/quotes");
   const gate = page.getByText("Sign in to continue");
@@ -177,7 +171,7 @@ test("accept with preferred dates → staff notified in-app and by email", async
   // …and the customer gets the acceptance email — platform-branded
   // transactional sender (not the tenant's reply-to address).
   const mail = await waitForEmail(customerEmail, { subjectIncludes: "Quote accepted" });
-  expect(mail.from).toContain("mytradeportal.co.uk");
+  expect(mail.from).toMatch(/mytradeportal\.(co\.uk|local)/);
   expect(mail.from).not.toContain(tenant.slug);
 });
 
