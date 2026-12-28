@@ -261,7 +261,7 @@ export default function CostComparison() {
               </div>
 
               <p className="mt-4 text-[12px] leading-relaxed text-[var(--paper-on-dark-muted)]">
-                Compared with {result.competitorPlan.name}. My Trade Portal subscriptions are ex VAT. Card fees are estimates for standard UK cards; premium, international, Amex, disputes, and provider-specific charges can differ.
+                Compared with {result.competitorPlan.name}. No VAT is charged for My Trade Portal subscriptions. Card fees are estimates for standard UK cards; premium, international, Amex, disputes, and provider-specific charges can differ.
               </p>
               <p className="mt-2 text-[12px] leading-relaxed text-[var(--paper-on-dark-muted)]">{result.cardFeeNote}</p>
 

@@ -39,7 +39,7 @@ export const articles: HelpArticle[] = [
     audience: 'electricians',
     title: 'Getting started: install and set up your business',
     summary:
-      'From download to a fully set-up business in about 15 minutes, including onboarding, bank details and card payments.',
+      'Guided onboarding covers your business details, branding, bank details and optional card-payment setup.',
     blocks: [
       {
         type: 'p',
@@ -78,9 +78,9 @@ export const articles: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          '**Sole Trader:** £39/month or £390/year, ex VAT; 1 user.',
-          '**Pro:** £59/month or £590/year, ex VAT; up to 5 users.',
-          '**Team:** £119/month or £1,190/year, ex VAT; up to 15 users.',
+          '**Sole Trader:** £39/month or £390/year, with no VAT charged; 1 user.',
+          '**Pro:** £59/month or £590/year, with no VAT charged; up to 5 users.',
+          '**Team:** £119/month or £1,190/year, with no VAT charged; up to 15 users.',
         ],
       },
       {

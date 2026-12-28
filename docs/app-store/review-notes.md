@@ -39,7 +39,7 @@ Users can delete their account from **More** → **Delete account**. The flow re
 
 ## DSA / trader information
 
-[OWNER: insert final DSA trader details: business name, registered address, company/VAT number, email, phone]
+My Trade Portal Limited, company no. 17146051, registered office 3 Newhaven Close, Cheadle, United Kingdom, SK8 7GF. Not VAT-registered. Contact: compliance@mytradeportal.co.uk.
 
 ## Contact
 

@@ -37,12 +37,15 @@ export default function Footer() {
         <nav aria-label="Legal" className="mt-[var(--space-xl)] flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12.5px] text-[var(--paper-on-dark-muted)]">
           <a href="/terms" className={linkClass}>Terms</a>
           <a href="/privacy" className={linkClass}>Privacy</a>
+          <a href="/dpa" className={linkClass}>DPA</a>
+          <a href="/subprocessors" className={linkClass}>Sub-processors</a>
           <a href="/fair-use" className={linkClass}>Fair use</a>
+          <a href="mailto:compliance@mytradeportal.co.uk" className={linkClass}>Contact</a>
         </nav>
 
         <div className="mt-[var(--space-lg)] flex flex-wrap items-baseline justify-between gap-[var(--space-sm)] border-t border-[var(--rule-on-dark)] pt-[var(--space-lg)] text-[12px] text-[var(--paper-on-dark-muted)]">
-          <span>© {new Date().getFullYear()} MyTradePortal Ltd · Manchester, United Kingdom</span>
-          <span className="font-mono uppercase tracking-[0.18em]">iOS · Built for electricians · Other trades to follow</span>
+          <span>© {new Date().getFullYear()} My Trade Portal Limited · Company no. 17146051</span>
+          <span className="max-w-[52ch] leading-relaxed">Registered office: 3 Newhaven Close, Cheadle, United Kingdom, SK8 7GF</span>
         </div>
       </div>
     </footer>
