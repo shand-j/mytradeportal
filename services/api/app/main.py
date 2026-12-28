@@ -180,6 +180,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After"],
 )
 
 # Request IDs + structured access logs. Added last so it runs outermost and

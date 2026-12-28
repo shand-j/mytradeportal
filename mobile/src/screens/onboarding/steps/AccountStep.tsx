@@ -189,6 +189,9 @@ export function AccountStep({ data, onNext, emailTaken = false }: AccountStepPro
         )}
 
         <Pressable
+          testID="account-terms-checkbox"
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: termsAccepted }}
           onPress={() => setTermsAccepted((prev) => !prev)}
           className="flex-row items-start gap-3"
         >
@@ -196,7 +199,7 @@ export function AccountStep({ data, onNext, emailTaken = false }: AccountStepPro
             className={`h-6 w-6 rounded-md border ${termsAccepted ? "border-primary bg-primary" : "border-slate-300 bg-white"}`}
           />
           <Text variant="body" style={{ flex: 1 }}>
-            I accept the Terms of Service and Privacy Notice.
+            I confirm I am subscribing on behalf of a business (sole trader, partnership, or company) and agree to the Terms & Conditions and Data Processing Agreement.
           </Text>
         </Pressable>
         <View className="flex-row gap-3">

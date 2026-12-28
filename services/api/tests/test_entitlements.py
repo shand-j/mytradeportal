@@ -908,10 +908,7 @@ def test_plan_catalog_tiers_differ_by_capability_only() -> None:
         | {
             "drawing_analysis",
             "customer_chat_assistant",
-            "certificates",
-            "deposits",
             "optional_line_items",
-            "offline_mode",
             "priority_models",
         }
     )

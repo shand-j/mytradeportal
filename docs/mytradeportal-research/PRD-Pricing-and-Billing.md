@@ -2,9 +2,9 @@
 
 |  |  |
 | --- | --- |
-| **Status** | Launch prices set by issue #459; free-beta billing gate remains active |
+| **Status** | GA signup and trial flow live; paid provider activation tracked by #459 |
 | **Owner** | Founder |
-| **Phase** | Pre-beta: entitlement machinery + guardrails. Landing page + Paddle go-live: pre-launch (after beta pricing review) |
+| **Phase** | General availability: entitlement machinery, web-first signup and trial flow. Paid provider verification remains a launch gate |
 | **Pack** | [README-Document-Pack.md](README-Document-Pack.md) · [K3 Prompt](K3-Agent-Prompt-Observability-Layer-and-Pricing.md) · Depends on: [PRD-Observability-Layer.md](PRD-Observability-Layer.md) |
 | **Evidence base** | [MyTradePortal-AI-Cost-Observability-Pricing-Strategy.md](MyTradePortal-AI-Cost-Observability-Pricing-Strategy.md) (§§5–7) |
 
@@ -22,7 +22,7 @@
 | Tier | Price (flat/business) | Capability differentiation |
 | --- | --- | --- |
 | **Sole Trader** | £39/month or £390/year; 1 user | Full portal + AI quote drafting, chase sequences (F2), online payments (F1), **Xero/QuickBooks sync (F5)**, data export, customer portal + intake-brief AI |
-| **Pro** | £59/month or £590/year; up to 5 users | + drawing/photo analysis, customer-facing AI chat assistant, certificates MVP (F8), deposits + optional line items (F6/F7), offline mode (F9), priority models |
+| **Pro** | £59/month or £590/year; up to 5 users | + drawing/photo analysis, customer-facing AI chat assistant, optional line items, priority models |
 | **Team** | £119/month or £1,190/year; up to 15 users | + multi-user scheduling, roles & permissions, shared customer portal, team reporting |
 | **Trial** | — | 14 days full features, no card; +16 days after ≥3 sent AI-drafted quotes |
 
@@ -30,13 +30,13 @@
 
 **Attack lines this packaging enables:** Tradify gates AI (SmartRead/SmartWrite) behind Plus at ~£46/user with a fair-usage throttle — ours is on every plan, unmetered; Tradify per-seat pricing costs a 5-person crew £170+/mo on Lite — our Team tier is £119 flat; Tradify gates reminders and progress invoicing above Lite — our chase and deposits are included at £39/£59.
 
-Annual billing is ten times the monthly price. Prices are ex VAT; paid checkout remains gated during the free beta.
+Annual billing is ten times the monthly price. Prices are ex VAT. Live Paddle catalogue and checkout verification are tracked in #459.
 
 ## 3. Requirements
 
 ### 3.1 Landing page (P1 — pre-launch)
 
-- Pricing section rewritten to the table above. Copy leads with the unmetered promise: *"AI included on every plan — no credits, no counting"* and *"one price for your whole business — unlimited users"*.
+- Pricing section rewritten to the table above. Copy leads with the unmetered promise: *"AI included on every plan — no credits, no counting"* and *"one price for your whole business, with no per-seat charge within your plan's included users"*.
 - Per-tier feature comparison; Pro marked "Most popular"; fair-use footnote linking to policy page; ex-VAT convention matched to current page.
 - No redesign — match existing design system.
 

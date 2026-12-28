@@ -1,7 +1,10 @@
-import { Platform, View } from "react-native";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Alert, Platform, View } from "react-native";
 import { Text } from "../ui/Text";
 import { Button } from "../ui/Button";
 import {
+  cancelSubscriptionAtPeriodEnd,
   planDisplayName,
   type EntitlementRead,
   type SubscriptionRead,
@@ -35,6 +38,9 @@ export function SubscriptionCard({
   entitlement?: EntitlementRead | null;
 }) {
   const { allowExternalPurchase } = useSteeringFlag();
+  const queryClient = useQueryClient();
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const manageSubscriptions = useSubscriptionStore((state) => state.manageSubscriptions);
   const loading = useSubscriptionStore((state) => state.loading);
   const appStoreEntitlement = entitlement?.channel === "app_store" ? entitlement : null;
@@ -69,6 +75,39 @@ export function SubscriptionCard({
         month: "short",
       }) ?? "—"}`
     : null;
+  const canCancelPaddle = Boolean(
+    subscription?.paddleSubscriptionId &&
+    ["active", "past_due"].includes(subscription.status) &&
+    subscription.scheduledChangeAction !== "cancel"
+  );
+
+  const confirmCancellation = async () => {
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await cancelSubscriptionAtPeriodEnd();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["billing", "subscription"] }),
+        queryClient.invalidateQueries({ queryKey: ["billing", "entitlement"] }),
+      ]);
+    } catch {
+      setCancelError("Could not cancel your subscription. Please try again.");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleCancel = () => {
+    const message = "Cancellation takes effect at the end of your current paid period. You will keep access until then and can export your business data from More.";
+    if (Platform.OS === "web") {
+      if (window.confirm(message)) void confirmCancellation();
+      return;
+    }
+    Alert.alert("Cancel subscription?", message, [
+      { text: "Keep subscription", style: "cancel" },
+      { text: "Cancel at period end", style: "destructive", onPress: () => void confirmCancellation() },
+    ]);
+  };
 
   return (
     <View className="rounded-2xl bg-slate-100 p-4 gap-2">
@@ -125,6 +164,25 @@ export function SubscriptionCard({
       ) : (
         <Text variant="caption" color="secondary">
           Your subscription status updates automatically.
+        </Text>
+      )}
+      {subscription?.scheduledChangeAction === "cancel" && (
+        <Text variant="caption" color="secondary">
+          Cancellation is scheduled for the end of your current paid period.
+        </Text>
+      )}
+      {canCancelPaddle && (
+        <Button
+          testID="settings-cancel-subscription"
+          title={cancelling ? "Cancelling…" : "Cancel subscription"}
+          variant="ghost"
+          disabled={cancelling}
+          onPress={handleCancel}
+        />
+      )}
+      {cancelError && (
+        <Text testID="settings-cancel-error" variant="caption" color="warning">
+          {cancelError}
         </Text>
       )}
     </View>

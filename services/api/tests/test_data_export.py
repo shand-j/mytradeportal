@@ -1,5 +1,8 @@
 """Tests for the tenant data export endpoint (F3, GET /export/my-data)."""
 
+import csv
+import io
+import zipfile
 from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -14,6 +17,7 @@ from app.models import (
     Job,
     Quote,
     QuoteLineItem,
+    Subscription,
     Tenant,
 )
 from app.rls import set_tenant_in_session
@@ -244,3 +248,61 @@ async def test_export_excludes_other_tenants(admin_client: AsyncClient, db: Asyn
     quote_ids = {q["id"] for q in payload["quotes"]}
     assert str(ids["quote_id"]) in quote_ids
     assert str(other_quote.id) not in quote_ids
+
+
+async def test_csv_export_contains_records_and_line_items(
+    admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    ids = await _seed_tenant_records(db, _tenant_id(admin_client))
+
+    response = await admin_client.get("/export/my-data/csv")
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("application/zip")
+    assert response.headers["content-disposition"].endswith('.zip"')
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert set(archive.namelist()) == {
+            "contacts.csv",
+            "quotes.csv",
+            "quote_lines.csv",
+            "jobs.csv",
+            "invoices.csv",
+            "invoice_lines.csv",
+        }
+        quotes = list(csv.DictReader(io.StringIO(archive.read("quotes.csv").decode())))
+        quote_lines = list(csv.DictReader(io.StringIO(archive.read("quote_lines.csv").decode())))
+        jobs = list(csv.DictReader(io.StringIO(archive.read("jobs.csv").decode())))
+        invoices = list(csv.DictReader(io.StringIO(archive.read("invoices.csv").decode())))
+        invoice_lines = list(
+            csv.DictReader(io.StringIO(archive.read("invoice_lines.csv").decode()))
+        )
+
+    assert quotes[0]["id"] == str(ids["quote_id"])
+    assert quotes[0]["total"] == "600.00"
+    assert quote_lines[0]["quote_id"] == str(ids["quote_id"])
+    assert quote_lines[0]["id"] == str(ids["quote_line_id"])
+    assert jobs[0]["id"] == str(ids["job_id"])
+    assert invoices[0]["id"] == str(ids["invoice_id"])
+    assert invoice_lines[0]["invoice_id"] == str(ids["invoice_id"])
+
+
+async def test_csv_export_requires_auth(client: AsyncClient) -> None:
+    response = await client.get("/export/my-data/csv")
+    assert response.status_code == 401
+
+
+async def test_csv_export_remains_available_after_cancellation(
+    admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    db.add(
+        Subscription(
+            tenant_id=_tenant_id(admin_client),
+            plan_key="pro",
+            status="canceled",
+        )
+    )
+    await db.commit()
+
+    response = await admin_client.get("/export/my-data/csv")
+
+    assert response.status_code == 200, response.text

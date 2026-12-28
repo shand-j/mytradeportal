@@ -93,7 +93,7 @@ What DOES gate access today:
   "paying subscribers only" gate — and it is what E2E should assert (G8).
 - **The 14-day no-card trial + engagement extension** (`app/trial.py`):
   signup creates a `trialing` subscription; sending ≥3 AI-drafted quotes
-  extends once to ~30 days from now (`trial_extended_at`). E2E: G6/G7.
+  extends once to 30 days in total from the original trial start (`trial_extended_at`). E2E: G6/G7.
 - **Tier-feature gates (Sole Trader vs Pro vs Team)** — **not implemented
   anywhere in code** (`require_plan`/tier-grep: zero hits). They are
   Delivery-Plan Phase 0.6 work. Tests for tier gating are blocked on

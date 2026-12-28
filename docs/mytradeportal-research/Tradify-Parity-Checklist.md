@@ -21,7 +21,7 @@
 | Accounting sync — Xero/QuickBooks (Lite) | ✅ **Now all tiers** | Phase 1 (F5) | **Resolved:** Tradify Lite includes it, so ours is included from Sole Trader — parity, not a premium gate |
 | AI features (SmartRead/SmartWrite — **Plus only, fair-usage throttle**) | ✅ **All our tiers, unmetered** | — | **Headline differentiator:** their AI is gated at ~£46/user with upgrade-forcing AUP; ours is everywhere with no counting |
 | Quote/invoice reminders (Pro/Plus) | ✅ All tiers | Phase 0 (F2) | Ours exceeds theirs: AI-drafted copy, per-customer overrides |
-| Progress invoicing (Pro) | 🔨 Pro tier | Phase 1 (F6) | Matches their gating — deposits at our Pro is acceptable parity |
+| Progress invoicing (Pro) | ❌ Not available | Post-launch | Deposits and partial payments are not included in the current launch scope |
 | 14-day trial, all features | ✅ Matches | Phase 0 | Plus our engagement extension |
 | Enquiry form & email inbox (Pro) | ✅/🔨 | Phase 1–2 | Our portal intake + widget exceeds this |
 | Custom branding (Pro) | 🔨 | Phase 1–2 | Tradie-branded portal/QR covers customer-facing side; document branding verify |
@@ -29,7 +29,7 @@
 | Job photos & files (Pro) | 🔨 | Phase 1–2 | Intake photos exist; tradie-side attachments verify |
 | Quote options & online acceptance (Pro) | 🔨/✅ | Phase 2 | Portal accept flow = online acceptance; multi-option quotes assess |
 | Progress invoicing (Pro) | ❌ | Post-beta | Deposits land with payments P1; full progress invoicing later |
-| Deposits / optional quote lines | 🔨 | Phase 1 | Feature PRDs F6/F7 |
+| Deposits / optional quote lines | ⚠️ Partial | Post-launch for deposits | Optional line items exist; deposits and partial payments are not available |
 | Timesheets, costing & bill tracking (Pro) | ❌ | Post-beta | Deliberate gap — log demand in beta |
 | Mobile app (iOS/Android) | ✅/⚠️ | — | Tradie app is our strength; customer side deliberately web-first |
 | Instant Website add-on ($12/mo) | ✅ Exceeded | Phase 1–2 | Our branded portal + widget is better and included |

@@ -9,12 +9,11 @@ conflict.
 
 Extension: a trialing tenant that has sent at least
 ``TRIAL_EXTENSION_SENT_AI_QUOTES`` quotes with AI-generated line items gets
-their trial extended to ``trial_ends_at = now + TRIAL_EXTENSION_DAYS``.
+their trial extended to ``TRIAL_EXTENSION_DAYS`` from its original start.
 
-Extension semantics (chosen): extend FROM NOW, not from the original trial
-start. It is simpler (no need to remember the start date), strictly more
-generous, and never shortens an in-flight trial. The extension fires exactly
-once per tenant, marked by ``TRIAL_EXTENDED_SETTINGS_KEY`` in the tenant
+The public trial promise is 30 days in total, not another 30 days from the
+extension trigger. The extension never shortens an in-flight trial and fires
+exactly once per tenant, marked by ``TRIAL_EXTENDED_SETTINGS_KEY`` in the tenant
 ``settings`` JSONB. The marker lives on the tenant rather than
 ``Subscription.provider_payload`` because the webhook handler replaces that
 payload wholesale with the Paddle event body.
@@ -78,7 +77,7 @@ async def count_sent_ai_quotes(db: "AsyncSession", tenant_id: UUID) -> int:
 
 
 async def maybe_extend_trial(db: "AsyncSession", tenant_id: UUID) -> bool:
-    """Extend the tenant's trial to TRIAL_EXTENSION_DAYS from now, at most once.
+    """Extend the tenant's trial to TRIAL_EXTENSION_DAYS in total, at most once.
 
     Called from the quote-send path after the quote has been flushed, so the
     just-sent quote is included in the count. No-op (returns False) when the
@@ -96,7 +95,8 @@ async def maybe_extend_trial(db: "AsyncSession", tenant_id: UUID) -> bool:
         return False
 
     now = datetime.utcnow()
-    sub.trial_ends_at = now + timedelta(days=TRIAL_EXTENSION_DAYS)
+    extended_end = sub.created_at + timedelta(days=TRIAL_EXTENSION_DAYS)
+    sub.trial_ends_at = max(sub.trial_ends_at or extended_end, extended_end)
     tenant.settings = {**tenant.settings, TRIAL_EXTENDED_SETTINGS_KEY: now.isoformat()}
     return True
 

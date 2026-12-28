@@ -97,6 +97,10 @@ export async function getSubscription(): Promise<SubscriptionRead | null> {
   return api.get<SubscriptionRead | null>("/billing/subscription");
 }
 
+export async function cancelSubscriptionAtPeriodEnd(): Promise<SubscriptionRead> {
+  return api.post<SubscriptionRead>("/billing/cancel-at-period-end");
+}
+
 /**
  * Mirror of the server's ``is_subscription_active`` (app/routers/billing.py):
  * trialing counts only while ``trialEndsAt`` is still in the future. The two
