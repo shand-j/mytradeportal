@@ -434,6 +434,7 @@ async def test_demo_generate_429_carries_cors_credentials_header(
     assert second.status_code == 429
     assert second.headers.get("access-control-allow-credentials") == "true"
     assert second.headers.get("access-control-allow-origin") == _ALLOWED_ORIGIN
+    assert second.headers.get("access-control-expose-headers") == "Retry-After"
 
 
 @pytest.mark.asyncio
