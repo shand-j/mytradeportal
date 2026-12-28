@@ -96,6 +96,10 @@ export function SubscribePanel() {
   const checkoutTxn = searchParams.get('_ptxn')
   const doneParam = searchParams.get('done') === '1'
   const planParam = searchParams.get('plan')
+  const requestedPlan = planParam ? resolvePlanKey(planParam) : null
+  const initialPlanKey = requestedPlan && ['sole_trader', 'pro', 'team'].includes(requestedPlan)
+    ? requestedPlan
+    : null
 
   const [view, setView] = useState<View>(() => {
     if (checkoutTxn) {
@@ -113,8 +117,10 @@ export function SubscribePanel() {
   const [interval, setInterval] = useState<Interval>(() =>
     searchParams.get('interval') === 'year' ? 'year' : 'month',
   )
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(initialPlanKey)
 
-  const signIn = (next: TradeSession) => {
+  const signIn = (next: TradeSession, planKey?: string) => {
+    if (planKey) setSelectedPlan(planKey)
     saveSession(next)
     setSession(next)
     setView('plans')
@@ -148,8 +154,9 @@ export function SubscribePanel() {
       )}
       {view === 'signup' && (
         <SignupView
-          planKey={planParam ? resolvePlanKey(planParam) : 'pro'}
+          planKey={selectedPlan}
           interval={interval}
+          onIntervalChange={setInterval}
           onSignedIn={signIn}
           onShowLogin={() => setView('login')}
         />
@@ -159,7 +166,7 @@ export function SubscribePanel() {
           session={session}
           interval={interval}
           onIntervalChange={setInterval}
-          selectedPlan={planParam ? resolvePlanKey(planParam) : null}
+          selectedPlan={selectedPlan}
           onSessionExpired={signOut}
           onSignOut={signOut}
         />
@@ -284,16 +291,18 @@ function LoginView({
 function SignupView({
   planKey,
   interval,
+  onIntervalChange,
   onSignedIn,
   onShowLogin,
 }: {
-  planKey: string
+  planKey: string | null
   interval: Interval
-  onSignedIn: (session: TradeSession) => void
+  onIntervalChange: (interval: Interval) => void
+  onSignedIn: (session: TradeSession, planKey: string) => void
   onShowLogin: () => void
 }) {
-  const safePlanKey = ['sole_trader', 'pro', 'team'].includes(planKey) ? planKey : 'pro'
-  const plan = PricingTiers.find((tier) => tier.id === safePlanKey) ?? PricingTiers[1]
+  const [selectedPlanKey, setSelectedPlanKey] = useState<string | null>(planKey)
+  const plan = PricingTiers.find((tier) => tier.id === selectedPlanKey)
   const [businessName, setBusinessName] = useState('')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -304,6 +313,7 @@ function SignupView({
   const [duplicateAccount, setDuplicateAccount] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const canSubmit =
+    selectedPlanKey !== null &&
     businessName.trim().length >= 2 &&
     fullName.trim().length >= 2 &&
     email.includes('@') &&
@@ -313,7 +323,7 @@ function SignupView({
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!canSubmit) return
+    if (!canSubmit || !selectedPlanKey) return
     setSubmitting(true)
     setError('')
     setDuplicateAccount(false)
@@ -324,10 +334,10 @@ function SignupView({
         email: email.trim(),
         password,
         ...(phone.trim() ? { phone: phone.trim() } : {}),
-        planKey: safePlanKey,
+        planKey: selectedPlanKey,
         interval,
         termsAccepted: true,
-      }))
+      }), selectedPlanKey)
     } catch (err) {
       if (err instanceof SubscribeApiError) {
         setError(err.message)
@@ -348,9 +358,57 @@ function SignupView({
       <p className="mt-[var(--space-sm)] text-[14px] leading-relaxed text-[var(--muted)]">
         Create your business account on the web. Your 14-day trial starts immediately, with no card required. Review subscription plans next, then download the app.
       </p>
-      <p className="mt-[var(--space-sm)] border-2 border-[var(--rule)] bg-[var(--paper-2)] p-3 text-[13px] text-[var(--muted)]">
-        Selected plan: <strong>{plan.name}</strong>, {interval === 'year' ? plan.fallbackPrice.year : plan.fallbackPrice.month} per {interval === 'year' ? 'year' : 'month'}, no VAT charged. You can review every plan after signup.
-      </p>
+      <div className="mt-[var(--space-lg)]">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <p className="spec-label text-[var(--muted)]">Choose your plan</p>
+          <div role="group" aria-label="Signup billing frequency" className="flex border-[1.5px] border-[var(--ink)]">
+            {(['month', 'year'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={interval === value}
+                onClick={() => onIntervalChange(value)}
+                className={`min-h-11 px-4 py-2 font-display text-[11px] font-bold uppercase tracking-[0.1em] ${
+                  interval === value ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--muted)]'
+                }`}
+              >
+                {value === 'month' ? 'Monthly' : 'Yearly'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div role="group" aria-label="Signup plan" className="mt-3 grid gap-2 sm:grid-cols-3">
+          {PricingTiers.map((tier) => (
+            <button
+              key={tier.id}
+              type="button"
+              data-testid={`signup-plan-${tier.id}`}
+              aria-pressed={selectedPlanKey === tier.id}
+              onClick={() => setSelectedPlanKey(tier.id)}
+              className={`min-h-20 border-2 p-3 text-left ${
+                selectedPlanKey === tier.id
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper-on-dark)]'
+                  : 'border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)]'
+              }`}
+            >
+              <span className="block font-display text-[14px] font-bold">{tier.name}</span>
+              <span className={`mt-1 block text-[13px] ${selectedPlanKey === tier.id ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}>
+                {interval === 'year' ? tier.fallbackPrice.year : tier.fallbackPrice.month}/{interval === 'year' ? 'year' : 'month'}
+              </span>
+              <span className={`mt-1 block text-[11px] ${selectedPlanKey === tier.id ? 'text-[var(--paper-on-dark-muted)]' : 'text-[var(--muted)]'}`}>
+                {tier.seats} {tier.seats === 1 ? 'user' : 'users'}
+              </span>
+            </button>
+          ))}
+        </div>
+        <p aria-live="polite" className="mt-3 border-2 border-[var(--rule)] bg-[var(--paper-2)] p-3 text-[13px] text-[var(--muted)]">
+          {plan ? (
+            <>Selected plan: <strong>{plan.name}</strong>, {interval === 'year' ? plan.fallbackPrice.year : plan.fallbackPrice.month} per {interval === 'year' ? 'year' : 'month'}, no VAT charged. You can change this after signup.</>
+          ) : (
+            'Select a plan to create your account. You can change it after signup.'
+          )}
+        </p>
+      </div>
 
       <form onSubmit={onSubmit} className="mt-[var(--space-lg)] space-y-[var(--space-md)]">
         <div className="grid gap-[var(--space-md)] md:grid-cols-2">
@@ -753,6 +811,7 @@ function PlansView({
               const featured = plan.featured
               const isSelected = selectedPlan === plan.key
               const price = interval === 'year' ? plan.annual_price_gbp : plan.monthly_price_gbp
+              const displayPrice = price.toLocaleString('en-GB')
               return (
                 <div
                   key={plan.key}
@@ -777,7 +836,7 @@ function PlansView({
                   </p>
                   <p className="tnum mt-[var(--space-lg)] flex items-end gap-2">
                     <span className="font-display text-[clamp(2.8rem,4vw,3.75rem)] font-extrabold leading-none tracking-[-0.02em]">
-                      £{price}
+                      £{displayPrice}
                     </span>
                     <span
                       className={`pb-1.5 text-[13px] font-medium ${featured ? 'text-[var(--paper-on-dark-muted)]' : 'text-[var(--muted)]'}`}
@@ -826,7 +885,7 @@ function PlansView({
                       featured ? 'chip--accent' : 'chip--fill'
                     }`}
                   >
-                    {busyPlan === plan.key ? 'Starting checkout…' : `Subscribe — £${price}`}
+                    {busyPlan === plan.key ? 'Starting checkout…' : `Subscribe — £${displayPrice}`}
                   </button>
                 </div>
               )

@@ -43,8 +43,7 @@ export default function PortalMagicAuth() {
           customer: res.customer,
         })
         // Claim CTAs arrive as next=/claim: PortalClaim needs the raw token
-        // for POST /customer/auth/claim. The magic exchange does not revoke
-        // it (only the claim does), so forward it untouched.
+        // for its purpose-bound POST /customer/auth/claim, so forward it.
         const target = next.split(/[?#]/, 1)[0] === '/claim'
           ? `${next}${next.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
           : next

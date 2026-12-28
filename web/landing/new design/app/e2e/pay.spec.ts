@@ -12,9 +12,9 @@
 import { expect, type Page } from "@playwright/test";
 import { mailpitConfigured, waitForEmail } from "./mailpit";
 import {
+  browserCustomerSession,
   createTenant,
   customerApi,
-  exchangeMagicToken,
   extractDocumentPath,
   extractToken,
   seedSentInvoice,
@@ -45,13 +45,12 @@ async function signIn(page: Page): Promise<CustomerSession> {
   // Mailpit's subject filter is case-sensitive.
   const mail = await waitForEmail(customerEmail, { subjectIncludes: "Invoice " });
   const token = extractToken(mail, "auth/magic");
-  const session = await exchangeMagicToken(token);
   await gotoPortal(
     page,
     `/auth/magic?token=${encodeURIComponent(token)}&next=${encodeURIComponent("/invoices")}`,
   );
   await expect(page.getByRole("heading", { name: "Invoices" })).toBeVisible();
-  return session;
+  return browserCustomerSession(page, tenant);
 }
 
 test.beforeAll(async () => {

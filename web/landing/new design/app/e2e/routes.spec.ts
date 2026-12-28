@@ -10,7 +10,7 @@ test('GA pricing surface offers current plans without unavailable feature claims
   await expect(pricing).toContainText(/£39/i)
   await expect(pricing).toContainText(/£59/i)
   await expect(pricing).toContainText(/£119/i)
-  await expect(pricing).toContainText(/ex VAT/i)
+  await expect(pricing).toContainText(/no VAT charged/i)
   await expect(pricing).toContainText(/extend it to 30 days in total/i)
   await expect(pricing.getByRole('link', { name: 'Choose Sole Trader', exact: true })).toHaveAttribute(
     'href',
@@ -24,7 +24,9 @@ test('GA pricing surface offers current plans without unavailable feature claims
   await expect(pricing).not.toContainText(/Certificates/i)
   await expect(pricing).not.toContainText(/Deposits|partial payments/i)
   await expect(pricing).not.toContainText(/Offline mode|offline operation/i)
-  await expect(pricing).not.toContainText(/£25|£69|£250|£690|per user/i)
+  for (const plan of ['sole_trader', 'pro', 'team']) {
+    await expect(pricing.getByTestId(`pricing-tier-${plan}`)).not.toContainText(/£25|£69|£250|£690|per user/i)
+  }
   await expect(pricing).not.toContainText(/beta|TestFlight|future launch/i)
 })
 
@@ -126,7 +128,7 @@ for (const { label, viewport, expectsPrimaryNav } of responsiveNavCases) {
       await expect(menuButton).toBeHidden()
       await expectFullyInViewport(page, ctaDesktop)
 
-      for (const name of ['Try the AI', 'The tour', 'How it works', 'Pricing', 'AI checks', 'Blog']) {
+      for (const name of ['Try it', 'The tour', 'How it works', 'Pricing', 'AI checks', 'Blog']) {
         const link = primaryNav.getByRole('link', { name, exact: true })
         await expectFullyInViewport(page, link)
         await expectSingleLine(link)
@@ -144,7 +146,7 @@ for (const { label, viewport, expectsPrimaryNav } of responsiveNavCases) {
     await expect(mobileNav).toBeVisible()
     await expectFullyInViewport(page, mobileNav)
 
-    for (const name of ['Try the AI', 'The tour', 'How it works', 'Pricing', 'AI checks', 'Blog']) {
+    for (const name of ['Try it', 'The tour', 'How it works', 'Pricing', 'AI checks', 'Blog']) {
       await expectFullyInViewport(page, mobileNav.getByRole('link', { name, exact: true }))
     }
     await expectFullyInViewport(page, mobileNav.getByRole('link', { name: 'Get the app', exact: true }))

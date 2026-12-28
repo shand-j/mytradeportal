@@ -89,6 +89,7 @@ export default function Pricing() {
             return (
               <div
                 key={tier.id}
+                data-testid={`pricing-tier-${tier.id}`}
                 className={`reveal relative flex flex-col p-[var(--space-lg)] md:p-[var(--space-xl)] ${
                   tier.featured
                     ? 'bg-[var(--ink)] text-[var(--paper-on-dark)]'

@@ -9,6 +9,7 @@
 import { expect, type Page } from "@playwright/test";
 import { mailpitConfigured, waitForEmail, waitForEmails, assertNoEmail } from "./mailpit";
 import {
+  browserCustomerSession,
   convertQuoteToJob,
   createTenant,
   customerApi,
@@ -38,9 +39,8 @@ async function gotoPortal(page: Page, path = "/"): Promise<void> {
 }
 
 /** Drive the SignInPanel: enter an email, wait for the magic email, then
- * follow the link (token re-targeted at the test landing origin). Returns the
- * raw magic token so tests can assert single-use behaviour. */
-async function signInViaMagicLink(page: Page, email: string): Promise<string> {
+ * consume it once by following the link to the test landing origin. */
+async function signInViaMagicLink(page: Page, email: string): Promise<void> {
   await gotoPortal(page, "/quotes");
   await expect(page.getByText("Sign in to continue")).toBeVisible({ timeout: 45_000 });
   await page.locator('input[type="email"]').first().fill(email);
@@ -57,7 +57,6 @@ async function signInViaMagicLink(page: Page, email: string): Promise<string> {
   // pages (staging latency can leave the consume in flight otherwise).
   await expect(page).toHaveURL(/\/quotes/, { timeout: 45_000 });
   await expect(page.getByRole("heading", { name: "Quotes" })).toBeVisible({ timeout: 45_000 });
-  return token;
 }
 
 test.beforeAll(async () => {
@@ -74,7 +73,7 @@ test("magic link signs the customer in and the session persists", async ({ page 
     description: "Magic link sign-in journey",
   });
 
-  const token = await signInViaMagicLink(page, email);
+  await signInViaMagicLink(page, email);
 
   // Consumed: redirected to /quotes with an empty state (no quotes yet).
   await expect(page).toHaveURL(/\/quotes/);
@@ -82,8 +81,9 @@ test("magic link signs the customer in and the session persists", async ({ page 
   await expect(page.getByText("No quotes yet")).toBeVisible();
   await expect(page.getByText("Sign in to continue")).toHaveCount(0);
 
-  // The quote REQUEST the customer made shows up on their portal.
-  const session = await exchangeMagicToken(token);
+  // The quote REQUEST the customer made shows up on their portal. Reuse the
+  // browser session; consuming the same single-use token again returns 410.
+  const session = await browserCustomerSession(page, tenant);
   const requests = await customerApi<Array<{ id: string }>>(session, "/customer/quote-requests");
   expect(requests.map((r) => r.id)).toContain(ack.id);
 
@@ -96,9 +96,8 @@ test("magic link signs the customer in and the session persists", async ({ page 
 test("re-issuing a magic link revokes the earlier one (rotation, not single-use)", async ({
   page,
 }) => {
-  // Contract (app/portal_links.py): re-issuing revokes earlier still-valid
-  // tokens so only the NEWEST emailed link signs in. Exchange itself does not
-  // revoke — links stay valid until expiry/rotation (email-scanner safe).
+  // Re-issuing revokes earlier still-valid tokens so only the newest emailed
+  // link signs in. Successful consumption also makes that link single-use.
   const email = uniqueEmail("rotation");
   await submitIntake(tenant, {
     name: "Rotation Customer",

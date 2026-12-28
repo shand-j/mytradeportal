@@ -9,14 +9,15 @@ type HeroPanel = 'demo' | 'comparison'
 export default function Hero() {
   const [activePanel, setActivePanel] = useState<HeroPanel>('demo')
   const [paused, setPaused] = useState(false)
+  const [demoSubmitted, setDemoSubmitted] = useState(false)
 
   useEffect(() => {
-    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (demoSubmitted || paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = window.setInterval(() => {
       setActivePanel((current) => current === 'demo' ? 'comparison' : 'demo')
     }, 8000)
     return () => window.clearInterval(timer)
-  }, [paused])
+  }, [demoSubmitted, paused])
 
   return (
     <section id="try-ai" className="border-b-2 border-[var(--ink)]">
@@ -69,7 +70,10 @@ export default function Hero() {
           <div id="hero-interactive-panel" aria-live="off">
             {activePanel === 'demo' ? (
               <div data-testid="hero-demo-panel" className="mx-auto max-w-[320px]">
-                <TryDemo />
+                <TryDemo onSubmit={() => {
+                  setDemoSubmitted(true)
+                  setActivePanel('demo')
+                }} />
                 <p className="spec-label mt-4 flex items-center justify-center gap-2 text-center text-[var(--muted)]">
                   <span className="inline-block h-2 w-2 shrink-0 bg-[var(--accent)]" aria-hidden />
                   The real AI — try it, no signup

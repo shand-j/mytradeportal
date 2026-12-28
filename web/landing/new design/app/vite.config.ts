@@ -39,6 +39,9 @@ export default defineConfig({
       "/auth": {
         target: "http://localhost:8000",
         changeOrigin: true,
+        bypass(req) {
+          if (req.method === "GET" && req.url?.startsWith("/auth/magic")) return req.url
+        },
       },
       // /subscribe page — plans catalog, checkout creation, subscription read.
       "/billing": {

@@ -3,6 +3,7 @@ export interface Tier {
   id: 'sole_trader' | 'pro' | 'team'
   tagline: string
   audience: string
+  seats: number
   /** Short differentiator line shown in the bordered box on the card. */
   highlight: string
   features: string[]
@@ -24,6 +25,7 @@ export const PricingTiers: Tier[] = [
     id: 'sole_trader',
     tagline: 'One-person bands getting quotes out faster.',
     audience: 'For self-employed tradespeople',
+    seats: 1,
     highlight: 'Everything you need to quote, win the job, and get paid.',
     features: [
       '1 user',
@@ -46,6 +48,7 @@ export const PricingTiers: Tier[] = [
     id: 'pro',
     tagline: 'Busy sparks who want everything in one place.',
     audience: 'Most popular for working electricians',
+    seats: 5,
     highlight: 'Help with photos, drawings and customer messages.',
     features: [
       'Everything in Sole Trader',
@@ -68,6 +71,7 @@ export const PricingTiers: Tier[] = [
     id: 'team',
     tagline: 'Firms with multiple jobs on the go.',
     audience: 'For growing firms with people to coordinate',
+    seats: 15,
     highlight: 'Runs the whole firm - up to 15 users included at no extra cost.',
     features: [
       'Everything in Pro',
