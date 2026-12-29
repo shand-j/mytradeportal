@@ -27,7 +27,7 @@ if (!API_BASE_URL) {
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: /(regression|auth-session|jobs|crm|settings|dashboard|messages|notifications|emails|rounding|branding|blocked|ai-metadata|customer-invoices|multi-day-jobs|acceptance|paywall)\.spec\.ts/,
+  testMatch: /(regression|auth-session|jobs|crm|settings|dashboard|messages|notifications|emails|rounding|branding|blocked|ai-metadata|customer-invoices|multi-day-jobs|acceptance|paywall|offline|certificates|accounting)\.spec\.ts/,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
