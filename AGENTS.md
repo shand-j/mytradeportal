@@ -709,6 +709,12 @@ npx eas-cli build --platform ios --profile production --local
 npx eas-cli submit --platform ios --path <path-to>.ipa
 ```
 
+Merge-to-main iOS builds are automated by the EAS GitHub integration using
+`mobile/.eas/workflows/build.yml`: an internal QA build via the `preview`
+profile and a TestFlight build + submit via the `production` profile. See
+`mobile/README.md` for the Expo-side setup required to enable it, and do not
+add a duplicate GitHub Actions `EXPO_TOKEN` pipeline.
+
 Runtime modes:
 
 - **Connected + offline field mode** — set `EXPO_PUBLIC_API_BASE_URL=http://localhost:8000`.

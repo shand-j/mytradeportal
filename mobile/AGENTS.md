@@ -55,6 +55,9 @@ pnpm test:unit    # Vitest unit tests
   runs the build on your Mac via fastlane (requires full Xcode + fastlane) and
   consumes no EAS build minutes; submit the resulting `.ipa` with
   `eas submit --platform ios --path <ipa>`. See `mobile/README.md`.
+- **EAS GitHub integration:** merge-to-main iOS builds are driven by
+  `mobile/.eas/workflows/build.yml` (Expo Workflows). Do not add a duplicate
+  GitHub Actions `EXPO_TOKEN` pipeline.
 - `EXPO_PUBLIC_API_BASE_URL` must be set in BOTH places: `eas.json` build
   profiles (used at `eas build` time) AND as an EAS project environment
   variable (used at `eas update` time — eas.json profile envs are NOT applied

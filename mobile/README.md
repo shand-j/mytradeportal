@@ -60,6 +60,38 @@ npx eas-cli submit --platform ios --path <path-to>.ipa
 npx eas-cli update --branch production --message "fix: ..."
 ```
 
+### Automatic builds with the EAS GitHub integration
+
+The repo includes an Expo Workflows configuration at
+`.eas/workflows/build.yml` that is picked up by the EAS GitHub integration.
+On every push to `main` that touches the mobile app, shared TypeScript tokens,
+or the API contract, it runs:
+
+1. `build_ios_internal` — iOS build using the `preview` profile (internal
+   distribution, QA install link).
+2. `build_ios_testflight` — iOS build using the `production` profile.
+3. `submit_testflight` — submits the production build to TestFlight via the
+   `submit.production` profile in `eas.json`.
+
+It can also be triggered manually from the Expo dashboard or with
+`eas workflow:run` against a chosen profile.
+
+To enable this, the CTO/owner must complete the Expo-side setup:
+
+- Install the Expo GitHub App and link this repository to the
+  `mytradeportal` EAS project.
+- In the EAS project GitHub settings, set **Base directory** to `mobile`
+  (because `eas.json` and `app.json` live in that subdirectory).
+- Configure iOS App Store Connect credentials in the EAS project so the
+  `production` build can sign for the App Store and `submit_testflight` can
+  upload to TestFlight.
+- Verify the `EXPO_PUBLIC_API_BASE_URL` EAS project environment variable is set
+  for the `production`/`preview` environments; `eas.json` envs are build-time
+  only, and OTA updates (`eas update`) do not inherit them.
+
+Do not add a separate GitHub Actions workflow that uses `EXPO_TOKEN` to call
+`eas build`; that would duplicate this pipeline.
+
 App version/build numbers are managed remotely by EAS
 (`appVersionSource: "remote"`, `autoIncrement`); OTA updates use
 `runtimeVersion: appVersion` policy, so bump `expo.version` in `app.json` when

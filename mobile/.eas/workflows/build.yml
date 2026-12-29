@@ -1,0 +1,55 @@
+name: Mobile iOS build
+
+# Expo Workflows configuration for the EAS GitHub integration.
+# Requires the Expo GitHub App to be installed and this EAS project linked
+# with Base directory set to "mobile" (because mobile/eas.json lives there).
+#
+# This workflow replaces a GitHub Actions EXPO_TOKEN pipeline; do not add a
+# duplicate .github/workflows/mobile-build.yml.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - 'packages/shared/ts/**'
+      - 'services/api/**'
+      - 'mobile/.eas/workflows/build.yml'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'EAS iOS build profile'
+        type: choice
+        options:
+          - preview
+          - production
+        required: true
+        default: production
+
+jobs:
+  build_ios_internal:
+    name: Build iOS internal QA
+    if: ${{ github.ref_name == 'main' || github.event.inputs.profile == 'preview' }}
+    type: build
+    params:
+      platform: ios
+      profile: preview
+      message: 'Internal QA build from ${{ github.sha }}'
+
+  build_ios_testflight:
+    name: Build iOS TestFlight
+    if: ${{ github.ref_name == 'main' || github.event.inputs.profile == 'production' }}
+    type: build
+    params:
+      platform: ios
+      profile: production
+      message: 'TestFlight build from ${{ github.sha }}'
+
+  submit_testflight:
+    name: Submit to TestFlight
+    needs: [build_ios_testflight]
+    type: submit
+    params:
+      build_id: ${{ jobs.build_ios_testflight.outputs.build_id }}
+      profile: production
