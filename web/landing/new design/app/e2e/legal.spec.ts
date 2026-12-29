@@ -31,8 +31,8 @@ test("approved legal routes publish Terms, DPA, Privacy and the sub-processor re
   await page.goto("/account-deletion");
   await expect(page.getByRole("heading", { name: "Account deletion", exact: true })).toBeVisible();
   await expect(page.getByText(/Settings → Account → Delete account/)).toBeVisible();
-  await expect(page.getByText(/compliance@mytradeportal\.co\.uk/)).toBeVisible();
-  await expect(page.getByText(/6 years/)).toBeVisible();
+  await expect(page.getByText(/compliance@mytradeportal\.co\.uk/).first()).toBeVisible();
+  await expect(page.getByText(/6 years/).first()).toBeVisible();
 
   await page.goto("/");
   await expect(page.locator("footer").getByRole("link", { name: "DPA", exact: true })).toHaveAttribute("href", "/dpa");
