@@ -739,6 +739,12 @@ test.describe.serial("G — Fresh business signup", () => {
 
   test("owner resumes the saved wizard step and credentials after reload (#482)", async ({ page }) => {
     const email = `resume-${Date.now()}@e2e.example.com`;
+    const persistedStep = () =>
+      page.evaluate(() => {
+        const raw = localStorage.getItem("mtp_onboarding_draft_v1");
+        const draft = raw ? (JSON.parse(raw) as { stepIndex?: number }) : null;
+        return draft?.stepIndex ?? -1;
+      });
     await page.goto("/", { waitUntil: "networkidle" });
     await page
       .locator('[data-testid="role-select"]')
@@ -754,6 +760,7 @@ test.describe.serial("G — Fresh business signup", () => {
     await tap(page, "account-terms-checkbox");
     await tapText(page, "Continue");
     await waitText(page, "Business identity");
+    await expect.poll(persistedStep).toBe(2);
 
     await page.reload({ waitUntil: "networkidle" });
     await waitText(page, "Business identity");
@@ -771,6 +778,7 @@ test.describe.serial("G — Fresh business signup", () => {
     await page.getByPlaceholder("e.g. Smith Electrical Ltd").fill("E2E Resume Electrical");
     await tapText(page, "Continue");
     await waitText(page, "Address & service area");
+    await expect.poll(persistedStep).toBe(3);
     await page.reload({ waitUntil: "networkidle" });
     await waitText(page, "Address & service area");
     await tap(page, "back-button");
