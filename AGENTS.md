@@ -132,7 +132,10 @@ triage check.
   price lists. Direct identifiers are redacted before prompts and Langfuse.
   Customer photos are blocked unless `LLM_VISION_API_BASE` is a non-Moonshot
   endpoint and `LLM_VISION_PROCESSING_REGION=uk_eu`; the first-party Moonshot
-  vision route can never satisfy that guard.
+  vision route can never satisfy that guard. OVHcloud AI Endpoints (France,
+  Gravelines) is the approved optional photo-AI provider under #461/#528;
+  production activation requires Art. 28 DPA verification and explicit
+  credential configuration in Railway only.
 - `services/api/evals/` is a golden-set eval harness: 15 representative UK
 domestic jobs scored on kind coverage, keyword hit-rate, guide price band, and
 line-count sanity. It is line-style aware: `--line-style job_summary` scores
