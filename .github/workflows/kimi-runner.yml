@@ -3,6 +3,8 @@ name: Kimi Issue Runner
 on:
   issues:
     types: [labeled]
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       issue_number:
@@ -26,15 +28,22 @@ concurrency:
 
 jobs:
   build-issue:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.label.name == 'agent:ready' && github.event.issue.pull_request == null)
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'issues' && github.event.label.name == 'agent:ready' && github.event.issue.pull_request == null) ||
+        (github.event_name == 'issue_comment' && github.event.sender.login == 'shand-j' && github.event.issue.pull_request == null)
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
       ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
       BASE_REF: ${{ inputs.base_ref || 'main' }}
+      EVENT_NAME: ${{ github.event_name }}
+      COMMENT_BODY: ${{ github.event.comment.body }}
       KIMI_CODE_KEY: ${{ secrets.KIMI_CODE_KEY }}
-      KIMI_CODE_HOME: ${{ runner.temp }}/kimi-code-home
+      KIMI_CODE_HOME: /tmp/kimi-code-home-${{ github.run_id }}
       KIMI_DISABLE_TELEMETRY: "1"
       KIMI_DISABLE_CRON: "1"
       KIMI_CODE_NO_AUTO_UPDATE: "1"
@@ -56,6 +65,9 @@ jobs:
       - name: Validate and claim the issue
         run: |
           set -euo pipefail
+          if [[ "$EVENT_NAME" == "issue_comment" ]]; then
+            gh issue edit "$ISSUE_NUMBER" --add-label agent:ready
+          fi
           gh issue view "$ISSUE_NUMBER" --json number,title,state,body,labels,comments > "$RUNNER_TEMP/issue.json"
           jq -e '.state == "OPEN" and ([.labels[].name] | index("agent:ready"))' "$RUNNER_TEMP/issue.json" >/dev/null
           gh label create agent:running --color 1d76db --description "A Kimi Actions run is in progress" --force
@@ -75,7 +87,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .kimi-code/runner
-          jq '{number, title, state, body, comments: [.comments[] | {author: .author.login, body}]}' \
+          jq --arg event_name "$EVENT_NAME" --arg owner_comment "$COMMENT_BODY" \
+            '{number, title, state, body, event_name: $event_name, owner_comment: $owner_comment, comments: [.comments[] | {author: .author.login, body}]}' \
             "$RUNNER_TEMP/issue.json" > .kimi-code/runner/issue.json
           cp .github/kimi/issue-prompt.md .kimi-code/runner/prompt.md
           printf '\nIssue number: %s\nBase ref: %s\nGitHub run ID: %s\n' \

@@ -31,7 +31,8 @@ as the source of truth for the *current* layout.
   on` / `Blocks` references. Add issues to Project 4, create native dependency
   and parent/sub-issue links, then apply `agent:ready` only when implementation
   may start. Reuse existing issues rather than duplicating them.
-- `.github/workflows/kimi-runner.yml` runs on `agent:ready` or manual dispatch.
+- `.github/workflows/kimi-runner.yml` runs on `agent:ready`, manual dispatch or
+  an owner (`shand-j`) issue comment, consolidating the earlier board-agent path.
   It uses pinned CLI `2.11.1`, `.github/kimi/config.toml`, the repository's
   `KIMI_CODE_KEY` secret and `KIMI_CODE_HOME` isolation. The agent edits/tests
   only; the workflow owns the isolated `kimi/issue-*` branch, commit and PR.

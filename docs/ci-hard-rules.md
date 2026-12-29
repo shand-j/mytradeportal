@@ -32,8 +32,9 @@ credentials into a context that must remain safe for forked-PR style workflows.
 
 The separately named `Kimi Issue Runner` is the only intentional live-model
 exception. It is an opt-in engineering automation workflow, not product
-verification: it runs only when a trusted maintainer applies `agent:ready` or
-manually dispatches an already-ready issue. It receives `KIMI_CODE_KEY`, never
+verification: it runs only when a trusted maintainer applies `agent:ready`, an
+owner (`shand-j`) comments on an issue, or a maintainer manually dispatches an
+already-ready issue. It receives `KIMI_CODE_KEY`, never
 the product LLM/Paddle/payment credentials, and produces an isolated PR for human
 review. Product CI still uses deterministic doubles and cannot pass by calling
 the Kimi runner.
