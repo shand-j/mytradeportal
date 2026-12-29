@@ -54,11 +54,13 @@ test.describe.serial("Auth/session restore regressions", () => {
 
     await page.route(`${tenant.base}/**`, (route) => route.abort("internetdisconnected"));
     await page.reload({ waitUntil: "networkidle" });
-    await page.locator('[data-testid="role-select"]').waitFor({ state: "visible", timeout: 30_000 });
+    const dashboardTab = page.locator('[data-testid="tab-dashboard"]');
+    await dashboardTab.waitFor({ state: "visible", timeout: 30_000 });
+    await expect(page.getByTestId("offline-banner")).toBeVisible();
+    await expect(page.locator('[data-testid="role-select"]')).toHaveCount(0);
 
     await page.unroute(`${tenant.base}/**`);
     await page.reload({ waitUntil: "networkidle" });
-    const dashboardTab = page.locator('[data-testid="tab-dashboard"]');
     const onboardingContinue = page.getByText("Continue", { exact: false }).first();
     await dashboardTab.or(onboardingContinue).waitFor({ state: "visible", timeout: 30_000 });
     await expect(page.locator('[data-testid="role-select"]')).toHaveCount(0);

@@ -616,10 +616,10 @@ test.describe.serial("F — In-app chat", () => {
   let leadId: string;
 
   test.beforeAll(async () => {
-    // Seeding up to 3 real-LLM follow-up turns (55-77s each) plus tenant
-    // creation can exceed the default 300s hook timeout.
+    // Chat is a Pro capability; the deterministic staging provider still uses
+    // the complete generation, persistence and review path.
     test.setTimeout(600_000);
-    tenant = await createTestTenant("chat");
+    tenant = await createTestTenant("chat", { planKey: "pro" });
     customer = { email: "f-customer@e2e.example.com", fullName: "E2E Chat Customer" };
     const lead = await seedLead(tenant, {
       title: "E2E Chat lead",
@@ -656,8 +656,7 @@ test.describe.serial("F — In-app chat", () => {
     await seedCommunication(tenant, { quoteRequestId: leadId, turns: 4 });
   });
 
-  // Seeding up to 3 LLM follow-ups plus the in-test follow-up can take several
-  // minutes with the real model (55-77s per call).
+  // Keep the slower end-to-end path available for deterministic and live-provider runs.
   test.slow();
   test("customer replies to an AI assistant follow-up", async ({ page }) => {
     await loginAsCustomer(page, tenant, { email: customer.email, password: CUSTOMER_PASSWORD });
@@ -686,8 +685,7 @@ test.describe.serial("F — In-app chat", () => {
     // ai_metadata.complete=true). How many questions the LLM spends before
     // the in-test reply varies (early confident closures make seeded turns
     // no-ops), so this reply may not be the final turn: poll through any
-    // extra AI turns until the last message is a closure. Each LLM call
-    // takes 55-77s.
+    // extra AI turns until the last message is a closure, with a bounded deadline.
     type ChatMessage = {
       body: string;
       sender_role: string;
@@ -741,6 +739,12 @@ test.describe.serial("G — Fresh business signup", () => {
 
   test("owner resumes the saved wizard step and credentials after reload (#482)", async ({ page }) => {
     const email = `resume-${Date.now()}@e2e.example.com`;
+    const persistedStep = () =>
+      page.evaluate(() => {
+        const raw = localStorage.getItem("mtp_onboarding_draft_v1");
+        const draft = raw ? (JSON.parse(raw) as { stepIndex?: number }) : null;
+        return draft?.stepIndex ?? -1;
+      });
     await page.goto("/", { waitUntil: "networkidle" });
     await page
       .locator('[data-testid="role-select"]')
@@ -756,6 +760,7 @@ test.describe.serial("G — Fresh business signup", () => {
     await tap(page, "account-terms-checkbox");
     await tapText(page, "Continue");
     await waitText(page, "Business identity");
+    await expect.poll(persistedStep).toBe(2);
 
     await page.reload({ waitUntil: "networkidle" });
     await waitText(page, "Business identity");
@@ -773,6 +778,7 @@ test.describe.serial("G — Fresh business signup", () => {
     await page.getByPlaceholder("e.g. Smith Electrical Ltd").fill("E2E Resume Electrical");
     await tapText(page, "Continue");
     await waitText(page, "Address & service area");
+    await expect.poll(persistedStep).toBe(3);
     await page.reload({ waitUntil: "networkidle" });
     await waitText(page, "Address & service area");
     await tap(page, "back-button");
