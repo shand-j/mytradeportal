@@ -166,7 +166,9 @@ electrician lands on the 2nd/3rd choice when the 1st doesn't fit.
 Plan tiers cap staff seats (`Plan.seats`: sole_trader 1, pro 5, team 15 —
 enforced by `POST /users/invite`). Pro adds photo analysis, customer AI
 follow-up and multi-user scheduling; Team adds role selection and team
-reporting. Admins invite staff via `POST /users/invite` (403 when the seat cap
+reporting. Pro also includes AI-assisted Amendment 4 EICR drafting and C1/C2
+remedial quotes under #49; a competent electrician must review and issue them.
+Admins invite staff via `POST /users/invite` (403 when the seat cap
 is reached); the invitee sets
 their password from a single-use emailed link (`POST /users/accept-invite`,
 links built on `PASSWORD_RESET_BASE_URL`, TTL `INVITE_TOKEN_TTL_DAYS`, and

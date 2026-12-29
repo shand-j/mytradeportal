@@ -53,6 +53,7 @@ Features include:
 • Editable quotes, VAT and optional job-summary line styles
 • Jobs, appointments and calendar sharing
 • Branded customer portal and six-digit business code
+• AI-assisted Amendment 4 EICR drafts and C1/C2 remedial quotes on Pro/Team
 • Invoices, bank-transfer details and optional Stripe card payments
 • Staff invites, assignment and business branding
 

@@ -22,7 +22,7 @@
 | Tier | Price (flat/business) | Capability differentiation |
 | --- | --- | --- |
 | **Sole Trader** | £39/month or £390/year; 1 user | Full portal + AI quote drafting, chase sequences (F2), online payments (F1), **Xero/QuickBooks sync (F5)**, data export, customer portal + intake-brief AI |
-| **Pro** | £59/month or £590/year; up to 5 users | + drawing/photo analysis, customer-facing AI chat assistant, multi-user scheduling |
+| **Pro** | £59/month or £590/year; up to 5 users | + drawing/photo analysis, AI-assisted EICR drafting, customer-facing AI chat assistant, multi-user scheduling |
 | **Team** | £119/month or £1,190/year; up to 15 users | + roles & permissions, team reporting, priority support |
 | **Trial** | — | 14 days with all features of the selected plan, no card; 30 days total after ≥3 sent AI-drafted quotes |
 

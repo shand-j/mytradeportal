@@ -93,6 +93,7 @@ function toDisplayPlan(plan: BillingPlan): Plan {
       "Everything in Sole Trader",
       seatLine,
       "Photo & drawing analysis",
+      "AI-assisted EICR certificates",
       "Customer chat assistant",
       "Team assignment & shared calendar",
     ],

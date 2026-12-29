@@ -33,6 +33,10 @@ All subscriptions include a 14-day free trial for eligible new subscribers. Pric
 
 Quotes and customer chat replies may be drafted by an AI assistant. Every AI output is shown as a draft and requires a human tradesperson to review and approve before it is sent to a customer. The app includes AI-processing disclosures during quote intake, photo upload, and in the onboarding consent screens.
 
+## Amendment 4 EICR drafting
+
+Pro and Team users can dictate inspection/test results, attach a job photo and draft a BS 7671:2018+A4:2026 EICR. C1/C2 observations create a linked draft remedial quote. AI never establishes compliance or invents missing measurements. A competent electrician must review every field and explicitly attest before A4 issue; issued records are immutable and quotes remain unsent drafts. AI drafting requires connectivity.
+
 ## Account deletion
 
 Users can delete their account from **More** → **Delete account**. The flow requires password confirmation, business-slug (or email) confirmation, and acknowledgement of any active Paddle or App Store subscription. Deletion is available to all account holders and initiates the process described in our privacy notice.

@@ -54,7 +54,7 @@ async function api(path, { method = "GET", body, headers: extraHeaders } = {}) {
   return payload;
 }
 
-function runSeedScript({ slug, name, adminEmail, adminPassword, adminName }) {
+function runSeedScript({ slug, name, adminEmail, adminPassword, adminName, planKey }) {
   const cmd = [
     "docker",
     "compose",
@@ -72,6 +72,7 @@ function runSeedScript({ slug, name, adminEmail, adminPassword, adminName }) {
     `SEED_ADMIN_PASSWORD=${shellQuote(adminPassword)}`,
     "-e",
     `SEED_ADMIN_NAME=${shellQuote(adminName)}`,
+    ...(planKey ? ["-e", `SEED_PLAN_KEY=${shellQuote(planKey)}`] : []),
     "api",
     "python",
     "-m",
@@ -109,15 +110,22 @@ function runSeedScript({ slug, name, adminEmail, adminPassword, adminName }) {
  * cannot reach the database. The admin user is created atomically with the
  * tenant, so it can log in immediately afterwards.
  */
-async function seedRemote({ slug, name, adminEmail, adminPassword, adminName }) {
+async function seedRemote({ slug, name, adminEmail, adminPassword, adminName, planKey }) {
   await api("/tenants", {
     method: "POST",
     headers: { "X-Setup-Token": process.env.E2E_STAGING_SETUP_TOKEN },
-    body: { slug, name, admin_email: adminEmail, admin_password: adminPassword, admin_name: adminName },
+    body: {
+      slug,
+      name,
+      admin_email: adminEmail,
+      admin_password: adminPassword,
+      admin_name: adminName,
+      ...(planKey ? { plan_key: planKey } : {}),
+    },
   });
 }
 
-export async function createTenant(prefix = "e2e", { vatRegistered = true } = {}) {
+export async function createTenant(prefix = "e2e", { vatRegistered = true, planKey = null } = {}) {
   const slug = slugify(prefix);
   const adminEmail = `owner-${slug}@e2e-regression.trade`;
   const adminPassword = "E2E-Password-1";
@@ -131,6 +139,7 @@ export async function createTenant(prefix = "e2e", { vatRegistered = true } = {}
       adminEmail,
       adminPassword,
       adminName,
+      planKey,
     });
   } else {
     runSeedScript({
@@ -139,6 +148,7 @@ export async function createTenant(prefix = "e2e", { vatRegistered = true } = {}
       adminEmail,
       adminPassword,
       adminName,
+      planKey,
     });
   }
 

@@ -54,6 +54,7 @@ export const PricingTiers: Tier[] = [
       'Everything in Sole Trader',
       'Up to 5 users',
       'Check photos & drawings',
+      'AI-assisted EICR certificates',
       'Customer chat assistant',
       'Team assignment',
       'Shared team calendar',

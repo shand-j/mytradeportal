@@ -123,8 +123,8 @@ Stripe Connect.
   web or native signup. Sending 3 AI-drafted quotes during the trial extends
   app access to 30 days in total. No paid subscription starts automatically.
 - Sole Trader (£39/£390), Pro (£59/£590) and Team (£119/£1,190) include 1/5/15
-  staff seats. Pro adds photo analysis, customer AI follow-up and multi-user
-  scheduling; Team adds role selection and team reporting.
+  staff seats. Pro adds photo analysis, AI-assisted EICR drafting, customer AI
+  follow-up and multi-user scheduling; Team adds role selection and team reporting.
 - The latest active Paddle or App Store entitlement controls staff access,
   effective plan and seats, including after the original trial expires. Comped
   reviewer/demo tenants retain their explicit access exception.

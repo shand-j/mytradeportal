@@ -1,0 +1,442 @@
+import { useState } from "react";
+import { Modal, ScrollView, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { WebView } from "react-native-webview";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  CERTIFICATE_ATTESTATION,
+  draftCertificate,
+  downloadCertificatePdf,
+  issueCertificate,
+  retryRemedialQuote,
+  updateCertificate,
+  type ApiCertificate,
+  type CertificateCircuit,
+  type CertificateObservation,
+  type CertificatePayload,
+} from "../../api/certificates";
+import { attachJobMedia, useJobDetail } from "../../api/jobs";
+import { uploadFileToApi } from "../../api/uploads";
+import { useAuthStore } from "../../stores/authStore";
+import { ApiError } from "../../lib/apiClient";
+import { AiProcessingNotice } from "../../components/ui/AiProcessingNotice";
+import { Button } from "../../components/ui/Button";
+import { FormField } from "../../components/ui/FormField";
+import { Header } from "../../components/ui/Header";
+import { Screen } from "../../components/ui/Screen";
+import { Text } from "../../components/ui/Text";
+import { VoiceInputButton } from "../../components/ui/VoiceInputButton";
+
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.detail;
+  return error instanceof Error ? error.message : "Please try again.";
+}
+
+function ukDateToIso(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(trimmed);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : trimmed;
+}
+
+function displayDate(value: string | null): string {
+  if (!value) return "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : value;
+}
+
+const emptyCircuit = (): CertificateCircuit => ({
+  circuitReference: "",
+  description: "",
+  protectiveDevice: "",
+  ratingAmps: "",
+  zsOhms: "",
+  insulationResistanceMegohms: "",
+  polarityVerified: null,
+  rcdTripMs: "",
+  notes: "",
+});
+
+const emptyObservation = (): CertificateObservation => ({
+  code: "C3",
+  description: "",
+  circuitReference: "",
+  location: "",
+  remedialAction: "",
+});
+
+export function CertificateIntakeScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { jobId } = useLocalSearchParams<{ jobId: string }>();
+  const { raw: job, isLoading } = useJobDetail(jobId);
+  const user = useAuthStore((state) => state.user);
+  const [transcript, setTranscript] = useState("");
+  const [mediaAssetId, setMediaAssetId] = useState<string | undefined>();
+  const [certificate, setCertificate] = useState<ApiCertificate | null>(null);
+  const [payload, setPayload] = useState<CertificatePayload | null>(null);
+  const [attested, setAttested] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pdfUri, setPdfUri] = useState<string | null>(null);
+
+  const generate = async () => {
+    if (!jobId || transcript.trim().length < 5) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await draftCertificate({ jobId, transcript: transcript.trim(), mediaAssetId });
+      setCertificate(result);
+      setPayload({
+        ...result.payload,
+        clientName: result.payload.clientName || job?.customer.name || "",
+        clientAddress: result.payload.clientAddress || job?.customer.address || "",
+        installationAddress: result.payload.installationAddress || job?.customer.address || "",
+        inspectorName: result.payload.inspectorName || user?.fullName || "",
+      });
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addPhoto = async () => {
+    if (!jobId) return;
+    setError(null);
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setError("Photo library access denied. You can still dictate the report without a photo.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.7,
+      allowsMultipleSelection: false,
+    });
+    if (result.canceled || !result.assets[0]) return;
+    setBusy(true);
+    try {
+      const asset = result.assets[0];
+      const uploaded = await uploadFileToApi("/files/upload", {
+        uri: asset.uri,
+        name: asset.fileName ?? `consumer-unit-${Date.now()}.jpg`,
+        type: asset.mimeType ?? "image/jpeg",
+      });
+      const updated = await attachJobMedia(jobId, {
+        fileUrl: uploaded.url,
+        fileKey: uploaded.key,
+        mimeType: asset.mimeType ?? "image/jpeg",
+        sizeBytes: asset.fileSize ?? undefined,
+        kind: "general",
+      });
+      const media = updated.mediaAssets?.find((item) => item.fileKey === uploaded.key);
+      setMediaAssetId(media?.id ?? updated.mediaAssets?.at(-1)?.id);
+      if (!media && !updated.mediaAssets?.length) {
+        throw new Error("The photo was uploaded but could not be linked to this job.");
+      }
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setField = <K extends keyof CertificatePayload>(key: K, value: CertificatePayload[K]) => {
+    setPayload((current) => (current ? { ...current, [key]: value } : current));
+    setAttested(false);
+  };
+
+  const saveReview = async (): Promise<ApiCertificate | null> => {
+    if (!certificate || !payload) return null;
+    const updated = await updateCertificate(certificate.id, payload);
+    setCertificate(updated);
+    setPayload(updated.payload);
+    return updated;
+  };
+
+  const issue = async () => {
+    if (!certificate || !payload || !attested) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await saveReview();
+      const issued = await issueCertificate(
+        certificate.id,
+        payload.inspectorName.trim() || user?.fullName || ""
+      );
+      setCertificate(issued);
+      setPayload(issued.payload);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openPdf = async () => {
+    if (!certificate) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setPdfUri(await downloadCertificatePdf(certificate.id));
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retryQuote = async () => {
+    if (!certificate) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setCertificate(await retryRemedialQuote(certificate.id));
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateCircuit = (index: number, patch: Partial<CertificateCircuit>) => {
+    if (!payload) return;
+    setField(
+      "circuits",
+      payload.circuits.map((circuit, position) =>
+        position === index ? { ...circuit, ...patch } : circuit
+      )
+    );
+  };
+
+  const updateObservation = (index: number, patch: Partial<CertificateObservation>) => {
+    if (!payload) return;
+    setField(
+      "observations",
+      payload.observations.map((observation, position) =>
+        position === index ? { ...observation, ...patch } : observation
+      )
+    );
+  };
+
+  const issued = certificate?.status === "issued";
+
+  return (
+    <Screen>
+      <Header title="Amendment 4 EICR" onBack={() => router.back()} />
+      <ScrollView className="flex-1" contentContainerClassName="gap-4 pb-8">
+        <Text variant="body" color="secondary">
+          {job?.title ?? (isLoading ? "Loading job…" : "Inspection report")}
+        </Text>
+        <AiProcessingNotice context="certificate" />
+        {error && (
+          <Text testID="certificate-error" variant="caption" color="warning">
+            {error}
+          </Text>
+        )}
+
+        {!certificate && (
+          <>
+            <View className="gap-2 rounded-2xl bg-slate-100 p-4">
+              <Text variant="body" weight="semibold">
+                Dictate or enter inspection results
+              </Text>
+              <FormField
+                label="Inspection and test notes"
+                value={transcript}
+                onChangeText={setTranscript}
+                placeholder="Example: Circuit 1 has no RCD protection, code C2…"
+                multiline
+                numberOfLines={7}
+                testID="certificate-transcript"
+              />
+              <VoiceInputButton
+                value={transcript}
+                onChangeText={setTranscript}
+                testID="certificate-dictate"
+                disabled={busy}
+              />
+              <Button
+                testID="certificate-add-photo"
+                title={mediaAssetId ? "Consumer unit photo attached" : "Add consumer unit photo"}
+                variant="outline"
+                disabled={busy}
+                onPress={() => void addPhoto()}
+              />
+              <Button
+                testID="certificate-generate"
+                title={busy ? "Drafting…" : "Draft EICR with AI"}
+                disabled={busy || transcript.trim().length < 5}
+                onPress={() => void generate()}
+              />
+            </View>
+          </>
+        )}
+
+        {certificate && payload && (
+          <>
+            <View className="gap-2 rounded-2xl bg-amber-50 p-4">
+              <Text variant="body" weight="semibold">
+                {issued ? `Issued ${certificate.certificateNumber}` : "Draft: verify every field"}
+              </Text>
+              <Text variant="caption" color="secondary">
+                AI cannot establish compliance. Check the actual inspection, measurements, current
+                BS 7671 requirements and every C1/C2 remedial line before issue.
+              </Text>
+            </View>
+
+            {certificate.generationError && (
+              <Text variant="caption" color="warning">
+                {certificate.generationError}
+              </Text>
+            )}
+
+            <FormField label="Client name" value={payload.clientName} onChangeText={(v) => setField("clientName", v)} editable={!issued} testID="certificate-client-name" />
+            <FormField label="Client address" value={payload.clientAddress} onChangeText={(v) => setField("clientAddress", v)} editable={!issued} testID="certificate-client-address" />
+            <FormField label="Installation address" value={payload.installationAddress} onChangeText={(v) => setField("installationAddress", v)} editable={!issued} testID="certificate-installation-address" />
+            <FormField label="Inspection date (DD-MM-YYYY)" value={displayDate(payload.inspectionDate)} onChangeText={(v) => setField("inspectionDate", ukDateToIso(v))} editable={!issued} testID="certificate-inspection-date" />
+            <FormField label="Inspector name" value={payload.inspectorName} onChangeText={(v) => setField("inspectorName", v)} editable={!issued} testID="certificate-inspector-name" />
+            <FormField label="Qualification / scheme reference" value={payload.qualificationReference} onChangeText={(v) => setField("qualificationReference", v)} editable={!issued} testID="certificate-qualification" />
+            <FormField label="Extent covered" value={payload.extent} onChangeText={(v) => setField("extent", v)} editable={!issued} testID="certificate-extent" />
+            <FormField label="Operational limitations" value={payload.limitations} onChangeText={(v) => setField("limitations", v)} editable={!issued} testID="certificate-limitations" />
+            <FormField label="Supply and distribution details" value={payload.supplyDetails} onChangeText={(v) => setField("supplyDetails", v)} editable={!issued} testID="certificate-supply" />
+            <FormField label="Next inspection date (DD-MM-YYYY)" value={displayDate(payload.nextInspectionDate)} onChangeText={(v) => setField("nextInspectionDate", ukDateToIso(v))} editable={!issued} testID="certificate-next-inspection" />
+
+            <View className="gap-2">
+              <Text variant="body" weight="semibold">Overall assessment</Text>
+              {(["needs_review", "satisfactory", "unsatisfactory"] as const).map((value) => (
+                <Button
+                  key={value}
+                  testID={`certificate-assessment-${value}`}
+                  title={value === "needs_review" ? "Needs review" : value === "satisfactory" ? "Satisfactory" : "Unsatisfactory"}
+                  variant={payload.overallAssessment === value ? "primary" : "outline"}
+                  disabled={issued}
+                  onPress={() => setField("overallAssessment", value)}
+                />
+              ))}
+            </View>
+
+            <View className="gap-3 rounded-2xl bg-slate-100 p-4">
+              <Text variant="body" weight="semibold">Circuit details and test results</Text>
+              {payload.circuits.map((circuit, index) => (
+                <View key={index} className="gap-2 border-b border-slate-200 pb-3">
+                  <FormField label="Circuit reference" value={circuit.circuitReference} onChangeText={(v) => updateCircuit(index, { circuitReference: v })} editable={!issued} testID={`certificate-circuit-${index}-reference`} />
+                  <FormField label="Circuit description" value={circuit.description} onChangeText={(v) => updateCircuit(index, { description: v })} editable={!issued} testID={`certificate-circuit-${index}-description`} />
+                  <FormField label="Protective device" value={circuit.protectiveDevice} onChangeText={(v) => updateCircuit(index, { protectiveDevice: v })} editable={!issued} testID={`certificate-circuit-${index}-device`} />
+                  <FormField label="Rating (A)" value={circuit.ratingAmps} onChangeText={(v) => updateCircuit(index, { ratingAmps: v })} editable={!issued} testID={`certificate-circuit-${index}-rating`} />
+                  <FormField label="Zs (ohms)" value={circuit.zsOhms} onChangeText={(v) => updateCircuit(index, { zsOhms: v })} editable={!issued} testID={`certificate-circuit-${index}-zs`} />
+                  <FormField label="Insulation resistance (Mohms)" value={circuit.insulationResistanceMegohms} onChangeText={(v) => updateCircuit(index, { insulationResistanceMegohms: v })} editable={!issued} testID={`certificate-circuit-${index}-ir`} />
+                  <FormField label="RCD trip time (ms)" value={circuit.rcdTripMs} onChangeText={(v) => updateCircuit(index, { rcdTripMs: v })} editable={!issued} testID={`certificate-circuit-${index}-rcd`} />
+                  <FormField label="Circuit notes" value={circuit.notes} onChangeText={(v) => updateCircuit(index, { notes: v })} editable={!issued} testID={`certificate-circuit-${index}-notes`} />
+                </View>
+              ))}
+              {!issued && (
+                <Button
+                  testID="certificate-add-circuit"
+                  title="Add circuit"
+                  variant="outline"
+                  onPress={() => setField("circuits", [...payload.circuits, emptyCircuit()])}
+                />
+              )}
+            </View>
+
+            <View className="gap-3 rounded-2xl bg-slate-100 p-4">
+              <Text variant="body" weight="semibold">Observations</Text>
+              {payload.observations.map((observation, index) => (
+                <View key={index} className="gap-2 border-b border-slate-200 pb-3">
+                  <Text variant="body" weight="semibold">{observation.code}</Text>
+                  <FormField label="Observation" value={observation.description} onChangeText={(v) => updateObservation(index, { description: v })} editable={!issued} testID={`certificate-observation-${index}-description`} />
+                  <FormField label="Circuit reference" value={observation.circuitReference} onChangeText={(v) => updateObservation(index, { circuitReference: v })} editable={!issued} testID={`certificate-observation-${index}-circuit`} />
+                  <FormField label="Location" value={observation.location} onChangeText={(v) => updateObservation(index, { location: v })} editable={!issued} testID={`certificate-observation-${index}-location`} />
+                  <FormField label="Remedial action" value={observation.remedialAction} onChangeText={(v) => updateObservation(index, { remedialAction: v })} editable={!issued} testID={`certificate-observation-${index}-remedial`} />
+                </View>
+              ))}
+              {!issued && (
+                <Button
+                  testID="certificate-add-observation"
+                  title="Add observation"
+                  variant="outline"
+                  onPress={() => setField("observations", [...payload.observations, emptyObservation()])}
+                />
+              )}
+            </View>
+
+            <FormField label="Report notes" value={payload.notes} onChangeText={(v) => setField("notes", v)} editable={!issued} testID="certificate-notes" />
+
+            {certificate.remedialQuoteId && (
+              <Button
+                testID="certificate-remedial-quote"
+                title="Review remedial quote"
+                variant="outline"
+                onPress={() => router.push(`/(trade)/quote/${certificate.remedialQuoteId}`)}
+              />
+            )}
+            {certificate.remedialQuoteError && (
+              <Button
+                testID="certificate-retry-quote"
+                title="Retry remedial quote"
+                variant="outline"
+                disabled={busy}
+                onPress={() => void retryQuote()}
+              />
+            )}
+
+            {!issued && (
+              <>
+                <Button
+                  testID="certificate-save-review"
+                  title={busy ? "Saving…" : "Save reviewed report"}
+                  variant="outline"
+                  disabled={busy}
+                  onPress={() => {
+                    setBusy(true);
+                    setError(null);
+                    void saveReview()
+                      .catch((cause) => setError(errorMessage(cause)))
+                      .finally(() => setBusy(false));
+                  }}
+                />
+                <Button
+                  testID="certificate-attestation"
+                  title={attested ? "Verification confirmed" : "Confirm I have verified this report"}
+                  variant="outline"
+                  onPress={() => setAttested((current) => !current)}
+                />
+                <Text variant="caption" color="secondary">{CERTIFICATE_ATTESTATION}</Text>
+                <Button
+                  testID="certificate-issue"
+                  title="Issue signed A4 report"
+                  disabled={busy || !attested}
+                  onPress={() => void issue()}
+                />
+              </>
+            )}
+            <Button
+              testID="certificate-view-pdf"
+              title={busy ? "Loading…" : issued ? "View issued A4 PDF" : "Preview A4 PDF"}
+              variant="outline"
+              disabled={busy}
+              onPress={() => void openPdf()}
+            />
+          </>
+        )}
+      </ScrollView>
+
+      <Modal visible={!!pdfUri} animationType="slide" onRequestClose={() => setPdfUri(null)}>
+        <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+          <Header title="EICR A4 PDF" onBack={() => setPdfUri(null)} />
+          {pdfUri && (
+            <WebView
+              source={{ uri: pdfUri }}
+              originWhitelist={["*"]}
+              allowFileAccess
+              style={{ flex: 1 }}
+            />
+          )}
+        </View>
+      </Modal>
+    </Screen>
+  );
+}

@@ -20,10 +20,12 @@ not authorise a release or replace live/device evidence.
   public intake, secure quote/invoice/payment pages, and customer portal.
 - **Web back-office** (`web/app`) — available code, but its Railway deployment
   is parked and it is not a required GA surface.
-- **Certificates are excluded.** The certificate prototype has no backend
-  persistence and must not be promised to customers. Offline launch support is
-  limited to cached recent jobs and queued job edits with visible sync state;
-  AI, payments, uploads and account/security changes require connectivity.
+- **Certificates:** Pro/Team include AI-assisted BS 7671:2018+A4:2026 EICR
+  drafts, C1/C2 remedial quotes and reviewed A4 issue under #49. AI never
+  establishes compliance or auto-issues/sends. Qualified template/device review
+  remains a release gate. Offline launch support is limited to cached recent
+  jobs and queued job edits; AI, payments, uploads and account/security changes
+  require connectivity.
 - **API** (`services/api`) — FastAPI, RLS-enforced multi-tenancy, structured
   JSON logs on stdout (request IDs, LLM call metrics), `/health` + `/ready`,
   the reminder scheduler (email quote/invoice chasers + SMS Works SMS appointment
@@ -212,7 +214,7 @@ doc's caveat).
 
 | Item | Impact | Effort |
 |---|---|---|
-| Certificates are excluded from beta UI; no certificate backend or persistence exists | No unsupported certificate issuance/persistence claim | Future scope (needs certificates API) |
+| Amendment 4 EICR drafting is P0 under #49 | Qualified template review and physical-device evidence required | Release gate |
 | Voice features deferred (post-beta) | none — no UI leads to them | scoped separately |
 | OCERP/BoQ parked (501) | none — UI removed | product decision |
 | `web/app` mock layer (`src/lib/mock`, `dataStore`) is dead code | bundle weight only | 1–2 h |

@@ -3,7 +3,7 @@ import { Icon } from "./Icon";
 import { Text } from "./Text";
 
 export type AiProcessingNoticeProps = {
-  context: "generate" | "refine" | "intake" | "photos";
+  context: "generate" | "refine" | "intake" | "photos" | "certificate";
   testID?: string;
 };
 
@@ -16,6 +16,8 @@ const COPY = {
     "AI processing: your description and photos are sent to a third-party AI provider to assess the request and prepare a draft. The electrician reviews the quote before sending it.",
   photos:
     "Photos are shared with the electrician and may be sent to a third-party AI provider to identify visible job details. Avoid documents or personal information in photos.",
+  certificate:
+    "AI processing: dictated results and selected photos are sent to a third-party AI provider to draft this report. AI cannot certify compliance. A competent electrician must verify every field, test result and observation before issue.",
 } as const;
 
 export function AiProcessingNotice({ context, testID }: AiProcessingNoticeProps) {

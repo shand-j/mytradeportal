@@ -31,7 +31,7 @@ If iPad support is disabled deliberately, rebuild and rerun the native audit bef
 - Use a complete but plausible business: App Review Electrical, logo, brand colour, bank details, active Pro entitlement, one staff owner, customers, quotes, jobs and invoices.
 - Use realistic UK dates (`dd/mm/yyyy`), GBP values to two decimals and plausible working-hour appointments. No raw enum values, loading indicators, empty-error states, debug controls or placeholder text.
 - No passwords, bearer tokens, magic-link tokens, card details, provider credentials, personal email addresses or real customer details may appear.
-- Do not show certificates or deposits/partial payments. These are excluded from launch. Offline claims are limited to recent-job viewing and queued job edits under #48; do not imply offline AI, payments or uploads.
+- Do not show deposits/partial payments. Certificate imagery must be limited to the actual Amendment 4 EICR draft/review flow under #49, with no automated-compliance claim. Offline claims are limited to recent-job viewing and queued job edits under #48; do not imply offline AI, payments or uploads.
 - Do not add unsourced ratings, savings, setup-time or performance claims. Any comparison claim remains gated by #479.
 - Keep all eight scenes in the same order for iPhone and iPad. Capture cleanly at the listed native size, without cropping the UI to fit a device frame.
 
@@ -66,6 +66,7 @@ These are evidence captures, not extra App Store product-page shots. Store them 
 | Signup/onboarding | New synthetic business creation, unticked B2B consent and plan selection; session survives cold relaunch | #464 |
 | StoreKit purchase lifecycle | Sandbox purchase, entitlement activation, Restore Purchases, manage/cancel and expiry states | #452/#464 |
 | Failed AI generation | Recoverable failed draft and link/action to open it; include only as QA evidence, never as a product-page shot | #464 |
+| Amendment 4 EICR | Dictated results, consumer-unit photo, C1/C2 draft quote, review attestation and final A4 output; qualified review remains mandatory | #49/#464 |
 | Customer magic link | Customer reaches the intended object with tenant branding; redact the token | #464 |
 | Quote acceptance and booking | Accepted quote, selected dates and the resulting draft/confirmed job | #464 |
 | Payment | Authorised Stripe test evidence and correct invoice status; no real card unless the separate live-payment gate explicitly requires it | #32/#464 |

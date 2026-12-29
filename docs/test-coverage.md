@@ -72,8 +72,8 @@ Shared API-test support not tied to one journey: test_tenancy.py:3, test_tenant_
 | QR asset pack | PRD-Customer-Portal.md §4.1; S4 | in-app QR modal built (ae1f3a6); print assets not |
 | Xero/QuickBooks sync | Delivery Plan Phase 1; PRD-Pricing-and-Billing.md §2 | planned, all tiers |
 | Deposits / partial payments | PRD-Pricing-and-Billing.md §2 (Pro gate); backlog F6/F7 | planned |
-| Certificates MVP | PRD-Pricing-and-Billing.md §2; backlog F8 | mobile client-only prototype exists; no backend |
-| Offline mode | PRD-Pricing-and-Billing.md §2; backlog F9 | planned |
+| AI Amendment 4 EICR + C1/C2 remedial quotes | features/ai-certificates.feature; #49 | native + API + PDF implemented; qualified/device acceptance pending |
+| Offline recent jobs + queued edits | features/offline-mode.feature; #48 | native + API implemented; device acceptance pending |
 | Multi-user / roles | Team tier, plans.py / Pricing PRD §2 | assignee field exists; no invitations/roles |
 
 Resolved: portal wildcard domains S3 — `.railway/railway.ts` declares

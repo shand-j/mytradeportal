@@ -36,6 +36,7 @@ from app.routers import (
     billing,
     businesses,
     calendar,
+    certificates,
     communications,
     contacts,
     customer_portal,
@@ -210,6 +211,7 @@ app.include_router(quotes.router)
 app.include_router(jobs.router)
 app.include_router(appointments.router)
 app.include_router(calendar.router)
+app.include_router(certificates.router)
 app.include_router(invoices.router)
 app.include_router(payments.router)
 app.include_router(accounting.router)

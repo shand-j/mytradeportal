@@ -1038,7 +1038,13 @@ def test_plan_catalog_tiers_differ_by_capability_only() -> None:
     }
     assert sole.features == frozenset(base)
     assert pro.features == frozenset(
-        base | {"drawing_analysis", "customer_chat_assistant", "multi_user_scheduling"}
+        base
+        | {
+            "drawing_analysis",
+            "customer_chat_assistant",
+            "certificates",
+            "multi_user_scheduling",
+        }
     )
     assert team.features == frozenset(pro.features | {"roles_permissions", "team_reporting"})
 

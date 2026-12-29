@@ -2349,3 +2349,81 @@ class OnboardingStatusRead(BaseModel):
     onboarding_progress: dict[str, Any]
     launch_enabled: bool = False
     pending_steps: list[str] = Field(default_factory=list)
+
+
+class CertificateObservation(BaseModel):
+    code: Literal["C1", "C2", "C3", "FI"]
+    description: str = ""
+    circuit_reference: str = ""
+    location: str = ""
+    remedial_action: str = ""
+
+
+class CertificateCircuitResult(BaseModel):
+    circuit_reference: str = ""
+    description: str = ""
+    protective_device: str = ""
+    rating_amps: str = ""
+    zs_ohms: str = ""
+    insulation_resistance_megohms: str = ""
+    polarity_verified: bool | None = None
+    rcd_trip_ms: str = ""
+    notes: str = ""
+
+
+class CertificatePayload(BaseModel):
+    client_name: str = ""
+    client_address: str = ""
+    installation_address: str = ""
+    inspection_date: date | None = None
+    inspector_name: str = ""
+    qualification_reference: str = ""
+    extent: str = ""
+    limitations: str = ""
+    overall_assessment: Literal["satisfactory", "unsatisfactory", "needs_review"] = "needs_review"
+    next_inspection_date: date | None = None
+    supply_details: str = ""
+    observations: list[CertificateObservation] = Field(default_factory=list)
+    circuits: list[CertificateCircuitResult] = Field(default_factory=list)
+    notes: str = ""
+
+
+class CertificateDraftCreate(BaseModel):
+    job_id: UUID
+    transcript: str = Field(min_length=5, max_length=12000)
+    media_asset_id: UUID | None = None
+
+
+class CertificateUpdate(BaseModel):
+    payload: CertificatePayload
+
+
+class CertificateIssueRequest(BaseModel):
+    signer_name: str = Field(min_length=2, max_length=255)
+    attestation: Literal[
+        "I have verified this report against the inspection, test results and current BS 7671 requirements."
+    ]
+
+
+class CertificateRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    tenant_id: UUID
+    job_id: UUID
+    contact_id: UUID
+    source_media_id: UUID | None
+    remedial_quote_id: UUID | None
+    remedial_quote_error: str | None
+    certificate_number: str | None
+    standard: str
+    status: str
+    payload: CertificatePayload
+    ai_metadata: dict[str, Any]
+    generation_error: str | None
+    issued_by_id: UUID | None
+    issued_by_name: str | None
+    issued_at: datetime | None
+    signature_attestation: str | None
+    created_at: datetime
+    updated_at: datetime

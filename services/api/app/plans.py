@@ -56,6 +56,7 @@ PRO_EXTRA_FEATURES: frozenset[str] = frozenset(
     {
         "drawing_analysis",
         "customer_chat_assistant",
+        "certificates",
         "multi_user_scheduling",
     }
 )

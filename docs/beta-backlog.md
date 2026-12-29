@@ -187,6 +187,6 @@ P0 beta-critical / P1 plan item / P2 evidence-backed / P3 idea.
 | Wave D pricing evidence + Paddle catalog update | D | P1 plan item | [Delivery Plan Phase 3](mytradeportal-research/Delivery-Plan-Pre-Beta-to-Launch.md) · [Pricing PRD §3.3](mytradeportal-research/PRD-Pricing-and-Billing.md) | planned |
 | Xero/QuickBooks sync on all tiers | — | P1 plan item | [Delivery Plan Phase 1](mytradeportal-research/Delivery-Plan-Pre-Beta-to-Launch.md) · [Pricing PRD §2 (Tradify parity)](mytradeportal-research/PRD-Pricing-and-Billing.md) | planned |
 | F6/F7 deposits + optional line items | F | P2 evidence-backed | [Pricing PRD §2 (Pro gate)](mytradeportal-research/PRD-Pricing-and-Billing.md) | planned |
-| F8 certificates MVP | F | P2 evidence-backed | [Pricing PRD §2](mytradeportal-research/PRD-Pricing-and-Billing.md) | planned |
-| F9 offline mode | F | P2 evidence-backed | [Pricing PRD §2](mytradeportal-research/PRD-Pricing-and-Billing.md) | planned |
+| F8 AI-assisted Amendment 4 EICR + remedial quotes | F | P0 launch | [AI certificate spec](features/ai-certificates.feature) · #49 | implemented; qualified/device acceptance pending |
+| F9 offline recent jobs + queued edits | F | P0 launch | [Offline spec](features/offline-mode.feature) · #48 | implemented; device acceptance pending |
 | 88s → <30s generation latency: streaming + timeout ladder | — | P1 plan item | [Delivery Plan launch gates (latency)](mytradeportal-research/Delivery-Plan-Pre-Beta-to-Launch.md) | planned |

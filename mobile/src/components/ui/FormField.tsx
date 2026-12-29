@@ -20,6 +20,7 @@ export type FormFieldProps = {
   maxLength?: number;
   multiline?: boolean;
   numberOfLines?: number;
+  editable?: boolean;
   testID?: string;
 };
 

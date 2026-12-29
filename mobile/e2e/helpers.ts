@@ -18,7 +18,7 @@ export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve
 export { expect };
 
 async function loadCreateTenant(): Promise<
-  (prefix?: string, options?: { vatRegistered?: boolean }) => Promise<Tenant>
+  (prefix?: string, options?: { vatRegistered?: boolean; planKey?: string }) => Promise<Tenant>
 > {
   // @ts-ignore: Node ESM helper loaded at runtime.
   const mod = (await import("./create-tenant.mjs")) as {
@@ -37,7 +37,7 @@ async function loadSeedHelpers(): Promise<Record<string, (...args: any[]) => any
 
 export async function createTestTenant(
   prefix?: string,
-  options?: { vatRegistered?: boolean }
+  options?: { vatRegistered?: boolean; planKey?: string }
 ): Promise<Tenant> {
   const create = await loadCreateTenant();
   return create(prefix ?? "regression", options);

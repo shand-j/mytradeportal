@@ -1922,3 +1922,43 @@ class AccountingPayment(Base, TimestampMixin):
         index=True,
     )
     provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+
+
+class ElectricalCertificate(TenantScopedBase):
+    """Reviewable EICR draft and immutable issue evidence for a real job."""
+
+    __tablename__ = "electrical_certificates"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "certificate_number", name="uq_electrical_certificates_tenant_number"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    job_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    contact_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), nullable=False
+    )
+    source_media_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("media_assets.id", ondelete="SET NULL"), nullable=True
+    )
+    remedial_quote_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True
+    )
+    remedial_quote_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    certificate_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    standard: Mapped[str] = mapped_column(
+        String(50), default="BS 7671:2018+A4:2026", nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(20), default="draft", nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    ai_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    generation_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    issued_by_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    issued_by_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    signature_attestation: Mapped[str | None] = mapped_column(Text, nullable=True)
