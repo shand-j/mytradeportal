@@ -20,9 +20,10 @@ not authorise a release or replace live/device evidence.
   public intake, secure quote/invoice/payment pages, and customer portal.
 - **Web back-office** (`web/app`) — available code, but its Railway deployment
   is parked and it is not a required GA surface.
-- **Certificates and offline mode are excluded.** The certificate prototype has
-  no backend persistence and offline sync is not a real delivery mechanism;
-  neither may be promised to customers.
+- **Certificates are excluded.** The certificate prototype has no backend
+  persistence and must not be promised to customers. Offline launch support is
+  limited to cached recent jobs and queued job edits with visible sync state;
+  AI, payments, uploads and account/security changes require connectivity.
 - **API** (`services/api`) — FastAPI, RLS-enforced multi-tenancy, structured
   JSON logs on stdout (request IDs, LLM call metrics), `/health` + `/ready`,
   the reminder scheduler (email quote/invoice chasers + SMS Works SMS appointment

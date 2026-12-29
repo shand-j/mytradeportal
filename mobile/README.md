@@ -70,7 +70,10 @@ native code changes between OTA updates.
 The release build runs in **connected mode** against a real `services/api` backend.
 Set `EXPO_PUBLIC_API_BASE_URL` to a running API instance. Trade login then calls
 `POST /auth/token`, stores the bearer token in the iOS Keychain
-(`expo-secure-store`), and wired screens fetch live data.
+(`expo-secure-store`), and wired screens fetch live data. Recently loaded jobs
+and details are cached per tenant/user, and job edits queue for ordered replay
+after reconnection. AI, payments, uploads and account/security changes require
+connectivity.
 
 `EXPO_PUBLIC_*` variables are inlined by Metro at bundle time, so restart the dev
 server after changing them.

@@ -44,7 +44,7 @@ pnpm test:unit    # Vitest unit tests
 ## Notes
 
 - Light mode only at launch; dark mode is post-MVP.
-- White-label branding is fetched live from the backend (`fetchPublicConfig` in `src/api/businesses.ts`) for the target business slug; there is no offline demo/mock mode.
+- White-label branding is fetched live from the backend (`fetchPublicConfig` in `src/api/businesses.ts`) for the target business slug; there is no demo/mock-data mode. Offline support covers cached recent jobs/details and queued job edits, scoped to tenant and user, with visible pending/error state.
 - Use shared theme tokens (`@mtp/shared-ts`) for colors, spacing, and typography.
 - The old React Navigation navigators and `App.tsx` entry point were removed; the app now boots from `expo-router/entry` via `app/_layout.tsx`.
 - **No Expo Go.** Development uses a dev-client build (`expo-dev-client` is a

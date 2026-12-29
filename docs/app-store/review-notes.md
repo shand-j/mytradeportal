@@ -5,7 +5,7 @@ Update all `[OWNER: ...]` placeholders before submission.
 
 ---
 
-My Trade Portal is a field-service management app for UK tradespeople. It is **connected-mode only**: every call hits our real FastAPI backend. There is no offline demo or mock-data mode.
+My Trade Portal is a field-service management app for UK tradespeople using the real FastAPI backend. Recently loaded jobs and queued job edits are available offline with visible sync state; AI generation, payments, uploads and account/security changes require a connection. There is no mock-data demo mode.
 
 ## Sign-in and accounts
 

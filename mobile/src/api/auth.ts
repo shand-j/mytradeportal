@@ -1,5 +1,6 @@
 import { api } from "../lib/apiClient";
 import { tokenStorage } from "../lib/tokenStorage";
+import { sessionCache } from "../lib/sessionCache";
 import { useQuery } from "@tanstack/react-query";
 
 export type ApiUser = {
@@ -42,7 +43,7 @@ export async function fetchMe(): Promise<ApiUser> {
 }
 
 export async function logoutToken(): Promise<void> {
-  await tokenStorage.clear();
+  await Promise.all([tokenStorage.clear(), sessionCache.clear()]);
 }
 
 /**

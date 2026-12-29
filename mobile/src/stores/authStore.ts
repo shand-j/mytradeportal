@@ -17,6 +17,7 @@ import {
 } from "../api/onboarding";
 import { ApiError, NetworkError } from "../lib/apiClient";
 import { tokenStorage } from "../lib/tokenStorage";
+import { sessionCache } from "../lib/sessionCache";
 import { useBusinessStore } from "./businessStore";
 import { usePaywallStore } from "./paywallStore";
 
@@ -72,6 +73,18 @@ const mapApiUser = (apiUser: ApiUser): User => ({
   role: asTradeRole(apiUser.role),
 });
 
+async function rememberSession(
+  user: User,
+  role: Exclude<AppRole, "guest">,
+  tenantId: string
+): Promise<void> {
+  try {
+    await sessionCache.save({ user, role, tenantId });
+  } catch {
+    // A storage failure must not undo a successful online login.
+  }
+}
+
 // Root-layout remounts (notably around iOS deep-link transitions) can trigger
 // session restoration more than once. Keep one in-flight restore to avoid
 // repeated auth round-trips and redirect churn.
@@ -115,6 +128,7 @@ export const useAuthStore = create<AuthState>((set) => ({
           isRegistering: false,
           loading: false,
         });
+        await rememberSession(mapApiUser(apiUser), "trade", apiUser.tenantId);
       } else {
         // Customer login is tenant-agnostic: the backend locates the account
         // by email across tenants when no slug is supplied.
@@ -127,6 +141,16 @@ export const useAuthStore = create<AuthState>((set) => ({
           isRegistering: false,
           loading: false,
         });
+        await rememberSession(
+          {
+            id: customer.id,
+            email: customer.email,
+            fullName: customer.fullName,
+            role: "owner",
+          },
+          "customer",
+          customer.tenantId
+        );
         try {
           // Tenant-agnostic login resolves the tenant server-side; load its
           // branding so customer flows that target a business (quote wizard)
@@ -171,6 +195,16 @@ export const useAuthStore = create<AuthState>((set) => ({
         isRegistering: false,
         loading: false,
       });
+      await rememberSession(
+        {
+          id: customer.id,
+          email: customer.email,
+          fullName: customer.fullName,
+          role: "owner",
+        },
+        "customer",
+        customer.tenantId
+      );
       return true;
     } catch (err) {
       set({ loading: false });
@@ -220,6 +254,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         isRegistering: false,
         loading: false,
       });
+      await rememberSession(mapApiUser(apiUser), "trade", apiUser.tenantId);
     } catch (err) {
       set({ loading: false });
       throw err;
@@ -257,6 +292,7 @@ export const useAuthStore = create<AuthState>((set) => ({
             isRegistering: false,
             loading: false,
           });
+          await rememberSession(mapApiUser(apiUser), "trade", apiUser.tenantId);
           return true;
         } catch (err) {
           // /auth/me rejects customer (homeowner) tokens — restore those via
@@ -285,6 +321,16 @@ export const useAuthStore = create<AuthState>((set) => ({
               } catch {
                 // Branding restore failed; non-fatal for the session itself.
               }
+              await rememberSession(
+                {
+                  id: customer.id,
+                  email: customer.email,
+                  fullName: customer.fullName,
+                  role: "owner",
+                },
+                "customer",
+                customer.tenantId
+              );
               return true;
             } catch (customerErr) {
               if (
@@ -304,6 +350,25 @@ export const useAuthStore = create<AuthState>((set) => ({
       } catch {
         // Network/SecureStore failures are transient; keep any stored token so
         // a later retry can restore the session.
+      }
+      try {
+        const [cached, tenantId] = await Promise.all([
+          sessionCache.read(),
+          tokenStorage.getTenantId(),
+        ]);
+        if (cached && cached.tenantId === tenantId) {
+          set({
+            user: cached.user,
+            role: cached.role,
+            sessionRestored: true,
+            onboardingComplete: true,
+            isRegistering: false,
+            loading: false,
+          });
+          return true;
+        }
+      } catch {
+        // No readable cached identity is equivalent to no offline session.
       }
       set({ loading: false, sessionRestored: true });
       return false;

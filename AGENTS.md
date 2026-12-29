@@ -57,7 +57,8 @@ trade businesses. The current working tree contains:
   the Qdrant catalogue used by the quote pipeline.
 - **`mobile/`** — the active React Native + Expo iOS app. It serves both the
 tradesperson and homeowner/customer flows against the real FastAPI backend
-(connected mode only — the old in-app demo/mock-data mode has been removed),
+(real FastAPI backend, with cached recent jobs and queued job edits offline;
+the old in-app demo/mock-data mode has been removed),
 and uses a white-label theme system.
 - **`web/app/`** — a React + Vite back-office SPA. It implements the tradesperson
 dashboard, CRM, quotes, jobs, invoices, calendar, reviews, AI insights, and settings.
@@ -648,9 +649,11 @@ npx eas-cli submit --platform ios --path <path-to>.ipa
 
 Runtime modes:
 
-- **Connected mode (only mode)** — set `EXPO_PUBLIC_API_BASE_URL=http://localhost:8000`.
+- **Connected + offline field mode** — set `EXPO_PUBLIC_API_BASE_URL=http://localhost:8000`.
 The app calls the real FastAPI backend and stores the bearer token in iOS Keychain via
-`expo-secure-store`. (The old in-app demo/mock-data mode was removed; the
+`expo-secure-store`. Recently loaded jobs and job details are cached per tenant/user;
+job edits queue locally and replay in order after reconnection. AI, payments, uploads
+and account/security changes remain online-only. (The old in-app demo/mock-data mode was removed; the
 `owner@demo.trade` / `demo123` accounts are real users seeded into the dev/e2e
 backend, not client-side mocks.)
 - **White-label** — set `EXPO_PUBLIC_BUSINESS_SLUG=<slug>` to fetch a tenant's public

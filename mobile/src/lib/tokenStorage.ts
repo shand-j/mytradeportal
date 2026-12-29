@@ -3,9 +3,9 @@ import * as SecureStore from "expo-secure-store";
 
 /**
  * Secure token storage. Uses the iOS Keychain (expo-secure-store) on device and
- * localStorage on web (secure-store is unavailable on web). Tokens are the only
- * thing we persist client-side; everything else is server state via TanStack
- * Query.
+ * localStorage on web (secure-store is unavailable on web). Non-secret session
+ * metadata and recent jobs are persisted separately by the offline store,
+ * scoped to tenant and user.
  */
 const TOKEN_KEY = "mtp_auth_token";
 const TENANT_KEY = "mtp_tenant_id";

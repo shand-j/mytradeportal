@@ -47,12 +47,6 @@ Feature: Parked and specified-not-built capabilities
     Then the tradesperson can issue a certificate against a completed job
 
   @gap
-  Scenario: Offline mode
-    # Spec: F9 in beta-backlog research alignment; PRD-Pricing-and-Billing.md §2.
-    Given no network connectivity
-    Then the tradesperson can view recent jobs and queue edits for sync
-
-  @gap
   Scenario: Multi-user teams with roles
     # Spec: Team tier in plans.py / PRD-Pricing-and-Billing.md §2 — jobs
     # already carry an assignee, but invitations, roles and permissions are

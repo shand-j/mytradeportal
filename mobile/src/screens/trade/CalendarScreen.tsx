@@ -89,7 +89,7 @@ export function CalendarScreen(_props: CalendarScreenProps) {
   const setScope = useCalendarStore((s) => s.setScope);
 
   const scopeFilter = showScopeFilter && scope === "me" && userId ? { assignedUserId: userId } : undefined;
-  const { jobs, isLoading } = useJobsList(
+  const { jobs, isLoading, isConnected } = useJobsList(
     // Multi-seat plans get the All/Me filter; "Me" narrows server-side to
     // jobs assigned to the signed-in user. Single-seat plans stay unfiltered.
     scopeFilter
@@ -418,7 +418,7 @@ export function CalendarScreen(_props: CalendarScreenProps) {
           ))}
           {listedJobs.length === 0 && !isLoading && (
             <Text variant="caption" color="secondary">
-              No jobs yet.
+              {isConnected ? "No jobs yet." : "No cached jobs are available on this device."}
             </Text>
           )}
         </ScrollView>

@@ -31,7 +31,7 @@ If iPad support is disabled deliberately, rebuild and rerun the native audit bef
 - Use a complete but plausible business: App Review Electrical, logo, brand colour, bank details, active Pro entitlement, one staff owner, customers, quotes, jobs and invoices.
 - Use realistic UK dates (`dd/mm/yyyy`), GBP values to two decimals and plausible working-hour appointments. No raw enum values, loading indicators, empty-error states, debug controls or placeholder text.
 - No passwords, bearer tokens, magic-link tokens, card details, provider credentials, personal email addresses or real customer details may appear.
-- Do not show certificates, deposits/partial payments or offline capability. These are excluded from launch.
+- Do not show certificates or deposits/partial payments. These are excluded from launch. Offline claims are limited to recent-job viewing and queued job edits under #48; do not imply offline AI, payments or uploads.
 - Do not add unsourced ratings, savings, setup-time or performance claims. Any comparison claim remains gated by #479.
 - Keep all eight scenes in the same order for iPhone and iPad. Capture cleanly at the listed native size, without cropping the UI to fit a device frame.
 
