@@ -8,12 +8,11 @@ Checked against Apple's [Screenshot specifications](https://developer.apple.com/
 
 - Supply at least one and no more than ten PNG/JPEG screenshots for each required device class. This plan uses eight.
 - Images cannot contain alpha channels/transparency.
-- **Required iPhone target:** iPhone with Dynamic Island, medium display. Capture the paired iPhone 17 Pro at **1206 × 2622 px portrait**. Apple also accepts 1179 × 2556 px for this class. The app is portrait-only.
-- **Required iPad target while `mobile/app.json` has `supportsTablet: true`:** iPad 13-inch at **2064 × 2752 px portrait**; Apple also accepts 2048 × 2732 px. Capture the same eight scenes in iPad portrait and check both the app and its text at that size.
+- **Required iPhone target:** iPhone with Dynamic Island, medium display. Capture the paired iPhone 17 Pro at **1206 × 2622 px portrait**. Apple also accepts 1179 × 2556 px for this class. The app is portrait-only and iPhone-only (`supportsTablet: false` in `mobile/app.json`).
 - Supplying the required highest-resolution assets allows Apple to scale for other displays. Upload additional sizes only if the scaled output fails visual review.
 - App previews are optional and are outside this screenshot inventory.
 
-If iPad support is disabled deliberately, rebuild and rerun the native audit before removing the iPad requirement.
+iPad support is deliberately disabled; do not capture or upload iPad screenshots.
 
 ## Existing assets and their disposition
 
@@ -26,14 +25,14 @@ If iPad support is disabled deliberately, rebuild and rerun the native audit bef
 
 ## Capture prerequisites
 
-- Record the release source SHA, TestFlight build number, device model, iOS/iPadOS version, storefront, backend release and capture timestamp.
+- Record the release source SHA, TestFlight build number, device model, iOS version, storefront, backend release and capture timestamp.
 - Use the exact submission candidate and the isolated synthetic review estate from #460. Do not use real customer data.
 - Use a complete but plausible business: App Review Electrical, logo, brand colour, bank details, active Pro entitlement, one staff owner, customers, quotes, jobs and invoices.
 - Use realistic UK dates (`dd/mm/yyyy`), GBP values to two decimals and plausible working-hour appointments. No raw enum values, loading indicators, empty-error states, debug controls or placeholder text.
 - No passwords, bearer tokens, magic-link tokens, card details, provider credentials, personal email addresses or real customer details may appear.
 - Do not show deposits/partial payments. Certificate imagery must be limited to the actual Amendment 4 EICR draft/review flow under #49, with no automated-compliance claim. Offline claims are limited to recent-job viewing and queued job edits under #48; do not imply offline AI, payments or uploads.
 - Do not add unsourced ratings, savings, setup-time or performance claims. Any comparison claim remains gated by #479.
-- Keep all eight scenes in the same order for iPhone and iPad. Capture cleanly at the listed native size, without cropping the UI to fit a device frame.
+- Keep all eight scenes in the same order for iPhone only. Capture cleanly at the listed native size, without cropping the UI to fit a device frame.
 
 ## Required App Store product-page set
 
@@ -74,7 +73,7 @@ These are evidence captures, not extra App Store product-page shots. Store them 
 | Customer account deletion | Fresh mailbox verification and synthetic-account completion; redact the verification code | #474/#464 |
 | Native permissions | Photo library, microphone/speech and notification prompts with their actual purpose strings | #461/#464 |
 | Final binary privacy | Merged `Info.plist`, privacy manifest and final SDK/privacy report | #461 |
-| iPad decision | Same core scenes on iPad, or the rebuilt app configuration with iPad deliberately disabled | #462/#464 |
+| iPad decision | `supportsTablet: false` in `mobile/app.json`; rebuild and verify device family is iPhone-only | #462/#464 |
 
 ## Output layout and acceptance record
 
@@ -90,9 +89,6 @@ docs/evidence/app-store/<release-build>/
     06-customer-quote.png
     07-branded-invoice.png
     08-subscription.png
-  ipad/
-    01-dashboard.png
-    ...same eight filenames...
 ```
 
 The manifest must record source SHA, build, device, OS, dimensions, backend release, reviewer tenant identifier (non-secret), capture time and SHA-256 for each file. Review every image visually at full size and at scaled-store size before upload. Attach the manifest and any issue links to #462/#464; only then mark screenshot capture complete.
