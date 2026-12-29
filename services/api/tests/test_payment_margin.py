@@ -1536,7 +1536,6 @@ async def test_bnpl_refund_does_not_reverse_fee(
         await _cleanup_seed(ids["tenant_id"])
 
 
-
 @pytest.mark.asyncio
 async def test_payments_settings_toggle_bnpl(db: AsyncSession, admin_client: AsyncClient) -> None:
     """PATCH /payments/settings persists the BNPL opt-in alongside card defaults."""
