@@ -37,7 +37,7 @@ Use `screenshot-inventory.md` as the required shot list, capture manifest and ac
 | Device class | Current Apple target | Required scene set | Status |
 |------------|----------------------|--------------------|--------|
 | iPhone with Dynamic Island, medium | 1206 × 2622 px portrait from the paired iPhone 17 Pro; 1179 × 2556 px also accepted | Eight scenes in `screenshot-inventory.md` | [OWNER/QA: capture and upload] |
-| iPad 13-inch while `supportsTablet: true` | 2064 × 2752 px portrait; 2048 × 2732 px also accepted | Same eight scenes | [OWNER/QA: capture and upload, or deliberately disable iPad and rebuild] |
+| iPad 13-inch | Not required — `supportsTablet: false` in `mobile/app.json` | N/A | iPhone-only launch; verify rebuilt binary device family is iPhone-only before upload |
 
 Apple allows one to ten PNG/JPEG screenshots per required device size and prohibits alpha/transparency. Historical 787 × 1635 mockups and September 2026 `docs/screenshots/` captures are not submission evidence.
 
