@@ -220,10 +220,14 @@ def _ovh_vision_route(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(generation_config.settings, "llm_vision_api_key", "")
     monkeypatch.setattr(generation_config.settings, "llm_vision_model", "")
     monkeypatch.setattr(
-        generation_config.settings, "ovhcloud_ai_endpoint_url", "https://qwen.gra.endpoints.ai.cloud.ovh.net/api/openai/v1"
+        generation_config.settings,
+        "ovhcloud_ai_endpoint_url",
+        "https://qwen.gra.endpoints.ai.cloud.ovh.net/api/openai/v1",
     )
     monkeypatch.setattr(generation_config.settings, "ovhcloud_ai_endpoint_token", "ovh-token")
-    monkeypatch.setattr(generation_config.settings, "ovhcloud_vision_model", "Qwen/Qwen2.5-VL-7B-Instruct")
+    monkeypatch.setattr(
+        generation_config.settings, "ovhcloud_vision_model", "Qwen/Qwen2.5-VL-7B-Instruct"
+    )
     monkeypatch.setattr(generation_config.settings, "ovhcloud_vision_timeout_seconds", 60)
     monkeypatch.setattr(generation_config.settings, "ovhcloud_vision_max_retries", 2)
 
@@ -279,6 +283,8 @@ async def test_caption_images_sends_one_call_per_image(_ovh_vision_route: None) 
     # Each call carries exactly one image.
     for kwargs in call.call_args_list:
         image_blocks = [
-            block for block in kwargs.kwargs["messages"][0]["content"] if block.get("type") == "image_url"
+            block
+            for block in kwargs.kwargs["messages"][0]["content"]
+            if block.get("type") == "image_url"
         ]
         assert len(image_blocks) == 1
