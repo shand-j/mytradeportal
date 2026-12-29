@@ -105,12 +105,7 @@ async def caption_images(
         raise PhotoBatchNotAllowedError()
 
     # Explicit caller overrides win over the optional OVHcloud route.
-    use_ovh = (
-        is_ovhcloud_configured()
-        and model is None
-        and api_base is None
-        and api_key is None
-    )
+    use_ovh = is_ovhcloud_configured() and model is None and api_base is None and api_key is None
     timeout: int | None = None
     num_retries: int | None = None
     if use_ovh:

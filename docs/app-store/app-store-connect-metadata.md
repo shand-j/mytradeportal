@@ -91,4 +91,10 @@ electrician,quotes,invoices,jobs,CRM,schedule,estimates,AI,contractor,UK
 
 Location is not requested in the current build. Photo library access is used, not camera.
 
+Selected customer photos may be sent in real time to OVHcloud AI Endpoints
+(France, Gravelines) for captioning when the optional staging route is enabled.
+Photos are processed one per request, never batched, and are not retained by
+the provider beyond the captioning call. This route is disabled by default and
+remains staging-only until DPA/Appendix 10 verification is complete.
+
 [OWNER: reconcile with the final release IPA, merged Info.plist, SDK privacy report and App Store Connect privacy questionnaire]
