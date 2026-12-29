@@ -169,6 +169,29 @@ STRIPE_AMEX_CARD_DELTA_PERCENT: str = os.environ.get(
     "STRIPE_AMEX_CARD_DELTA_PERCENT", "1.75"
 ).strip()
 
+# --- BNPL pass-through (issue #478 BNPL model) ------------------------------
+# Klarna/Clearpay are merchant-opt-in, off by default, invoices £1,000+ only.
+# Live BNPL remains disabled until owner/Legal/Stripe-cost approval; test/sandbox
+# mode may exercise the flow (Muse PAYMENT-MARGIN-018).
+BNPL_ENABLED: bool = os.environ.get("BNPL_ENABLED", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+BNPL_LIVE_ENABLED: bool = os.environ.get("BNPL_LIVE_ENABLED", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+BNPL_TEST_MODE_ENABLED: bool = os.environ.get("BNPL_TEST_MODE_ENABLED", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
 # --- App Store Server Notifications V2 --------------------------------------
 # StoreKit must send the tenant UUID as appAccountToken. A configured public key
 # is intended for tests/local verification; production uses the notification's

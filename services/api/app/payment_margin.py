@@ -27,6 +27,18 @@ if TYPE_CHECKING:
 
 MARGIN_SCHEDULE_VERSION = "2026-12-29-478"
 
+# BNPL merchant-borne rates approved 29 Dec 2026 (owner comments 8185410764/
+# 8185424375). Any change needs owner sign-off via Muse PAYMENT-MARGIN-018.
+BNPL_MIN_INVOICE_GBP = Decimal("1000")
+BNPL_KLARNA_RATE_PERCENT = Decimal("5.49")
+BNPL_KLARNA_FIXED_PENCE = 35
+BNPL_CLEARPAY_RATE_PERCENT = Decimal("6.50")
+BNPL_CLEARPAY_FIXED_PENCE = 30
+BNPL_RATES: dict[str, tuple[Decimal, int]] = {
+    "klarna": (BNPL_KLARNA_RATE_PERCENT, BNPL_KLARNA_FIXED_PENCE),
+    "clearpay": (BNPL_CLEARPAY_RATE_PERCENT, BNPL_CLEARPAY_FIXED_PENCE),
+}
+
 # Tradify reference pricing used only in the total-cost comparison; these are
 # market figures from issue #478, not MTP revenue assumptions.
 TRADIFY_STANDARD_RATE_PERCENT = Decimal("1.7")
@@ -123,6 +135,68 @@ def _is_live_secret_key() -> bool:
 def margin_enabled_for_current_key() -> bool:
     """Convenience wrapper using the configured Stripe secret key prefix."""
     return margin_enabled_for_mode(_is_live_secret_key())
+
+
+def bnpl_enabled_for_mode(livemode: bool) -> bool:
+    """Return whether BNPL payment methods should be offered for the given mode.
+
+    Merchant opt-in is enforced separately per tenant; this is the global
+    mode gate. Live BNPL stays disabled until explicit owner approval.
+    """
+    if not config.BNPL_ENABLED:
+        return False
+    if livemode:
+        return config.BNPL_LIVE_ENABLED
+    return config.BNPL_TEST_MODE_ENABLED
+
+
+def bnpl_enabled_for_current_key() -> bool:
+    """Convenience wrapper using the configured Stripe secret key prefix."""
+    return bnpl_enabled_for_mode(_is_live_secret_key())
+
+
+def invoice_qualifies_for_bnpl(invoice_total_gbp: Decimal) -> bool:
+    """BNPL is only offered on invoices of £1,000 or more."""
+    return invoice_total_gbp >= BNPL_MIN_INVOICE_GBP
+
+
+def calculate_bnpl_application_fee(amount_pence: int, provider: str) -> ApplicationFeeResult:
+    """Compute the merchant-borne platform fee for a BNPL payment.
+
+    The approved rates are Klarna 5.49% + 35p and Clearpay 6.50% + 30p.
+    """
+    if amount_pence < 1:
+        raise ValueError("amount_pence must be >= 1")
+    if provider == "klarna":
+        rate_percent = BNPL_KLARNA_RATE_PERCENT
+        fixed_pence = BNPL_KLARNA_FIXED_PENCE
+    elif provider == "clearpay":
+        rate_percent = BNPL_CLEARPAY_RATE_PERCENT
+        fixed_pence = BNPL_CLEARPAY_FIXED_PENCE
+    else:
+        raise ValueError(f"Unsupported BNPL provider: {provider}")
+
+    amount_gbp = Decimal(amount_pence) / Decimal("100")
+    fee_gbp = (amount_gbp * (rate_percent / Decimal("100"))) + Decimal(fixed_pence) / Decimal("100")
+    fee_pence = int((fee_gbp * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    fee_pence = min(fee_pence, amount_pence)
+
+    effective_rate = (
+        (Decimal(fee_pence) / Decimal(amount_pence)) * Decimal("100")
+        if amount_pence > 0
+        else Decimal("0")
+    )
+    return ApplicationFeeResult(
+        fee_pence=fee_pence,
+        tier_index=-1,
+        tier_label=f"bnpl_{provider}",
+        rate_percent=rate_percent,
+        fixed_pence=fixed_pence,
+        volume_gbp=Decimal("0"),
+        effective_rate_percent=effective_rate.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP),
+        provider_cost_delta_pence=0,
+        schedule_version=MARGIN_SCHEDULE_VERSION,
+    )
 
 
 def tier_for_volume(volume_gbp: Decimal) -> tuple[int, MarginTier]:
@@ -307,13 +381,14 @@ async def rolling_card_volume(
     *,
     as_of: datetime | None = None,
 ) -> Decimal:
-    """Trailing 30-day net successful Stripe card volume for a tenant.
+    """Trailing 30-day net successful Stripe *card* volume for a tenant.
 
     Net volume = sum(completed payment amounts) - sum(refunded amounts) over
     the trailing 30 days. Refund adjustments live on the Payment row so the
     value is consistent even when a refund arrives after the 30-day window.
+    BNPL (Klarna/Clearpay) payments are excluded from the card-tier volume.
     """
-    from sqlalchemy import func, select
+    from sqlalchemy import func, or_, select
 
     from app.models import Payment
 
@@ -324,6 +399,10 @@ async def rolling_card_volume(
             Payment.provider == "stripe",
             Payment.status == "completed",
             Payment.paid_at >= cutoff,
+            or_(
+                Payment.payment_method_type.is_(None),
+                Payment.payment_method_type == "card",
+            ),
         )
     )
     return Decimal(result or Decimal("0"))

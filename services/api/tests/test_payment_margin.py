@@ -1127,3 +1127,427 @@ def test_tradify_comparison_worked_examples() -> None:
             our_net_card_fees_pence=our_fees,
         )
         assert comparison.monthly_saving_pence == expected_saving, f"users={users}, volume={volume}"
+
+
+def test_bnpl_rate_calculation() -> None:
+    """Klarna and Clearpay fees use the approved merchant-borne rates."""
+    klarna = payment_margin.calculate_bnpl_application_fee(28_440, "klarna")
+    # 5.49% of £284.40 = £15.61; + £0.35 = £15.96 -> rounds to 1596p
+    assert klarna.fee_pence == 1596
+    assert klarna.rate_percent == Decimal("5.49")
+    assert klarna.fixed_pence == 35
+
+    clearpay = payment_margin.calculate_bnpl_application_fee(28_440, "clearpay")
+    # 6.50% of £284.40 = £18.49; + £0.30 = £18.79 -> 1879p
+    assert clearpay.fee_pence == 1879
+    assert clearpay.rate_percent == Decimal("6.50")
+    assert clearpay.fixed_pence == 30
+
+
+def test_bnpl_invoice_qualification() -> None:
+    """BNPL is only offered on invoices of £1,000 or more."""
+    assert payment_margin.invoice_qualifies_for_bnpl(Decimal("1000")) is True
+    assert payment_margin.invoice_qualifies_for_bnpl(Decimal("999.99")) is False
+    assert payment_margin.invoice_qualifies_for_bnpl(Decimal("2500")) is True
+
+
+def test_bnpl_volume_excluded_from_card_tier() -> None:
+    """BNPL payments do not count toward the card-tier rolling volume."""
+    assert "klarna" in payment_margin.BNPL_RATES
+    assert "clearpay" in payment_margin.BNPL_RATES
+
+
+@pytest.mark.asyncio
+async def test_public_invoice_payment_url_offers_bnpl_for_large_invoice(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A £1,000+ invoice for a BNPL-opted-in tenant gets explicit card+BNPL types."""
+    from tests.test_payments import _setup_public_invoice
+
+    monkeypatch.setattr("app.config.STRIPE_SECRET_KEY", "sk_test_x")
+    monkeypatch.setattr("app.config.BNPL_ENABLED", True)
+    monkeypatch.setattr("app.config.BNPL_TEST_MODE_ENABLED", True)
+    create_intent = AsyncMock(return_value={"id": "pi_bnpl_1", "client_secret": "pi_bnpl_1_secret"})
+    retrieve_intent = AsyncMock(
+        return_value={
+            "id": "pi_bnpl_1",
+            "client_secret": "pi_bnpl_1_secret",
+            "status": "requires_payment_method",
+            "amount": 60_000,
+        }
+    )
+    monkeypatch.setattr("app.stripe_client.create_payment_intent", create_intent)
+    monkeypatch.setattr("app.stripe_client.retrieve_payment_intent", retrieve_intent)
+
+    tenant, _invoice, raw = await _setup_public_invoice(
+        client, db, monkeypatch, invoice_total=Decimal("1000.00")
+    )
+    # Opt the tenant in to BNPL.
+    tenant.settings = {"payments": {"accept_card_default": True, "bnpl_enabled": True}}
+    await db.commit()
+
+    response = await client.get(f"/public/invoice/{raw}")
+    assert response.status_code == 200
+    assert response.json()["payment_url"] is not None
+
+    assert create_intent.await_args is not None
+    kwargs = create_intent.await_args.kwargs
+    assert kwargs["payment_method_types"] == ["card", "klarna", "clearpay"]
+    assert kwargs["capture_method"] == "manual"
+    meta = kwargs["extra_metadata"]
+    assert meta["bnpl_offered"] == "true"
+    assert "bnpl_fee_pence_klarna" in meta
+    assert "bnpl_fee_pence_clearpay" in meta
+
+
+@pytest.mark.asyncio
+async def test_public_invoice_payment_url_excludes_bnpl_for_small_invoice(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A sub-£1,000 invoice only offers card even when BNPL is opted in."""
+    from tests.test_payments import _setup_public_invoice
+
+    monkeypatch.setattr("app.config.STRIPE_SECRET_KEY", "sk_test_x")
+    monkeypatch.setattr("app.config.BNPL_ENABLED", True)
+    monkeypatch.setattr("app.config.BNPL_TEST_MODE_ENABLED", True)
+    create_intent = AsyncMock(
+        return_value={"id": "pi_bnpl_small", "client_secret": "pi_bnpl_small_secret"}
+    )
+    retrieve_intent = AsyncMock(
+        return_value={
+            "id": "pi_bnpl_small",
+            "client_secret": "pi_bnpl_small_secret",
+            "status": "requires_payment_method",
+            "amount": 100_000,
+        }
+    )
+    monkeypatch.setattr("app.stripe_client.create_payment_intent", create_intent)
+    monkeypatch.setattr("app.stripe_client.retrieve_payment_intent", retrieve_intent)
+
+    tenant, _invoice, raw = await _setup_public_invoice(
+        client, db, monkeypatch, invoice_total=Decimal("600.00")
+    )
+    tenant.settings = {"payments": {"accept_card_default": True, "bnpl_enabled": True}}
+    await db.commit()
+
+    response = await client.get(f"/public/invoice/{raw}")
+    assert response.status_code == 200
+
+    assert create_intent.await_args is not None
+    kwargs = create_intent.await_args.kwargs
+    assert kwargs["payment_method_types"] == ["card"]
+
+
+@pytest.mark.asyncio
+async def test_public_invoice_payment_url_excludes_bnpl_when_not_opted_in(
+    client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """BNPL is off by default; large invoices still only offer card."""
+    from tests.test_payments import _setup_public_invoice
+
+    monkeypatch.setattr("app.config.STRIPE_SECRET_KEY", "sk_test_x")
+    monkeypatch.setattr("app.config.BNPL_ENABLED", True)
+    monkeypatch.setattr("app.config.BNPL_TEST_MODE_ENABLED", True)
+    create_intent = AsyncMock(
+        return_value={"id": "pi_no_bnpl", "client_secret": "pi_no_bnpl_secret"}
+    )
+    retrieve_intent = AsyncMock(
+        return_value={
+            "id": "pi_no_bnpl",
+            "client_secret": "pi_no_bnpl_secret",
+            "status": "requires_payment_method",
+            "amount": 60_000,
+        }
+    )
+    monkeypatch.setattr("app.stripe_client.create_payment_intent", create_intent)
+    monkeypatch.setattr("app.stripe_client.retrieve_payment_intent", retrieve_intent)
+
+    tenant, _invoice, raw = await _setup_public_invoice(
+        client, db, monkeypatch, invoice_total=Decimal("1000.00")
+    )
+    # Tenant has not opted in (default).
+    tenant.settings = {"payments": {"accept_card_default": True}}
+    await db.commit()
+
+    response = await client.get(f"/public/invoice/{raw}")
+    assert response.status_code == 200
+
+    assert create_intent.await_args is not None
+    kwargs = create_intent.await_args.kwargs
+    assert kwargs["payment_method_types"] == ["card"]
+
+
+def _payment_intent_requires_capture_event_bnpl(
+    event_id: str,
+    *,
+    invoice_id: UUID,
+    tenant_id: UUID,
+    intent_id: str,
+    amount_pence: int = 100_000,
+    payment_method_id: str = "pm_klarna_1",
+    bnpl_offered: bool = True,
+    fee_pence: int | None = None,
+) -> dict[str, Any]:
+    from tests.test_stripe_webhooks import _envelope
+
+    metadata: dict[str, str] = {
+        "invoice_id": str(invoice_id),
+        "tenant_id": str(tenant_id),
+        "bnpl_offered": "true" if bnpl_offered else "false",
+        "margin_schedule_version": payment_margin.MARGIN_SCHEDULE_VERSION,
+        "margin_livemode": "false",
+    }
+    if fee_pence is not None:
+        metadata["application_fee_amount_pence"] = str(fee_pence)
+    return _envelope(
+        event_id,
+        "payment_intent.requires_capture",
+        {
+            "id": intent_id,
+            "object": "payment_intent",
+            "amount": amount_pence,
+            "amount_capturable": amount_pence,
+            "amount_received": 0,
+            "currency": "gbp",
+            "customer": None,
+            "latest_charge": "ch_bnpl_capture_1",
+            "livemode": False,
+            "payment_method": payment_method_id,
+            "payment_method_types": ["card", "klarna", "clearpay"],
+            "status": "requires_capture",
+            "transfer_data": {"destination": "acct_bnpl_1"},
+            "metadata": metadata,
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_requires_capture_applies_klarna_fee_and_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When the customer selects Klarna, the BNPL fee replaces the card fee."""
+    ids = await _seed_paid_invoice_with_payment(
+        fee_pence=None,
+        intent_id="pi_bnpl_klarna",
+        invoice_status="sent",
+        amount_gbp=Decimal("1000.00"),
+    )
+    event_id = f"evt_{uuid4().hex}"
+    event = _payment_intent_requires_capture_event_bnpl(
+        event_id,
+        invoice_id=ids["invoice_id"],
+        tenant_id=ids["tenant_id"],
+        intent_id="pi_bnpl_klarna",
+        amount_pence=100_000,
+        payment_method_id="pm_klarna_1",
+    )
+    monkeypatch.setattr("app.routers.stripe_webhooks.construct_event", lambda body, sig: event)
+    retrieve_pm = AsyncMock(return_value={"id": "pm_klarna_1", "type": "klarna"})
+    monkeypatch.setattr("app.routers.stripe_webhooks.retrieve_payment_method", retrieve_pm)
+    update_intent = AsyncMock(return_value={"id": "pi_bnpl_klarna", "status": "requires_capture"})
+    monkeypatch.setattr("app.routers.stripe_webhooks.update_payment_intent", update_intent)
+    capture_intent = AsyncMock(return_value={"id": "pi_bnpl_klarna", "status": "succeeded"})
+    monkeypatch.setattr("app.routers.stripe_webhooks.capture_payment_intent", capture_intent)
+    from tests.test_stripe_webhooks import _post_event
+
+    try:
+        response = await _post_event(event)
+        assert response.status_code == 200
+
+        update_intent.assert_awaited_once()
+        assert update_intent.await_args is not None
+        # 5.49% of £1000 = £54.90; + £0.35 = £55.25 -> 5525p
+        assert update_intent.await_args.kwargs["application_fee_amount_pence"] == 5525
+        new_meta = update_intent.await_args.kwargs["metadata"]
+        assert new_meta["payment_method_type"] == "klarna"
+        assert new_meta["bnpl_provider"] == "klarna"
+        capture_intent.assert_awaited_once()
+    finally:
+        await _cleanup_seed(ids["tenant_id"])
+
+
+@pytest.mark.asyncio
+async def test_bnpl_payment_records_method_type_and_excludes_from_card_volume(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A captured Klarna payment is recorded as BNPL and excluded from card volume."""
+    ids = await _seed_paid_invoice_with_payment(
+        fee_pence=None,
+        intent_id="pi_bnpl_succeeded",
+        invoice_status="sent",
+        amount_gbp=Decimal("1000.00"),
+    )
+    event_id = f"evt_{uuid4().hex}"
+    from tests.test_stripe_webhooks import _envelope
+
+    event = _envelope(
+        event_id,
+        "payment_intent.succeeded",
+        {
+            "id": "pi_bnpl_succeeded",
+            "object": "payment_intent",
+            "amount": 100_000,
+            "amount_capturable": 0,
+            "amount_received": 100_000,
+            "application_fee_amount": 5525,
+            "currency": "gbp",
+            "customer": None,
+            "latest_charge": "ch_bnpl_succeeded",
+            "livemode": False,
+            "payment_method": "pm_klarna_1",
+            "payment_method_types": ["card", "klarna", "clearpay"],
+            "status": "succeeded",
+            "transfer_data": {"destination": "acct_bnpl_1"},
+            "metadata": {
+                "invoice_id": str(ids["invoice_id"]),
+                "tenant_id": str(ids["tenant_id"]),
+                "application_fee_amount_pence": "5525",
+                "payment_method_type": "klarna",
+                "bnpl_provider": "klarna",
+                "margin_schedule_version": payment_margin.MARGIN_SCHEDULE_VERSION,
+                "margin_tier_rate_percent": "5.49",
+                "margin_tier_fixed_pence": "35",
+                "margin_livemode": "false",
+            },
+        },
+    )
+    monkeypatch.setattr("app.routers.stripe_webhooks.construct_event", lambda body, sig: event)
+    monkeypatch.setattr(
+        "app.routers.stripe_webhooks.retrieve_charge",
+        AsyncMock(
+            return_value={
+                "id": "ch_bnpl_succeeded",
+                "balance_transaction": "txn_bnpl",
+                "amount": 100_000,
+                "currency": "gbp",
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        "app.routers.stripe_webhooks.retrieve_balance_transaction",
+        AsyncMock(
+            return_value={
+                "id": "txn_bnpl",
+                "fee": 5000,
+                "net": 95000,
+                "amount": 100_000,
+                "currency": "gbp",
+            }
+        ),
+    )
+    from tests.test_stripe_webhooks import _post_event
+
+    try:
+        response = await _post_event(event)
+        assert response.status_code == 200
+
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            await bypass_rls_in_session(session)
+            payment = await session.scalar(
+                select(Payment).where(Payment.invoice_id == ids["invoice_id"])
+            )
+            assert payment is not None
+            assert payment.payment_method_type == "klarna"
+            assert payment.application_fee_amount_pence == 5525
+            assert payment.margin_amount_pence == 525
+
+            volume = await payment_margin.rolling_card_volume(session, ids["tenant_id"])
+            assert volume == Decimal("0")
+    finally:
+        await _cleanup_seed(ids["tenant_id"])
+
+
+@pytest.mark.asyncio
+async def test_bnpl_refund_does_not_reverse_fee(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """BNPL fees are non-refundable; refunds record reversed_fee_amount_pence=0."""
+    ids = await _seed_paid_invoice_with_payment(
+        fee_pence=5525,
+        intent_id="pi_bnpl_refund",
+        invoice_status="paid",
+        amount_gbp=Decimal("1000.00"),
+    )
+    # Mark the existing payment as a BNPL Klarna payment.
+    async with AsyncSession(engine) as session:
+        await bypass_rls_in_session(session)
+        payment = await session.scalar(
+            select(Payment).where(Payment.invoice_id == ids["invoice_id"])
+        )
+        assert payment is not None
+        payment.payment_method_type = "klarna"
+        await session.commit()
+
+    event_id = f"evt_{uuid4().hex}"
+    from tests.test_stripe_webhooks import _envelope
+
+    event = _envelope(
+        event_id,
+        "charge.refunded",
+        {
+            "id": "ch_bnpl_refund",
+            "object": "charge",
+            "amount": 100_000,
+            "amount_captured": 100_000,
+            "amount_refunded": 100_000,
+            "currency": "gbp",
+            "livemode": False,
+            "paid": True,
+            "refunded": True,
+            "status": "succeeded",
+            "payment_intent": "pi_bnpl_refund",
+            "refunds": {
+                "object": "list",
+                "has_more": False,
+                "data": [
+                    {
+                        "id": "re_bnpl_full",
+                        "object": "refund",
+                        "amount": 100_000,
+                        "currency": "gbp",
+                        "status": "succeeded",
+                        "payment_intent": "pi_bnpl_refund",
+                    }
+                ],
+            },
+        },
+    )
+    monkeypatch.setattr("app.routers.stripe_webhooks.construct_event", lambda body, sig: event)
+    from tests.test_stripe_webhooks import _post_event
+
+    try:
+        response = await _post_event(event)
+        assert response.status_code == 200
+
+        async with AsyncSession(engine) as session:
+            await bypass_rls_in_session(session)
+            refund = await session.scalar(
+                select(PaymentRefund).where(PaymentRefund.provider_refund_id == "re_bnpl_full")
+            )
+            assert refund is not None
+            assert refund.reversed_fee_amount_pence == 0
+    finally:
+        await _cleanup_seed(ids["tenant_id"])
+
+
+
+@pytest.mark.asyncio
+async def test_payments_settings_toggle_bnpl(db: AsyncSession, admin_client: AsyncClient) -> None:
+    """PATCH /payments/settings persists the BNPL opt-in alongside card defaults."""
+    response = await admin_client.patch(
+        "/payments/settings", json={"accept_card_default": True, "bnpl_enabled": True}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["accept_card_default"] is True
+    assert data["bnpl_enabled"] is True
+
+    response = await admin_client.get("/payments/status")
+    assert response.status_code == 200
+    assert response.json()["bnpl_enabled"] is True

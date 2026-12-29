@@ -49,6 +49,22 @@ export function PaymentsSettingsScreen({ onClose }: PaymentsSettingsScreenProps)
     );
   };
 
+  const toggleBnpl = (value: boolean) => {
+    setError(null);
+    settingsMutation.mutate(
+      { acceptCardDefault: status?.acceptCardDefault ?? false, bnplEnabled: value },
+      {
+        onError: (err) => {
+          setError(
+            err instanceof NetworkError
+              ? "Can't reach the server. Check your connection and try again."
+              : "Couldn't save the setting. Please try again."
+          );
+        },
+      }
+    );
+  };
+
   const openDashboard = async () => {
     setError(null);
     setOpeningDashboard(true);
@@ -107,6 +123,45 @@ export function PaymentsSettingsScreen({ onClose }: PaymentsSettingsScreenProps)
             />
           </View>
         )}
+
+        <View className="rounded-2xl bg-slate-100 p-4 gap-3">
+          <Text variant="body" weight="semibold">
+            Buy now, pay later
+          </Text>
+          <Text variant="caption" color="secondary">
+            Let customers pay large invoices in instalments with Klarna or Clearpay.
+            You pay the BNPL fee; customers see no surcharge. Only available on
+            invoices of £1,000 or more.
+          </Text>
+          <View className="rounded-xl bg-white p-3 gap-1">
+            <View className="flex-row justify-between">
+              <Text variant="caption" color="secondary">
+                Klarna
+              </Text>
+              <Text variant="caption" weight="semibold">
+                5.49% + 35p
+              </Text>
+            </View>
+            <View className="flex-row justify-between">
+              <Text variant="caption" color="secondary">
+                Clearpay
+              </Text>
+              <Text variant="caption" weight="semibold">
+                6.50% + 30p
+              </Text>
+            </View>
+            <Text variant="caption" color="secondary">
+              Example £284.40 invoice: card fee £6.46, Klarna fee £15.97.
+            </Text>
+          </View>
+          <Toggle
+            testID="payments-bnpl-enabled"
+            label="Offer Klarna/Clearpay on invoices of £1,000+"
+            value={cardsLive ? (status?.bnplEnabled ?? false) : false}
+            disabled={!cardsLive || settingsMutation.isPending}
+            onChange={toggleBnpl}
+          />
+        </View>
 
         <View className="rounded-2xl bg-slate-100 p-4 gap-3">
           <Text variant="body" weight="semibold">

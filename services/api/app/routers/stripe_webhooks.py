@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import payment_margin
 from app.ai_telemetry import record_quote_outcome
 from app.alerting import send_alert
 from app.analytics import track
@@ -238,6 +239,7 @@ async def _handle_payment_intent_succeeded(
         provider_transaction_id=intent_id,
         provider_payload=event_data,
         paid_at=datetime.utcnow(),
+        payment_method_type=metadata.get("payment_method_type") or "card",
     )
     _record_margin_metadata(payment, metadata, bool(event_data.get("livemode", False)))
     session.add(payment)
@@ -293,18 +295,18 @@ async def _handle_payment_intent_succeeded(
 async def _handle_payment_intent_requires_capture(
     session: AsyncSession, event_data: dict[str, Any]
 ) -> None:
-    """Manual-capture flow: apply card-brand delta and capture.
+    """Manual-capture flow: apply BNPL or card-brand fee and capture.
 
     The PaymentIntent was created with ``capture_method="manual"`` so the fee
-    can depend on the card brand/funding selected during confirmation. We fetch
-    the payment method, compute the pass-through delta, update the fee, and
-    capture. If anything fails we log and leave the intent in requires_capture;
-    a retry or staff refund will handle it.
+    can depend on the payment method selected during confirmation (card brand,
+    Klarna, Clearpay). We fetch the payment method, compute the correct fee,
+    update the intent, and capture. If anything fails we log and leave the
+    intent in requires_capture; a retry or staff refund will handle it.
 
-    An in-flight intent is recognised by the signed margin metadata stored at
-    creation. We complete capture for those intents even if the current env
-    kill-switch flipped after creation, but we never newly enable fees for an
-    intent that was created without margin metadata.
+    An in-flight intent is recognised by the invoice metadata stored at
+    creation. We complete capture for margin/BNPL intents even if the current
+    env kill-switch flipped after creation, but we never newly enable fees for
+    an intent that was created without fee metadata.
     """
     intent_id = str(event_data.get("id") or "")
     if not intent_id:
@@ -316,10 +318,11 @@ async def _handle_payment_intent_requires_capture(
         logger.warning("stripe_requires_capture_without_invoice", intent_id=intent_id)
         return
 
-    # Only reconcile in-flight margin-enabled intents; do not newly enable fees.
+    # Only reconcile in-flight margin/BNPL intents; do not newly enable fees.
     fee_meta = metadata.get("application_fee_amount_pence")
-    if fee_meta is None:
-        logger.info("stripe_requires_capture_no_margin_metadata", intent_id=intent_id)
+    bnpl_offered = str(metadata.get("bnpl_offered")).lower() == "true"
+    if fee_meta is None and not bnpl_offered:
+        logger.info("stripe_requires_capture_no_fee_metadata", intent_id=intent_id)
         return
 
     await bypass_rls_for_transaction(session)
@@ -340,34 +343,55 @@ async def _handle_payment_intent_requires_capture(
                 error=str(exc),
             )
 
-    delta_percent = provider_cost_delta_percent_for_payment_method(payment_method)
-    flat_delta = flat_provider_cost_delta_pence(amount_pence, payment_method)
+    method_type = str(payment_method.get("type") or "card") if payment_method else "card"
+    updated_fee: int | None = None
+    updated_metadata: dict[str, str] | None = None
 
-    # Update the fee only if there is a nonzero delta. The base tier fee was set
-    # at creation; we add the card-brand pass-through here.
-    if flat_delta > 0:
-        current_fee: int | None = None
-        with contextlib.suppress(TypeError, ValueError):
-            current_fee = int(metadata.get("application_fee_amount_pence", ""))
-        if current_fee is not None:
-            try:
-                await update_payment_intent(
-                    intent_id,
-                    application_fee_amount_pence=current_fee + flat_delta,
-                )
+    if bnpl_offered and method_type in payment_margin.BNPL_RATES:
+        bnpl_fee = payment_margin.calculate_bnpl_application_fee(amount_pence, method_type)
+        updated_fee = bnpl_fee.fee_pence
+        updated_metadata = {
+            "payment_method_type": method_type,
+            "application_fee_amount_pence": str(bnpl_fee.fee_pence),
+            "bnpl_provider": method_type,
+            "margin_schedule_version": bnpl_fee.schedule_version,
+            "margin_tier_rate_percent": str(bnpl_fee.rate_percent),
+            "margin_tier_fixed_pence": str(bnpl_fee.fixed_pence),
+        }
+    elif method_type == "card":
+        delta_percent = provider_cost_delta_percent_for_payment_method(payment_method)
+        flat_delta = flat_provider_cost_delta_pence(amount_pence, payment_method)
+        if flat_delta > 0:
+            current_fee: int | None = None
+            with contextlib.suppress(TypeError, ValueError):
+                current_fee = int(metadata.get("application_fee_amount_pence", ""))
+            if current_fee is not None:
+                updated_fee = current_fee + flat_delta
+                updated_metadata = {"payment_method_type": method_type}
                 logger.info(
                     "stripe_payment_intent_fee_updated",
                     intent_id=intent_id,
                     delta_percent=str(delta_percent),
                     flat_delta_pence=flat_delta,
                 )
-            except Exception as exc:
-                logger.warning(
-                    "stripe_payment_intent_update_failed",
-                    intent_id=intent_id,
-                    error=str(exc),
-                )
-                return
+
+    if updated_fee is not None:
+        new_metadata = dict(metadata)
+        if updated_metadata:
+            new_metadata.update(updated_metadata)
+        try:
+            await update_payment_intent(
+                intent_id,
+                application_fee_amount_pence=updated_fee,
+                metadata=new_metadata,
+            )
+        except Exception as exc:
+            logger.warning(
+                "stripe_payment_intent_update_failed",
+                intent_id=intent_id,
+                error=str(exc),
+            )
+            return
 
     try:
         await capture_payment_intent(intent_id)
@@ -393,9 +417,16 @@ async def _reconcile_refund_fee(
     payment: Payment,
     refund: PaymentRefund,
 ) -> None:
-    """Compute the incremental fee reversal for a refund using cumulative rounding."""
+    """Compute the incremental fee reversal for a refund using cumulative rounding.
+
+    BNPL fees are non-refundable per the merchant terms; refunds of BNPL
+    payments record ``reversed_fee_amount_pence=0``.
+    """
     if payment.application_fee_amount_pence is None:
         refund.reversed_fee_amount_pence = None
+        return
+    if payment.payment_method_type in payment_margin.BNPL_RATES:
+        refund.reversed_fee_amount_pence = 0
         return
 
     original_pence = int(payment.amount * Decimal("100"))
