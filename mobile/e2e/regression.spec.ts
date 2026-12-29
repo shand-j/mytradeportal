@@ -616,10 +616,10 @@ test.describe.serial("F — In-app chat", () => {
   let leadId: string;
 
   test.beforeAll(async () => {
-    // Seeding up to 3 real-LLM follow-up turns (55-77s each) plus tenant
-    // creation can exceed the default 300s hook timeout.
+    // Chat is a Pro capability; the deterministic staging provider still uses
+    // the complete generation, persistence and review path.
     test.setTimeout(600_000);
-    tenant = await createTestTenant("chat");
+    tenant = await createTestTenant("chat", { planKey: "pro" });
     customer = { email: "f-customer@e2e.example.com", fullName: "E2E Chat Customer" };
     const lead = await seedLead(tenant, {
       title: "E2E Chat lead",
@@ -656,8 +656,7 @@ test.describe.serial("F — In-app chat", () => {
     await seedCommunication(tenant, { quoteRequestId: leadId, turns: 4 });
   });
 
-  // Seeding up to 3 LLM follow-ups plus the in-test follow-up can take several
-  // minutes with the real model (55-77s per call).
+  // Keep the slower end-to-end path available for deterministic and live-provider runs.
   test.slow();
   test("customer replies to an AI assistant follow-up", async ({ page }) => {
     await loginAsCustomer(page, tenant, { email: customer.email, password: CUSTOMER_PASSWORD });
@@ -686,8 +685,7 @@ test.describe.serial("F — In-app chat", () => {
     // ai_metadata.complete=true). How many questions the LLM spends before
     // the in-test reply varies (early confident closures make seeded turns
     // no-ops), so this reply may not be the final turn: poll through any
-    // extra AI turns until the last message is a closure. Each LLM call
-    // takes 55-77s.
+    // extra AI turns until the last message is a closure, with a bounded deadline.
     type ChatMessage = {
       body: string;
       sender_role: string;
