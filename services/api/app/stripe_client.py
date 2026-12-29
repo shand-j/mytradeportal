@@ -349,6 +349,7 @@ async def create_payment_intent(
     application_fee_amount_pence: int | None = None,
     extra_metadata: dict[str, str] | None = None,
     capture_method: Literal["automatic", "manual"] = "automatic",
+    payment_method_types: list[str] | None = None,
 ) -> dict[str, Any]:
     """Create a destination-charge PaymentIntent for an invoice.
 
@@ -361,9 +362,13 @@ async def create_payment_intent(
     When ``capture_method="manual"`` the PaymentIntent is confirmed by the
     customer but not captured; the ``payment_intent.requires_capture`` webhook
     then inspects the selected payment method, adjusts ``application_fee_amount``
-    for any premium/Amex cost delta, and captures. This is used for test-mode
-    margin-enabled payments; live mode and non-margin payments use automatic
-    capture to preserve existing behaviour.
+    for any premium/Amex cost delta or BNPL fee, and captures. This is used for
+    test-mode margin/BNPL-enabled payments; non-margin/non-BNPL payments use
+    automatic capture with explicit ``payment_method_types=["card"]``.
+
+    ``payment_method_types`` is explicit per checkout. We never rely on Stripe's
+    global dynamic payment methods, so BNPL methods are only presented when the
+    tenant opts in and the invoice qualifies.
     """
     if amount_pence < 1:
         raise ValueError("amount_pence must be >= 1")
@@ -375,10 +380,13 @@ async def create_payment_intent(
         "amount": amount_pence,
         "currency": currency.lower(),
         "transfer_data": {"destination": connected_account_id},
-        "automatic_payment_methods": {"enabled": True},
         "capture_method": capture_method,
         "metadata": metadata,
     }
+    if payment_method_types is not None:
+        params["payment_method_types"] = payment_method_types
+    else:
+        params["automatic_payment_methods"] = {"enabled": True}
     if application_fee_amount_pence is not None:
         params["application_fee_amount"] = application_fee_amount_pence
     intent = await asyncio.to_thread(stripe.PaymentIntent.create, **params)
@@ -405,12 +413,15 @@ async def update_payment_intent(
     payment_intent_id: str,
     *,
     application_fee_amount_pence: int | None = None,
+    metadata: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Update a PaymentIntent before capture, e.g. to apply a card-brand delta."""
+    """Update a PaymentIntent before capture, e.g. to apply a card-brand or BNPL fee."""
     stripe = _stripe()
     params: dict[str, Any] = {}
     if application_fee_amount_pence is not None:
         params["application_fee_amount"] = application_fee_amount_pence
+    if metadata is not None:
+        params["metadata"] = metadata
     intent = await asyncio.to_thread(stripe.PaymentIntent.modify, payment_intent_id, **params)
     return {"id": intent["id"], "status": intent["status"]}
 

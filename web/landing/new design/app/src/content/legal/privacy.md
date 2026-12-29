@@ -21,7 +21,9 @@ We do not ask for special category data. Do not put it into the service (Terms c
 
 ### 3. AI features and zero training
 
-AI drafting uses API services from Kimi (Moonshot AI) and OpenAI. Direct contact identifiers are redacted from job notes before outbound drafting, and customer photos are excluded from Moonshot's first-party vision API. Optional photo analysis is disabled unless a separate UK/EEA-hosted processing route is configured and listed in the sub-processor register. Prompts, redacted job notes, eligible site photos and outputs are processed solely to generate your draft and are not used to train, fine-tune or improve shared, foundation or third-party AI models. Provider-specific retention and processing locations are listed in Schedule 1, Annex B and my sub-processor register.
+AI drafting uses API services from Kimi (Moonshot AI) and OpenAI. Direct contact identifiers are redacted from job notes before outbound drafting, and customer photos are excluded from Moonshot's first-party vision API. Optional photo analysis is available only through OVHcloud AI Endpoints (France, Gravelines) using Qwen vision models, and only when a separate UK/EEA endpoint is configured and OVHcloud is listed in this notice and the sub-processor register; it remains inactive until Art. 28 DPA verification and explicit configuration.
+
+Prompts, redacted job notes, eligible site photos and outputs are processed solely to generate your draft and are not used to train, fine-tune or improve shared, foundation or third-party AI models. Provider-specific retention and processing locations are listed in Schedule 1, Annex B and my sub-processor register.
 
 AI outputs are drafts for a qualified electrician to check (Terms clauses 7–8). We do not make solely automated decisions with legal or similarly significant effects about account holders.
 
@@ -47,6 +49,8 @@ Some providers process data outside the UK. Where they do, we use a UK GDPR tran
 ### 7. Your rights
 
 You may request access to, correction or deletion of your personal data; restriction of, or objection to, processing; and portability where it applies. Where we rely on consent, you may withdraw it at any time without affecting earlier processing. Contact compliance@mytradeportal.co.uk. We may verify your identity and will respond within one month, or tell you if a lawful extension applies.
+
+For step-by-step account-deletion instructions, what is deleted, what is retained and how long it takes, see our [Account deletion](/account-deletion) page. Active deletion through the app revokes access and anonymises personal data immediately; financial records are retained for six years as set out above.
 
 ### 8. Complaints — to us first, then the ICO
 

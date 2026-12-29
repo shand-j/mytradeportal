@@ -234,6 +234,12 @@ def _invoice_accepts_card(invoice: Invoice, tenant: Tenant) -> bool:
     return bool(payments.get("accept_card_default", False))
 
 
+def _tenant_bnpl_enabled(tenant: Tenant) -> bool:
+    """Tenant-level BNPL opt-in (re-implemented to avoid router→router cycles)."""
+    payments = (tenant.settings or {}).get("payments") or {}
+    return bool(payments.get("bnpl_enabled", False))
+
+
 async def _invoice_payment_url(
     db: AsyncSession, invoice: Invoice, tenant: Tenant, raw_token: str, *, persist: bool = True
 ) -> str | None:
@@ -276,26 +282,48 @@ async def _invoice_payment_url(
         if intent is None:
             livemode = payment_margin._is_live_secret_key()
             margin_enabled = payment_margin.margin_enabled_for_mode(livemode)
-            application_fee_amount_pence: int | None = None
-            extra_metadata: dict[str, str] | None = None
-            # Manual capture is required when the fee depends on the card brand
-            # selected during confirmation. We use it only when margin is enabled
-            # for the mode (test by default; live remains gated).
-            capture_method: Literal["automatic", "manual"] = (
-                "manual" if margin_enabled else "automatic"
+            bnpl_enabled = (
+                payment_margin.bnpl_enabled_for_mode(livemode)
+                and _tenant_bnpl_enabled(tenant)
+                and payment_margin.invoice_qualifies_for_bnpl(invoice.total)
             )
+            application_fee_amount_pence: int | None = None
+            # Manual capture is required when the fee depends on the payment
+            # method selected during confirmation (card brand, Klarna, Clearpay).
+            capture_method: Literal["automatic", "manual"] = (
+                "manual" if (margin_enabled or bnpl_enabled) else "automatic"
+            )
+            # Explicit payment_method_types per checkout. We never rely on Stripe's
+            # global dynamic payment-methods setting, so BNPL is only offered when
+            # the tenant opts in and the invoice qualifies.
+            payment_method_types: list[str] | None = ["card"]
+            if bnpl_enabled:
+                payment_method_types = ["card", "klarna", "clearpay"]
+            extra_metadata: dict[str, str] = {
+                "bnpl_offered": str(bnpl_enabled).lower(),
+                "margin_schedule_version": payment_margin.MARGIN_SCHEDULE_VERSION,
+                "margin_livemode": str(livemode).lower(),
+            }
             if margin_enabled:
                 volume = await payment_margin.rolling_card_volume(db, tenant.id)
                 fee_result = payment_margin.calculate_application_fee(amount_pence, volume)
                 application_fee_amount_pence = fee_result.fee_pence
-                extra_metadata = {
-                    "application_fee_amount_pence": str(fee_result.fee_pence),
-                    "margin_schedule_version": fee_result.schedule_version,
-                    "margin_tier_rate_percent": str(fee_result.rate_percent),
-                    "margin_tier_fixed_pence": str(fee_result.fixed_pence),
-                    "margin_volume_gbp": str(fee_result.volume_gbp.quantize(Decimal("0.01"))),
-                    "margin_livemode": str(livemode).lower(),
-                }
+                extra_metadata.update(
+                    {
+                        "application_fee_amount_pence": str(fee_result.fee_pence),
+                        "margin_tier_rate_percent": str(fee_result.rate_percent),
+                        "margin_tier_fixed_pence": str(fee_result.fixed_pence),
+                        "margin_volume_gbp": str(fee_result.volume_gbp.quantize(Decimal("0.01"))),
+                    }
+                )
+            if bnpl_enabled:
+                # Pre-compute BNPL fees so the requires_capture handler can apply
+                # the correct merchant-borne fee once the method is selected.
+                for provider in ("klarna", "clearpay"):
+                    bnpl_fee = payment_margin.calculate_bnpl_application_fee(amount_pence, provider)
+                    extra_metadata[f"bnpl_fee_pence_{provider}"] = str(bnpl_fee.fee_pence)
+                    extra_metadata[f"bnpl_rate_percent_{provider}"] = str(bnpl_fee.rate_percent)
+                    extra_metadata[f"bnpl_fixed_pence_{provider}"] = str(bnpl_fee.fixed_pence)
             intent = await stripe_client.create_payment_intent(
                 amount_pence=amount_pence,
                 currency="gbp",
@@ -305,6 +333,7 @@ async def _invoice_payment_url(
                 application_fee_amount_pence=application_fee_amount_pence,
                 extra_metadata=extra_metadata,
                 capture_method=capture_method,
+                payment_method_types=payment_method_types,
             )
             invoice.stripe_payment_intent_id = str(intent["id"])
             if persist:

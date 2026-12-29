@@ -43,6 +43,7 @@ const status: PaymentsStatus = {
   payoutsEnabled: true,
   onboardingComplete: false,
   acceptCardDefault: false,
+  bnplEnabled: false,
 };
 
 function wrapper(client: QueryClient) {

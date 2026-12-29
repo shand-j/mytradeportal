@@ -680,6 +680,7 @@ async def _setup_public_invoice(
     connected: bool = True,
     accept_default: bool = True,
     existing_intent: str | None = None,
+    invoice_total: Decimal = Decimal("600.00"),
 ) -> tuple[Tenant, dict[str, Any], str]:
     """Create a tenant + sent invoice and return (tenant, invoice, raw token)."""
     send_email = AsyncMock(return_value=True)
@@ -705,7 +706,11 @@ async def _setup_public_invoice(
             "contact_id": contact.json()["id"],
             "invoice_number": f"INV-{uuid4().hex[:6]}",
             "line_items": [
-                {"description": "Fuse board works", "quantity": "1", "unit_price": "600.00"},
+                {
+                    "description": "Fuse board works",
+                    "quantity": "1",
+                    "unit_price": str(invoice_total),
+                },
             ],
         },
     )

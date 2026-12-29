@@ -9,6 +9,27 @@ export interface CardFee {
   sourceUrl: string
 }
 
+export interface MtpCardTier {
+  percentage: number
+  fixedPence: number
+  /** Monthly card-volume ceiling for this tier (Infinity for the top tier). */
+  upTo: number
+  label: string
+}
+
+export interface MtpCardTierMatch {
+  tier: MtpCardTier
+  /** Volume at which the next cheaper tier starts, null when already top tier. */
+  nextTierAt: number | null
+}
+
+export interface BnplFee {
+  percentage: number
+  fixedPence: number
+  minInvoiceGbp: number
+  label: string
+}
+
 export interface CompetitorPlan {
   id: string
   name: string
@@ -40,6 +61,9 @@ export interface CalculatorInput {
   monthlyCardVolume: number
   averageInvoiceValue: number
   monthlyJobs: number
+  /** Share of monthly volume taken as BNPL (Klarna), 0-100. Only invoices of
+   * £1,000+ can be paid by BNPL, so this is ignored below that invoice value. */
+  bnplSharePct: number
 }
 
 export interface CostBreakdown {
@@ -62,14 +86,44 @@ export interface CalculatorResult {
   savingPct: number | null
   fixedFeesExcluded: boolean
   cardFeeNote: string
-  nextVolumeTier: null
+  ourCardTier: MtpCardTierMatch
+  bnpl: {
+    sharePct: number
+    eligible: boolean
+    monthlyVolume: number
+    monthlyFees: number
+  }
 }
 
-const STRIPE_STANDARD_UK: CardFee = {
-  percentage: 1.5,
-  fixedPence: 20,
-  label: 'Stripe standard UK online card rate; My Trade Portal adds 0%',
-  sourceUrl: 'https://stripe.com/gb/pricing',
+// My Trade Portal card processing rates per the #478 single payment-margin
+// model (owner-approved 28 Dec 2026): volume tiers by monthly card volume per
+// business, all +20p per transaction; premium/Amex delta passed through at cost.
+const MTP_CARD_TIERS: MtpCardTier[] = [
+  { percentage: 2.2, fixedPence: 20, upTo: 5_000, label: '2.2% + 20p' },
+  { percentage: 2.0, fixedPence: 20, upTo: 15_000, label: '2.0% + 20p' },
+  { percentage: 1.8, fixedPence: 20, upTo: 40_000, label: '1.8% + 20p' },
+  { percentage: 1.7, fixedPence: 20, upTo: Number.POSITIVE_INFINITY, label: '1.7% + 20p' },
+]
+
+const MTP_CARD_FEE_LABEL = 'My Trade Portal standard UK card rate by monthly volume tier (under £5k: 2.2% + 20p; £5k-£15k: 2.0% + 20p; £15k-£40k: 1.8% + 20p; £40k+: 1.7% + 20p)'
+
+const MTP_BNPL: BnplFee = {
+  percentage: 5.49,
+  fixedPence: 35,
+  minInvoiceGbp: 1_000,
+  label: 'Klarna BNPL (merchant opt-in) at 5.49% + 35p; only available on invoices of £1,000 or more',
+}
+
+export function mtpCardTierFor(monthlyCardVolume: number): MtpCardTierMatch {
+  const volume = Math.max(0, monthlyCardVolume)
+  const index = MTP_CARD_TIERS.findIndex((tier) => volume < tier.upTo)
+  const safeIndex = index === -1 ? MTP_CARD_TIERS.length - 1 : index
+  const tier = MTP_CARD_TIERS[safeIndex]
+  const hasNext = safeIndex < MTP_CARD_TIERS.length - 1
+  return {
+    tier,
+    nextTierAt: hasNext && Number.isFinite(tier.upTo) ? tier.upTo : null,
+  }
 }
 
 const TRADIFY_UK: CardFee = {
@@ -192,6 +246,7 @@ export const DEFAULT_INPUT: CalculatorInput = {
   monthlyCardVolume: 5000,
   averageInvoiceValue: 250,
   monthlyJobs: 100,
+  bnplSharePct: 0,
 }
 
 function finiteNumber(value: unknown, fallback: number): number {
@@ -214,6 +269,7 @@ export function normaliseCalculatorInput(input: Partial<CalculatorInput>): Calcu
     monthlyCardVolume: clamp(finiteNumber(input.monthlyCardVolume, 0), 0, 10_000_000),
     averageInvoiceValue: clamp(finiteNumber(input.averageInvoiceValue, 0), 0, 100_000),
     monthlyJobs: Math.round(clamp(finiteNumber(input.monthlyJobs, 1), 1, 10_000)),
+    bnplSharePct: clamp(finiteNumber(input.bnplSharePct, 0), 0, 100),
   }
 }
 
@@ -292,14 +348,25 @@ export function calculateCosts(rawInput: Partial<CalculatorInput>): CalculatorRe
     input.monthlyCardVolume,
     input.averageInvoiceValue,
   )
+
+  // BNPL (Klarna) is merchant opt-in, off by default, and only available on
+  // invoices of £1,000+. BNPL volume does not count toward card-tier volume.
+  const bnplEligible = input.bnplSharePct > 0 && input.averageInvoiceValue >= MTP_BNPL.minInvoiceGbp
+  const bnplMonthlyVolume = bnplEligible ? input.monthlyCardVolume * input.bnplSharePct / 100 : 0
+  const ourCardVolume = input.monthlyCardVolume - bnplMonthlyVolume
+  const ourTier = mtpCardTierFor(ourCardVolume)
   const ourCardFees = cardFeeFor(
-    STRIPE_STANDARD_UK,
-    input.monthlyCardVolume,
+    { ...ourTier.tier, label: '', sourceUrl: '' },
+    ourCardVolume,
     input.averageInvoiceValue,
+  )
+  const bnplTransactions = bnplEligible ? bnplMonthlyVolume / input.averageInvoiceValue : 0
+  const bnplMonthlyFees = money(
+    bnplMonthlyVolume * MTP_BNPL.percentage / 100 + bnplTransactions * MTP_BNPL.fixedPence / 100,
   )
 
   const competitorMonthlyCardFees = money(competitorCardFees.fee)
-  const ourMonthlyCardFees = money(ourCardFees.fee)
+  const ourMonthlyCardFees = money(ourCardFees.fee + bnplMonthlyFees)
   const competitorMonthlyTotal = money(competitorMonthlySubscription + competitorMonthlyCardFees)
   const ourMonthlyTotal = money(recommendedPlan.monthlyGbp + ourMonthlyCardFees)
   const competitorAnnualTotal = money(competitorAnnualSubscription + competitorMonthlyCardFees * 12)
@@ -309,8 +376,13 @@ export function calculateCosts(rawInput: Partial<CalculatorInput>): CalculatorRe
   const cardNotes = [
     platform.cardNote,
     platform.cardFee?.label,
-    STRIPE_STANDARD_UK.label,
+    MTP_CARD_FEE_LABEL,
   ].filter(Boolean)
+  if (bnplEligible) {
+    cardNotes.push(`${MTP_BNPL.label}; BNPL volume is excluded from the card-tier volume.`)
+  } else if (input.bnplSharePct > 0) {
+    cardNotes.push('BNPL is only available on invoices of £1,000 or more, so the BNPL share is ignored at this average invoice value.')
+  }
   if (platform.usdToGbp) {
     cardNotes.push(`Jobber USD converted at an illustrative £1 = $${(1 / platform.usdToGbp).toFixed(3)} rate.`)
   }
@@ -343,7 +415,13 @@ export function calculateCosts(rawInput: Partial<CalculatorInput>): CalculatorRe
     savingPct: competitorMonthlyTotal > 0 ? money(monthlySaving / competitorMonthlyTotal * 100) : null,
     fixedFeesExcluded: competitorCardFees.fixedExcluded || ourCardFees.fixedExcluded,
     cardFeeNote: cardNotes.join(' '),
-    nextVolumeTier: null,
+    ourCardTier: ourTier,
+    bnpl: {
+      sharePct: input.bnplSharePct,
+      eligible: bnplEligible,
+      monthlyVolume: money(bnplMonthlyVolume),
+      monthlyFees: bnplMonthlyFees,
+    },
   }
 }
 
@@ -389,6 +467,7 @@ export function calculatorQuery(input: CalculatorInput): URLSearchParams {
     jobs: String(input.monthlyJobs),
   })
   if (input.planId) query.set('competitor_plan', input.planId)
+  if (input.bnplSharePct > 0) query.set('bnpl', String(input.bnplSharePct))
   return query
 }
 
@@ -400,6 +479,7 @@ export function inputFromQuery(query: URLSearchParams): CalculatorInput {
     monthlyCardVolume: Number(query.get('volume') ?? 0),
     averageInvoiceValue: Number(query.get('invoice') ?? 0),
     monthlyJobs: Number(query.get('jobs') ?? 100),
+    bnplSharePct: Number(query.get('bnpl') ?? 0),
   })
 }
 

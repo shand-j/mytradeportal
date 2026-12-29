@@ -724,6 +724,9 @@ class Payment(Base, TimestampMixin):
     refunded_amount: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), default=Decimal("0.00"), server_default="0"
     )
+    # Stripe payment method type ("card", "klarna", "clearpay", etc.). Used to
+    # exclude BNPL volume from the card-tier rolling volume calculation.
+    payment_method_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
     # Stripe processing cost for this charge (pence), read from the balance
     # transaction. Populated by webhook reconciliation; None until known.
     stripe_cost_amount_pence: Mapped[int | None] = mapped_column(Integer, nullable=True)

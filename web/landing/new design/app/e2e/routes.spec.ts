@@ -81,6 +81,7 @@ const validMarketingPaths = [
   '/blog/route-test-post',
   '/help',
   '/help/route-test-guide',
+  '/account-deletion',
 ]
 
 for (const path of validMarketingPaths) {

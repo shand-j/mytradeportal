@@ -37,7 +37,7 @@ Use `screenshot-inventory.md` as the required shot list, capture manifest and ac
 | Device class | Current Apple target | Required scene set | Status |
 |------------|----------------------|--------------------|--------|
 | iPhone with Dynamic Island, medium | 1206 × 2622 px portrait from the paired iPhone 17 Pro; 1179 × 2556 px also accepted | Eight scenes in `screenshot-inventory.md` | [OWNER/QA: capture and upload] |
-| iPad 13-inch while `supportsTablet: true` | 2064 × 2752 px portrait; 2048 × 2732 px also accepted | Same eight scenes | [OWNER/QA: capture and upload, or deliberately disable iPad and rebuild] |
+| iPad 13-inch | Not required — `supportsTablet: false` in `mobile/app.json` | N/A | iPhone-only launch; verify rebuilt binary device family is iPhone-only before upload |
 
 Apple allows one to ten PNG/JPEG screenshots per required device size and prohibits alpha/transparency. Historical 787 × 1635 mockups and September 2026 `docs/screenshots/` captures are not submission evidence.
 
@@ -91,10 +91,6 @@ electrician,quotes,invoices,jobs,CRM,schedule,estimates,AI,contractor,UK
 
 Location is not requested in the current build. Photo library access is used, not camera.
 
-Selected customer photos may be sent in real time to OVHcloud AI Endpoints
-(France, Gravelines) for captioning when the optional staging route is enabled.
-Photos are processed one per request, never batched, and are not retained by
-the provider beyond the captioning call. This route is disabled by default and
-remains staging-only until DPA/Appendix 10 verification is complete.
+Optional photo-AI analysis of job photos is performed by **OVHcloud AI Endpoints (France, Gravelines)** using Qwen vision models, and only when the separate UK/EEA endpoint is configured and enabled after DPA/Appendix 10 verification. Photos are processed one per request, never batched, not retained by the provider, and not used for model training. This route is disabled by default and remains staging-only until DPA verification is complete.
 
 [OWNER: reconcile with the final release IPA, merged Info.plist, SDK privacy report and App Store Connect privacy questionnaire]

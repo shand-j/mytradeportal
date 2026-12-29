@@ -12,6 +12,8 @@ export type PaymentsStatus = {
   onboardingComplete: boolean;
   /** Tenant-level default for offering card payment on new invoices. */
   acceptCardDefault: boolean;
+  /** Tenant-level opt-in for offering BNPL (Klarna/Clearpay) on invoices. */
+  bnplEnabled: boolean;
 };
 
 export type TradifyComparison = {
@@ -99,9 +101,10 @@ export async function connectStripe(input?: {
   return api.post<ConnectStripeRead>("/payments/connect", input ?? {});
 }
 
-/** Set the tenant-level default for offering card payment on new invoices. */
+/** Set the tenant-level defaults for card and BNPL payments on invoices. */
 export async function updatePaymentsSettings(input: {
   acceptCardDefault: boolean;
+  bnplEnabled?: boolean;
 }): Promise<PaymentsStatus> {
   return api.patch<PaymentsStatus>("/payments/settings", input);
 }

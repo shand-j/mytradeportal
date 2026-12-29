@@ -130,6 +130,34 @@ Stripe Connect.
   platform. Any B2B surcharging is off by default and would require legal
   review before being enabled.
 
+### 2.7 Buy now, pay later (BNPL)
+
+- **Merchant opt-in, off by default.** Tradespeople enable Klarna and/or
+  Clearpay explicitly in Settings → Payments. The platform never enables BNPL
+  globally in Stripe's dynamic payment-method settings.
+- **Invoices £1,000 or more only.** BNPL payment methods are only presented at
+  checkout when the invoice total is at least £1,000. Below £1,000 the checkout
+  offers card-based methods only (`payment_method_types=["card"]`).
+- **Merchant-borne fees.** The tradesperson pays the BNPL fee; the customer
+  sees no surcharge. Approved rates (29 Dec 2026, owner sign-off via
+  `PAYMENT-MARGIN-018`) are **Klarna 5.49% + 35p** and **Clearpay 6.50% + 30p**.
+  These are applied as the platform application fee when the customer selects
+  the BNPL method. Any rate change requires owner sign-off via #528.
+- **Fee selection at capture.** Checkout uses manual capture when BNPL is
+  offered so the correct BNPL fee can be applied once the customer selects the
+  method. Card payments within the same checkout continue to use the tiered
+  card-margin fee.
+- **BNPL volume excluded from card tiers.** Successful BNPL payments are
+  recorded with their payment-method type and do not count toward the trailing
+  30-day card volume that determines the card-margin tier.
+- **BNPL fees are non-refundable.** When a BNPL payment is refunded, Stripe
+  does not return the BNPL fee to the merchant. The platform records
+  `reversed_fee_amount_pence=0` for BNPL refunds and reflects this in the
+  merchant terms.
+- **Live enablement gated.** BNPL is test/sandbox-only by default. Live BNPL
+  requires owner, legal and verified Stripe-cost approval through
+  `PAYMENT-MARGIN-018`, controlled by the `BNPL_LIVE_ENABLED` environment flag.
+
 ## 3. Tradesperson → platform subscription (Paddle and App Store)
 
 - New businesses receive a 14-day no-card trial of the tier selected during

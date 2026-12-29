@@ -51,6 +51,7 @@ class PaymentStatusRead(BaseModel):
     payouts_enabled: bool
     onboarding_complete: bool
     accept_card_default: bool
+    bnpl_enabled: bool
 
 
 class ConnectRequest(BaseModel):
@@ -75,6 +76,7 @@ class ConnectSessionRead(BaseModel):
 
 class PaymentSettingsUpdate(BaseModel):
     accept_card_default: bool
+    bnpl_enabled: bool | None = None
 
 
 def tenant_accept_card_default(tenant: Tenant) -> bool:
@@ -86,6 +88,17 @@ def tenant_accept_card_default(tenant: Tenant) -> bool:
     """
     payments = (tenant.settings or {}).get("payments") or {}
     return bool(payments.get("accept_card_default", False))
+
+
+def tenant_bnpl_enabled(tenant: Tenant) -> bool:
+    """Tenant-level opt-in for offering BNPL (Klarna/Clearpay) on invoices.
+
+    Lives in ``settings["payments"]["bnpl_enabled"]``; defaults to off. Even
+    when enabled, BNPL is only presented for invoices of £1,000 or more and is
+    further gated by the global live/test mode env flags.
+    """
+    payments = (tenant.settings or {}).get("payments") or {}
+    return bool(payments.get("bnpl_enabled", False))
 
 
 def invoice_accepts_card(invoice_accept_card_payments: bool | None, tenant: Tenant) -> bool:
@@ -225,6 +238,7 @@ def _status_read(account: StripeAccount | None, tenant: Tenant) -> PaymentStatus
         payouts_enabled=account.payouts_enabled if account else False,
         onboarding_complete=account.onboarding_complete if account else False,
         accept_card_default=tenant_accept_card_default(tenant),
+        bnpl_enabled=tenant_bnpl_enabled(tenant),
     )
 
 
@@ -384,7 +398,7 @@ async def update_payment_settings(
     tenant: TenantDep,
     db: DbDep,
 ) -> PaymentStatusRead:
-    """Set the tenant-level default for offering card payment on invoices."""
+    """Set tenant-level defaults for card and BNPL payments on invoices."""
     await set_tenant_in_session(db, tenant.id)
     row = await db.get(Tenant, tenant.id)
     if row is None:  # TenantDep guarantees the row exists; mypy can't know.
@@ -392,6 +406,8 @@ async def update_payment_settings(
     merged: dict[str, Any] = dict(row.settings or {})
     payments = dict(merged.get("payments") or {})
     payments["accept_card_default"] = data.accept_card_default
+    if data.bnpl_enabled is not None:
+        payments["bnpl_enabled"] = data.bnpl_enabled
     merged["payments"] = payments
     row.settings = merged
     await db.commit()

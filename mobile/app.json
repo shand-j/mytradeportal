@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "scheme": "mtp",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.mytradeportal.mobile",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false

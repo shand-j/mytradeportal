@@ -132,7 +132,10 @@ triage check.
   price lists. Direct identifiers are redacted before prompts and Langfuse.
   Customer photos are blocked unless `LLM_VISION_API_BASE` is a non-Moonshot
   endpoint and `LLM_VISION_PROCESSING_REGION=uk_eu`; the first-party Moonshot
-  vision route can never satisfy that guard.
+  vision route can never satisfy that guard. OVHcloud AI Endpoints (France,
+  Gravelines) is the approved optional photo-AI provider under #461/#528;
+  production activation requires Art. 28 DPA verification and explicit
+  credential configuration in Railway only.
 - `services/api/evals/` is a golden-set eval harness: 15 representative UK
 domestic jobs scored on kind coverage, keyword hit-rate, guide price band, and
 line-count sanity. It is line-style aware: `--line-style job_summary` scores
@@ -265,7 +268,14 @@ proportional refund-fee reversal, balance-transaction cost reconciliation and th
 mobile `/payments/margin` report. `PAYMENT_MARGIN_LIVE_ENABLED` defaults to false:
 no live application fee is permitted before verified provider-cost, legal and owner
 approval under Muse `PAYMENT-MARGIN-018`. The configured premium/Amex deltas are
-test placeholders until verified. See `docs/payments-model.md`.
+test placeholders until verified.
+
+Issue #478 also adds BNPL (Klarna/Clearpay) pass-through: merchant opt-in, off by
+default, invoices £1,000+ only, explicit `payment_method_types` per checkout so BNPL
+is never enabled globally in Stripe, and merchant-borne fees (Klarna 5.49% + 35p,
+Clearpay 6.50% + 30p). BNPL volume is excluded from the card-tier rolling volume and
+BNPL fees are non-refundable on refunds. Live BNPL is gated by `BNPL_LIVE_ENABLED`
+and remains disabled by default. See `docs/payments-model.md`.
 
 `APP_PUBLIC_URL` is the back-office origin only — never used for
 customer-facing links. The public URL surface resolves on
@@ -998,7 +1008,9 @@ Key variables (see `.env.example` for the full template):
   `PAYMENT_MARGIN_ENABLED`, `PAYMENT_MARGIN_TEST_MODE_ENABLED`,
   `PAYMENT_MARGIN_LIVE_ENABLED`, `STRIPE_PREMIUM_CARD_DELTA_PERCENT` and
   `STRIPE_AMEX_CARD_DELTA_PERCENT` control the gated margin schedule and test-only
-  card-cost adjustments (live fees default off)
+  card-cost adjustments (live fees default off); `BNPL_ENABLED`,
+  `BNPL_TEST_MODE_ENABLED`, `BNPL_LIVE_ENABLED` gate BNPL (Klarna/Clearpay)
+  payment methods and live enablement (live default off)
 - `AI_FAIR_USE_MONTHLY_THRESHOLD` (500 default for Sole Trader/Pro) and
   `AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM` (1,500 default) are soft review points;
   `AI_BURST_LIMIT_PER_HOUR` remains the independent burst guard
