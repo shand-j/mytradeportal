@@ -10,7 +10,7 @@ as the source of truth for the *current* layout.
 
 ---
 
-## Current GA launch authority and cloud Copilot delivery
+## Current GA launch authority and GitHub Actions Kimi delivery
 
 - Issue #454 and its launch child issues own current App Store and GA execution
   state. Historical beta documents describe earlier cohorts and must not
@@ -26,16 +26,21 @@ as the source of truth for the *current* layout.
   job history and price lists; public deployment waits for the named operator,
   data-handling and tenant-price-list readiness gates. Provider configuration,
   legal approval and live transaction verification remain release gates.
-- Use GitHub issues as self-contained Copilot assignments: context, exact
+- Use GitHub issues as self-contained Kimi assignments: context, exact
   implementation surface, acceptance tests, live/manual residue, and `Depends
-  on` / `Blocks` references. Assign new implementation issues to **Copilot**,
-  add them to Project 4, and create native issue dependencies plus
-  parent/sub-issue links. Reuse existing issues rather than duplicating them.
-- Copilot works in cloud PRs in a swarm only when issues are independent and
-  touch non-overlapping surfaces. Do not assign competing changes to the same
-  files concurrently. Live providers, physical devices, restore drills,
-  real-card payments, and legal approval remain human gates.
-- Review every Copilot PR locally before merge: inspect issue fit and diff,
+  on` / `Blocks` references. Add issues to Project 4, create native dependency
+  and parent/sub-issue links, then apply `agent:ready` only when implementation
+  may start. Reuse existing issues rather than duplicating them.
+- `.github/workflows/kimi-runner.yml` runs on `agent:ready` or manual dispatch.
+  It uses pinned CLI `2.11.1`, `.github/kimi/config.toml`, the repository's
+  `KIMI_CODE_KEY` secret and `KIMI_CODE_HOME` isolation. The agent edits/tests
+  only; the workflow owns the isolated `kimi/issue-*` branch, commit and PR.
+  Successful/failed runs move the issue through `agent:running` to
+  `agent:needs-review`. Kimi never pushes directly to `main`.
+- Run Kimi jobs concurrently only when issues are independent and touch
+  non-overlapping surfaces. Live providers, physical devices, restore drills,
+  real-card payments, deployments and legal approval remain human gates.
+- Review every Kimi PR locally before merge: inspect issue fit and diff,
   check required tests/evidence, check out the branch for verification, and
   push necessary fixes to that branch. Merge only with acceptance criteria met
   and required checks green; never auto-merge with red/missing checks. Rebase

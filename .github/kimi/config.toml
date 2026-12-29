@@ -1,0 +1,59 @@
+default_model = "kimi-code/kimi-for-coding-highspeed"
+default_permission_mode = "manual"
+default_plan_mode = false
+merge_all_available_skills = true
+telemetry = false
+
+[providers."managed:kimi-code"]
+type = "kimi"
+base_url = "https://api.kimi.com/coding/v1"
+api_key_env = "KIMI_CODE_KEY"
+
+[models."kimi-code/kimi-for-coding-highspeed"]
+provider = "managed:kimi-code"
+model = "kimi-for-coding-highspeed"
+max_context_size = 262144
+capabilities = ["thinking", "always_thinking", "image_in", "video_in", "tool_use"]
+
+[thinking]
+enabled = true
+effort = "high"
+keep = "all"
+
+[task]
+keep_alive_on_exit = false
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git commit*)"
+reason = "The workflow owns commits after reviewing the worktree diff."
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git push*)"
+reason = "The workflow pushes an isolated branch, never a protected branch."
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git reset*)"
+reason = "Preserve the checked-out source and test evidence."
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(git rebase*)"
+reason = "The runner starts from the requested base ref."
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(railway*)"
+reason = "Cloud infrastructure is outside the issue runner's permissions."
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(gh secret*)"
+reason = "Secrets are supplied only through the declared provider environment binding."
+
+[[permission.rules]]
+decision = "deny"
+pattern = "Bash(gh auth*)"
+reason = "The workflow supplies a scoped GitHub token."
