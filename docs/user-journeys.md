@@ -328,6 +328,25 @@ QE evidence matrix (`/tmp/mtp-qe/matrix.md`, RC6 cycle) where noted.
 
 ---
 
+## Accounting and job costing
+
+### A1. Xero two-way sync and wholesaler margins (#24)
+- **Entry:** mobile Settings → Accounting; Job detail → Job costs & live margin.
+- **Flow:** connect a Xero organisation, select its payment account and run
+  two-way reconciliation for contacts, sales invoices, payments and ACCPAY
+  wholesaler bills. Signed webhooks are deduplicated; scheduled reconciliation
+  covers missed events. Simultaneous local/remote edits appear as conflicts with
+  explicit app/Xero choices. Itemised manual or imported bills drive live ex-VAT
+  job margins, category totals, status/date filters and CSV export. Bills without
+  a job reference are allocated from the Wholesaler invoices screen.
+- **API:** `/accounting/xero/*`, `POST /webhooks/xero`,
+  `/jobs/{id}/supplier-invoices`, `/jobs/{id}/margin`, `/accounting/margins`.
+- **Evidence:** deterministic API reconciliation/RLS tests and mobile real-API
+  cost-to-CSV journey. Live OAuth, webhook intent-to-receive and synthetic Xero
+  organisation reconciliation remain required under #24/#528.
+- **Provider sequence:** Xero is the P0 provider. QuickBooks retains its existing
+  outbound adapter pending its two-way upgrade; Sage follows the same contract.
+
 ## Platform / ops
 
 ### P1. SaaS billing (web-first subscribe)
@@ -371,8 +390,6 @@ Deliberately absent or stubbed — do not document as working journeys:
 - **Offline mode** — connected mode only by design. Offline saving and
   background synchronization are not beta features; the app does not claim
   that work is persisted or synced locally.
-- **Xero / QuickBooks integrations** — no code. Onboarding's
-  `PaymentsIntegrationsStep` is presentational.
 - **BoQ engine (ocerp)** — service deleted; the parked 501 client shim
   (`app/clients/ocerp.py`) and `POST /quotes/generate-boq`,
   `GET/PATCH /quotes/{id}/boq` remain intentionally parked.

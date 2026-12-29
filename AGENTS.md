@@ -248,6 +248,27 @@ links — production uses `https://api.mytradeportal.co.uk`; empty falls back to
 the request origin). Apple Calendar subscription still requires physical-device
 verification under issues #36/#181.
 
+### Xero accounting and live job margins (issue #24)
+
+Xero is the P0 two-way provider for contacts, sales invoices, payments and
+ACCPAY wholesaler bills. `app/accounting/xero_sync.py` pulls before pushing,
+adopts existing records by remote ID/reference/natural key, persists
+payload-specific mutation keys for safe retries and marks simultaneous edits as
+conflicts for an explicit local/remote decision. Xero payment accounts are
+selected per tenant; no bank code is assumed. `POST /webhooks/xero` verifies
+raw-body HMAC-SHA256 and durably deduplicates event IDs, while
+`app/accounting/tasks.py` reconciles every connected organisation every five
+minutes by default. OAuth bearer credentials are encrypted and stripped from
+provider metadata.
+
+Itemised wholesaler invoices feed live ex-VAT job margins whether entered in the
+mobile job-costing screen or imported from Xero. Unallocated bills are assigned
+from Accounting → Wholesaler invoices. `/accounting/margins` supports job-status
+and creation-date filters, and `/accounting/margins.csv` exports the same rows.
+QuickBooks retains its outbound adapter until its two-way rollout; Sage follows
+the same provider contract. Live Xero OAuth, webhook and synthetic-organisation
+verification remain launch gates under #24/#528.
+
 ### Tenant branding logo and offboarding (issues #232/#244)
 
 Staff upload the tenant logo via `POST /tenants/me/logo` (multipart,
@@ -936,6 +957,9 @@ Key variables (see `.env.example` for the full template):
 - `EMBEDDING_MODEL`, `EMBEDDING_API_BASE`, `EMBEDDING_API_KEY`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_CLIENT_ID`,
   `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express)
+- `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `XERO_WEBHOOK_KEY`,
+  `ACCOUNTING_TOKEN_ENCRYPTION_KEY`, `ACCOUNTING_SYNC_ENABLED`,
+  `ACCOUNTING_SYNC_TICK_SECONDS` — Xero two-way sync and reconciliation
 - `paddle_billing` Railway Signal — operational Paddle checkout kill switch;
   it does not bypass trial or subscription enforcement. `PADDLE_API_KEY`,
   `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`, `PADDLE_SANDBOX`, and

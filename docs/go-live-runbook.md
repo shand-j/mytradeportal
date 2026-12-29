@@ -26,6 +26,12 @@ not authorise a release or replace live/device evidence.
   remains a release gate. Offline launch support is limited to cached recent
   jobs and queued job edits; AI, payments, uploads and account/security changes
   require connectivity.
+- **Accounting and job margins:** Xero two-way sync covers contacts, sales
+  invoices, payments and itemised wholesaler bills under #24. Stable mutation
+  keys, remote-ID mappings, replay-safe signed webhooks, scheduled reconciliation
+  and explicit conflict choices protect against duplicate entries. Mobile job
+  costs, ex-VAT margins, allocation, filtered reports and CSV export work with
+  manual bills too. Live Xero organisation verification remains a release gate.
 - **API** (`services/api`) — FastAPI, RLS-enforced multi-tenancy, structured
   JSON logs on stdout (request IDs, LLM call metrics), `/health` + `/ready`,
   the reminder scheduler (email quote/invoice chasers + SMS Works SMS appointment
@@ -75,6 +81,10 @@ forecasting. No UI path leads to any of these.
 | `CALENDAR_FEED_BASE_URL` | `https://api.mytradeportal.co.uk`; verify Apple Calendar subscription on device (#36/#181) | api |
 | `paddle_billing` Railway Signal | Operational Paddle checkout switch. Enable only after #459 catalogue and sandbox acceptance; trial/subscription enforcement remains active in either state | api |
 | Paddle keys / webhook secret / `PADDLE_PRICE_ID_*` | Production values for the reviewed £39/£59/£119 flat per-business catalogue; annual = 10x monthly | api |
+| `XERO_CLIENT_ID` / `XERO_CLIENT_SECRET` / `XERO_WEBHOOK_KEY` | Xero developer app and webhook subscription; enter only in Railway | api |
+| `XERO_REDIRECT_URI` | `https://api.mytradeportal.co.uk/accounting/xero/callback` | api |
+| `ACCOUNTING_TOKEN_ENCRYPTION_KEY` | Independent production token-encryption key; required before connecting Xero | api |
+| `ACCOUNTING_SYNC_ENABLED` / `ACCOUNTING_SYNC_TICK_SECONDS` | `true` / `300` for scheduled reconciliation alongside webhooks | api |
 | `APP_STORE_URL` / `VITE_APP_STORE_URL` | `https://apps.apple.com/gb/app/id6809771299` | api, landing |
 | `VITE_API_BASE_URL` | `https://<api-domain>` (build arg) | web |
 | `EXPO_PUBLIC_API_BASE_URL` | `https://<api-domain>` (EAS build) | mobile |
@@ -111,6 +121,27 @@ Then in the browser: sign up a fresh tenant → grab the customer quote-request
 link → submit a request as a customer → confirm the AI triage question arrives
 in chat → answer it → log in as the electrician → generate the AI quote →
 refine it → send. That is the full "WOW" path end to end.
+
+### Xero synthetic-organisation acceptance
+
+Use only a synthetic Xero organisation and tenant. Configure the OAuth callback
+above, grant the requested accounting/offline scopes, then create a Xero webhook
+for Contact, Invoice and Payment events at
+`https://api.mytradeportal.co.uk/webhooks/xero`. Enter its webhook key in
+Railway and complete Xero's intent-to-receive validation.
+
+1. Connect the synthetic tenant from mobile Settings → Accounting and select the
+   organisation's actual payment-enabled bank account.
+2. Create the same customer/invoice in both systems before linking and run Sync
+   now twice. Confirm one mapped record on each side, including after a repeated
+   webhook and a simulated ambiguous retry.
+3. Edit an invoice on each side independently, reconcile, and verify the
+   conflict UI requires an explicit app/Xero choice.
+4. Add an itemised wholesaler bill to a job and confirm its ex-VAT margin. Import
+   a Xero ACCPAY bill without a job reference, allocate it in the app and confirm
+   the same job margin and Xero bill reference after the next sync.
+5. Record synthetic evidence in #24. A successful local test double is not live
+   Xero evidence. Do not use real customer financial records.
 
 ### Staging deploy queue recovery (non-production only)
 

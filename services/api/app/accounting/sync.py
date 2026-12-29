@@ -14,7 +14,7 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.accounting.crypto import decrypt_token, encrypt_token
+from app.accounting.crypto import decrypt_token, encrypt_token, safe_token_payload
 from app.accounting.errors import AccountingConfigError, AccountingProviderError
 from app.accounting.xero import XeroAdapter
 from app.models import (
@@ -312,7 +312,15 @@ class AccountingSync:
             self.provider.provider_account_id = tokens.provider_account_id
         if tokens.provider_account_name:
             self.provider.provider_account_name = tokens.provider_account_name
-        self.provider.token_payload = tokens.token_payload or {}
+        provider_metadata = safe_token_payload(tokens.token_payload)
+        provider_metadata.update(
+            {
+                key: value
+                for key, value in self.provider.token_payload.items()
+                if key.startswith("payment_account_")
+            }
+        )
+        self.provider.token_payload = provider_metadata
         await self.db.flush()
 
 

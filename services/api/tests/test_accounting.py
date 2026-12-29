@@ -25,6 +25,13 @@ from app.models import (
 from sqlalchemy import select
 
 
+def configure_xero_double(adapter_mock: AsyncMock) -> None:
+    adapter_mock.list_contacts.return_value = []
+    adapter_mock.list_invoices.return_value = []
+    adapter_mock.list_payments.return_value = []
+    adapter_mock.list_payment_accounts.return_value = []
+
+
 @pytest.fixture(autouse=True)
 def _enable_providers(monkeypatch: Any) -> None:
     """Enable both providers for the duration of each test."""
@@ -196,6 +203,54 @@ class TestOAuth:
         assert decrypt_token(provider.encrypted_access_token) == "access-123"
         assert decrypt_token(provider.encrypted_refresh_token) == "refresh-123"
 
+    async def test_callback_to_different_xero_org_clears_old_remote_mappings(
+        self, admin_client: Any, db: Any, tenant: Any, contact: Contact
+    ) -> None:
+        provider = AccountingProvider(
+            tenant_id=tenant.id,
+            provider="xero",
+            status="connected",
+            encrypted_access_token=encrypt_token("old-access"),
+            provider_account_id="old-xero-org",
+            token_payload={"access_token": "must-be-removed"},
+        )
+        db.add(provider)
+        await db.flush()
+        mapping = AccountingContact(
+            tenant_id=tenant.id,
+            provider="xero",
+            contact_id=contact.id,
+            provider_id="old-remote-contact",
+        )
+        db.add(mapping)
+        await db.commit()
+        state = create_oauth_state("xero", tenant.id, "nonce-new-org")
+        tokens = TokenResponse(
+            access_token="new-access",
+            refresh_token="new-refresh",
+            expires_in=1800,
+            scope="accounting.contacts",
+            provider_account_id="new-xero-org",
+            token_payload={"access_token": "new-access", "refresh_token": "new-refresh"},
+        )
+        with patch.object(XeroAdapter, "exchange_code", new=AsyncMock(return_value=tokens)):
+            response = await admin_client.get(
+                "/accounting/xero/callback",
+                params={"code": "auth-code", "state": state},
+            )
+        assert response.status_code == 200
+        assert response.json()["provider_account_id"] == "new-xero-org"
+        assert await db.get(AccountingContact, mapping.id) is None
+        current = await db.scalar(
+            select(AccountingProvider).where(
+                AccountingProvider.tenant_id == tenant.id,
+                AccountingProvider.provider == "xero",
+            )
+        )
+        assert current is not None
+        assert "access_token" not in current.token_payload
+        assert "refresh_token" not in current.token_payload
+
     async def test_callback_invalid_state(self, admin_client: Any) -> None:
         response = await admin_client.get(
             "/accounting/xero/callback",
@@ -281,6 +336,7 @@ class TestSync:
             encrypted_refresh_token=encrypt_token("refresh"),
             access_token_expires_at=datetime.utcnow() + timedelta(hours=1),
             provider_account_id="xero-tenant-id",
+            token_payload={"payment_account_id": "bank-account-id"},
         )
         db.add(provider)
         await db.commit()
@@ -290,7 +346,11 @@ class TestSync:
         adapter_mock.upsert_invoice.return_value = UpsertResult(provider_id="xero-invoice-id")
         adapter_mock.upsert_payment.return_value = UpsertResult(provider_id="xero-payment-id")
 
-        with patch("app.accounting.sync.get_adapter", return_value=adapter_mock):
+        configure_xero_double(adapter_mock)
+        with (
+            patch("app.accounting.xero_sync.XeroAdapter", return_value=adapter_mock),
+            patch("app.accounting.sync.get_adapter", return_value=adapter_mock),
+        ):
             response = await admin_client.post("/accounting/xero/sync")
 
         assert response.status_code == 200
@@ -323,6 +383,7 @@ class TestSync:
             encrypted_refresh_token=encrypt_token("refresh"),
             access_token_expires_at=datetime.utcnow() + timedelta(hours=1),
             provider_account_id="xero-tenant-id",
+            token_payload={"payment_account_id": "bank-account-id"},
         )
         db.add(provider)
         await db.commit()
@@ -332,7 +393,11 @@ class TestSync:
         adapter_mock.upsert_invoice.return_value = UpsertResult(provider_id="xero-invoice-id")
         adapter_mock.upsert_payment.return_value = UpsertResult(provider_id="xero-payment-id")
 
-        with patch("app.accounting.sync.get_adapter", return_value=adapter_mock):
+        configure_xero_double(adapter_mock)
+        with (
+            patch("app.accounting.xero_sync.XeroAdapter", return_value=adapter_mock),
+            patch("app.accounting.sync.get_adapter", return_value=adapter_mock),
+        ):
             first = await admin_client.post("/accounting/xero/sync")
             second = await admin_client.post("/accounting/xero/sync")
 
@@ -376,6 +441,7 @@ class TestSync:
             encrypted_refresh_token=encrypt_token("refresh-123"),
             access_token_expires_at=datetime.utcnow() - timedelta(minutes=5),
             provider_account_id="xero-tenant-id",
+            token_payload={"payment_account_id": "bank-account-id"},
         )
         db.add(provider)
         await db.commit()
@@ -386,12 +452,17 @@ class TestSync:
             expires_in=1800,
             scope="accounting.contacts",
             provider_account_id="xero-tenant-id",
+            token_payload={"payment_account_id": "bank-account-id"},
         )
         adapter_mock = AsyncMock()
         adapter_mock.refresh_access_token = AsyncMock(return_value=refreshed)
         adapter_mock.upsert_contact.return_value = UpsertResult(provider_id="xero-contact-id")
 
-        with patch("app.accounting.sync.get_adapter", return_value=adapter_mock):
+        configure_xero_double(adapter_mock)
+        with (
+            patch("app.accounting.xero_sync.XeroAdapter", return_value=adapter_mock),
+            patch("app.accounting.sync.get_adapter", return_value=adapter_mock),
+        ):
             response = await admin_client.post("/accounting/xero/sync")
 
         assert response.status_code == 200
@@ -411,6 +482,7 @@ class TestSync:
             encrypted_refresh_token=None,
             access_token_expires_at=datetime.utcnow() - timedelta(minutes=5),
             provider_account_id="xero-tenant-id",
+            token_payload={"payment_account_id": "bank-account-id"},
         )
         db.add(provider)
         await db.commit()

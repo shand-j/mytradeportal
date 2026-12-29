@@ -13,7 +13,9 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
 
+from app.accounting.tasks import accounting_sync_loop
 from app.config import (
+    ACCOUNTING_SYNC_ENABLED,
     PORTAL_BASE_DOMAIN,
     REMINDER_SCHEDULER_ENABLED,
     ROLLUP_SCHEDULER_ENABLED,
@@ -48,6 +50,7 @@ from app.routers import (
     files,
     health,
     invoices,
+    job_costing,
     jobs,
     notifications,
     onboarding,
@@ -66,6 +69,7 @@ from app.routers import (
     tenants,
     users,
     webhooks,
+    xero_webhooks,
 )
 from app.scheduler import reminder_loop, rollup_loop
 
@@ -120,7 +124,15 @@ async def lifespan(app: FastAPI) -> "AsyncIterator[None]":
     if ROLLUP_SCHEDULER_ENABLED:
         rollup_stop = asyncio.Event()
         rollup_task = asyncio.create_task(rollup_loop(rollup_stop))
+    accounting_stop: asyncio.Event | None = None
+    accounting_task: asyncio.Task[None] | None = None
+    if ACCOUNTING_SYNC_ENABLED:
+        accounting_stop = asyncio.Event()
+        accounting_task = asyncio.create_task(accounting_sync_loop(accounting_stop))
     yield
+    if accounting_stop is not None and accounting_task is not None:
+        accounting_stop.set()
+        await asyncio.gather(accounting_task, return_exceptions=True)
     if reminder_stop is not None and reminder_task is not None:
         reminder_stop.set()
         await asyncio.gather(reminder_task, return_exceptions=True)
@@ -209,6 +221,7 @@ app.include_router(pricing.router)
 app.include_router(address_lookup.router)
 app.include_router(quotes.router)
 app.include_router(jobs.router)
+app.include_router(job_costing.router)
 app.include_router(appointments.router)
 app.include_router(calendar.router)
 app.include_router(certificates.router)
@@ -219,6 +232,7 @@ app.include_router(public_docs.router)
 app.include_router(public_threads.router)
 app.include_router(billing.router)
 app.include_router(webhooks.router)
+app.include_router(xero_webhooks.router)
 app.include_router(app_store_webhooks.router)
 app.include_router(stripe_webhooks.router)
 app.include_router(resend_webhooks.router)

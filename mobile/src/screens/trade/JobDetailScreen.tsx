@@ -101,6 +101,8 @@ type JobDetailScreenProps = {
   onCreateInvoiceAi?: () => void;
   /** Start an AI-assisted EICR draft using this job's evidence. */
   onCreateCertificate?: () => void;
+  /** Open itemised wholesaler costs and the live job margin. */
+  onManageCosts?: () => void;
   /** Persist status transitions on the backend. */
   onStart?: () => Promise<void>;
   onComplete?: () => Promise<void>;
@@ -145,6 +147,7 @@ export function JobDetailScreen({
   onSubmitInvoice,
   onCreateInvoiceAi,
   onCreateCertificate,
+  onManageCosts,
   onStart,
   onComplete,
   onConfirmDraft,
@@ -801,6 +804,14 @@ export function JobDetailScreen({
             title="Draft EICR with AI"
             variant="outline"
             onPress={onCreateCertificate}
+          />
+        )}
+        {onManageCosts && (
+          <Button
+            testID="job-manage-costs"
+            title="Job costs & live margin"
+            variant="outline"
+            onPress={onManageCosts}
           />
         )}
 

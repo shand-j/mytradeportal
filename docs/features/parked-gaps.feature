@@ -27,12 +27,6 @@ Feature: Parked and specified-not-built capabilities
       https://{slug}.mytradeportal.co.uk
 
   @gap
-  Scenario: Xero / QuickBooks sync
-    # Spec: Delivery-Plan-Pre-Beta-to-Launch.md Phase 1;
-    # PRD-Pricing-and-Billing.md §2 (Tradify parity) — planned on all tiers.
-    Then invoices and payments sync to the tenant's accounting package
-
-  @gap
   Scenario: Deposits and partial payments
     # Spec: F6/F7 in beta-backlog research alignment; PRD-Pricing-and-Billing.md
     # §2 (Pro gate) — planned.
