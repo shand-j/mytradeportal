@@ -18,7 +18,7 @@ Legacy keys: subscriptions created during beta carry ``plan_key`` values
 catalog (starter→sole_trader, pro→pro, business→team) so existing rows keep
 working unchanged.
 
-Trial: 14 days, full features, no card (``TRIAL_DAYS``). Sending 3 AI quotes
+Trial: 14 days with the selected tier's features, no card (``TRIAL_DAYS``). Sending 3 AI quotes
 during the trial extends it to 30 days in total from the original trial start
 (``TRIAL_EXTENSION_*``) — implemented in ``app/trial.py``; the constants live
 here so every consumer agrees on the numbers.
@@ -56,16 +56,14 @@ PRO_EXTRA_FEATURES: frozenset[str] = frozenset(
     {
         "drawing_analysis",
         "customer_chat_assistant",
-        "optional_line_items",
-        "priority_models",
+        "certificates",
+        "multi_user_scheduling",
     }
 )
 
 TEAM_EXTRA_FEATURES: frozenset[str] = frozenset(
     {
-        "multi_user_scheduling",
         "roles_permissions",
-        "shared_portal",
         "team_reporting",
     }
 )

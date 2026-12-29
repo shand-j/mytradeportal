@@ -13,6 +13,7 @@ from app.models import (
     AiRollupFeatureDay,
     AiRollupOrgDay,
     AiRollupUserDay,
+    Tenant,
 )
 from app.scheduler import (
     _check_anomaly_alerts,
@@ -421,8 +422,15 @@ async def test_fair_use_alert_fires_once_per_org_per_month(
     db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(scheduler, "AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
+    monkeypatch.setattr("app.config.AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
     sent = _capture_alerts(monkeypatch)
     tenant_id, other_tenant = uuid4(), uuid4()
+    db.add_all(
+        [
+            Tenant(id=tenant_id, slug=f"fair-rollup-{tenant_id.hex[:8]}", name="Fair Rollup"),
+            Tenant(id=other_tenant, slug=f"fair-other-{other_tenant.hex[:8]}", name="Fair Other"),
+        ]
+    )
     for _ in range(3):
         db.add(_event(tenant_id=tenant_id))
     # Outcome rows carry no AI spend and must not count toward fair use.

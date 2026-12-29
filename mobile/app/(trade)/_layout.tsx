@@ -57,13 +57,17 @@ export default function TradeLayout() {
         <Stack.Screen name="request-info" />
         <Stack.Screen name="job/[id]" />
         <Stack.Screen name="job/new" />
+        <Stack.Screen name="job-costing/[jobId]" />
         <Stack.Screen name="invoice/[id]" />
         <Stack.Screen name="invoice/new" />
         <Stack.Screen name="analytics" />
         <Stack.Screen name="invoices" />
         <Stack.Screen name="branding" />
         <Stack.Screen name="payment-details" />
+        <Stack.Screen name="payment-margin" />
         <Stack.Screen name="accounting" />
+        <Stack.Screen name="accounting/margins" />
+        <Stack.Screen name="accounting/supplier-invoices" />
         <Stack.Screen name="follow-ups" />
         <Stack.Screen name="manual-lead" />
         <Stack.Screen name="settings" />

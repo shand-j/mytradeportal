@@ -20,9 +20,18 @@ not authorise a release or replace live/device evidence.
   public intake, secure quote/invoice/payment pages, and customer portal.
 - **Web back-office** (`web/app`) — available code, but its Railway deployment
   is parked and it is not a required GA surface.
-- **Certificates and offline mode are excluded.** The certificate prototype has
-  no backend persistence and offline sync is not a real delivery mechanism;
-  neither may be promised to customers.
+- **Certificates:** Pro/Team include AI-assisted BS 7671:2018+A4:2026 EICR
+  drafts, C1/C2 remedial quotes and reviewed A4 issue under #49. AI never
+  establishes compliance or auto-issues/sends. Qualified template/device review
+  remains a release gate. Offline launch support is limited to cached recent
+  jobs and queued job edits; AI, payments, uploads and account/security changes
+  require connectivity.
+- **Accounting and job margins:** Xero two-way sync covers contacts, sales
+  invoices, payments and itemised wholesaler bills under #24. Stable mutation
+  keys, remote-ID mappings, replay-safe signed webhooks, scheduled reconciliation
+  and explicit conflict choices protect against duplicate entries. Mobile job
+  costs, ex-VAT margins, allocation, filtered reports and CSV export work with
+  manual bills too. Live Xero organisation verification remains a release gate.
 - **API** (`services/api`) — FastAPI, RLS-enforced multi-tenancy, structured
   JSON logs on stdout (request IDs, LLM call metrics), `/health` + `/ready`,
   the reminder scheduler (email quote/invoice chasers + SMS Works SMS appointment
@@ -54,10 +63,12 @@ forecasting. No UI path leads to any of these.
 |---|---|---|
 | `LLM_API_BASE` | `https://api.moonshot.ai/v1` | api |
 | `LLM_API_KEY` | prod Kimi key (from 1Password) | api |
-| `LLM_MODEL` | `openai/kimi-k2.6` | api |
+| `LLM_MODEL` | `openai/kimi-k3.1-pro` for flagship quote/certificate work; K2 is not a launch dependency | api |
 | `LLM_TEMPERATURE` | leave UNSET/empty for kimi-k* — they 400 on any custom temperature (the code now also omits it automatically for `kimi-k*` models) | api |
 | `LLM_TIMEOUT_SECONDS` | `180` — a full quote JSON from Kimi takes 60–120s; the 45s default times out mid-generation | api |
-| `LLM_FOLLOWUP_MODEL` / `LLM_REFINE_MODEL` | fast model id (e.g. `gpt-4o-mini`) for the triage chat and refine routes — without them both inherit the flagship and blow their latency budgets | api |
+| `LLM_FOLLOWUP_MODEL` / `LLM_REFINE_MODEL` / `INTAKE_TRIAGE_MODEL` | `openai/kimi-k3.2-flash` for chat, extraction and constrained refinement, with explicit low reasoning | api |
+| `LLM_REASONING_EFFORT` / `LLM_VISION_REASONING_EFFORT` | `high` for flagship/visual work; routine chat/extraction use `LLM_*_REASONING_EFFORT=low` | api |
+| `LLM_VISION_API_BASE` / `LLM_VISION_API_KEY` / `LLM_VISION_PROCESSING_REGION` | Separate non-Moonshot UK/EEA open-weight vision endpoint and `uk_eu`. Empty/unconfirmed blocks customer-photo AI calls | api |
 | `LLM_VISION_MODEL` | only if `LLM_MODEL` cannot take image input; powers photo captioning on AI quotes | api |
 | `EMBEDDING_MODEL` / `EMBEDDING_API_KEY` / `EMBEDDING_API_BASE` | OpenAI text-embedding-3-small key — enables catalogue grounding; without it quotes are guide-priced only (`retrieval_status: skipped_no_key`) | api |
 | `AUTH_SECRET_KEY` | generate: `openssl rand -hex 32` — **not** the dev default | api, admin |
@@ -72,6 +83,10 @@ forecasting. No UI path leads to any of these.
 | `CALENDAR_FEED_BASE_URL` | `https://api.mytradeportal.co.uk`; verify Apple Calendar subscription on device (#36/#181) | api |
 | `paddle_billing` Railway Signal | Operational Paddle checkout switch. Enable only after #459 catalogue and sandbox acceptance; trial/subscription enforcement remains active in either state | api |
 | Paddle keys / webhook secret / `PADDLE_PRICE_ID_*` | Production values for the reviewed £39/£59/£119 flat per-business catalogue; annual = 10x monthly | api |
+| `XERO_CLIENT_ID` / `XERO_CLIENT_SECRET` / `XERO_WEBHOOK_KEY` | Xero developer app and webhook subscription; enter only in Railway | api |
+| `XERO_REDIRECT_URI` | `https://api.mytradeportal.co.uk/accounting/xero/callback` | api |
+| `ACCOUNTING_TOKEN_ENCRYPTION_KEY` | Independent production token-encryption key; required before connecting Xero | api |
+| `ACCOUNTING_SYNC_ENABLED` / `ACCOUNTING_SYNC_TICK_SECONDS` | `true` / `300` for scheduled reconciliation alongside webhooks | api |
 | `APP_STORE_URL` / `VITE_APP_STORE_URL` | `https://apps.apple.com/gb/app/id6809771299` | api, landing |
 | `VITE_API_BASE_URL` | `https://<api-domain>` (build arg) | web |
 | `EXPO_PUBLIC_API_BASE_URL` | `https://<api-domain>` (EAS build) | mobile |
@@ -83,6 +98,11 @@ Current AI provider gate: production's OpenAI credential expired on 28 December
 2026 and blocked both embeddings and public demo generation. Rotation and live
 verification are tracked in #532. Do not mark AI demo/quote acceptance complete
 until the replacement credential is applied and a synthetic generation succeeds.
+Customer-photo analysis is separately gated by #461: first-party Moonshot vision
+is blocked. Enable it only after a UK/EEA open-weight provider, its DPA/transfer
+terms, sub-processor notice and synthetic device evidence are approved. All K3
+routes must show explicit reasoning effort, and a synthetic long-JSON response
+must fail with `llm_response_truncated` rather than producing a partial quote.
 
 `settings.validate_production()` fails the API boot fast if dev secrets or
 wildcard CORS survive — if the API won't boot, check its logs first.
@@ -108,6 +128,27 @@ Then in the browser: sign up a fresh tenant → grab the customer quote-request
 link → submit a request as a customer → confirm the AI triage question arrives
 in chat → answer it → log in as the electrician → generate the AI quote →
 refine it → send. That is the full "WOW" path end to end.
+
+### Xero synthetic-organisation acceptance
+
+Use only a synthetic Xero organisation and tenant. Configure the OAuth callback
+above, grant the requested accounting/offline scopes, then create a Xero webhook
+for Contact, Invoice and Payment events at
+`https://api.mytradeportal.co.uk/webhooks/xero`. Enter its webhook key in
+Railway and complete Xero's intent-to-receive validation.
+
+1. Connect the synthetic tenant from mobile Settings → Accounting and select the
+   organisation's actual payment-enabled bank account.
+2. Create the same customer/invoice in both systems before linking and run Sync
+   now twice. Confirm one mapped record on each side, including after a repeated
+   webhook and a simulated ambiguous retry.
+3. Edit an invoice on each side independently, reconcile, and verify the
+   conflict UI requires an explicit app/Xero choice.
+4. Add an itemised wholesaler bill to a job and confirm its ex-VAT margin. Import
+   a Xero ACCPAY bill without a job reference, allocate it in the app and confirm
+   the same job margin and Xero bill reference after the next sync.
+5. Record synthetic evidence in #24. A successful local test double is not live
+   Xero evidence. Do not use real customer financial records.
 
 ### Staging deploy queue recovery (non-production only)
 
@@ -211,7 +252,7 @@ doc's caveat).
 
 | Item | Impact | Effort |
 |---|---|---|
-| Certificates are excluded from beta UI; no certificate backend or persistence exists | No unsupported certificate issuance/persistence claim | Future scope (needs certificates API) |
+| Amendment 4 EICR drafting is P0 under #49 | Qualified template review and physical-device evidence required | Release gate |
 | Voice features deferred (post-beta) | none — no UI leads to them | scoped separately |
 | OCERP/BoQ parked (501) | none — UI removed | product decision |
 | `web/app` mock layer (`src/lib/mock`, `dataStore`) is dead code | bundle weight only | 1–2 h |

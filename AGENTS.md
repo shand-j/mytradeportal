@@ -10,7 +10,7 @@ as the source of truth for the *current* layout.
 
 ---
 
-## Current GA launch authority and cloud Copilot delivery
+## Current GA launch authority and GitHub Actions Kimi delivery
 
 - Issue #454 and its launch child issues own current App Store and GA execution
   state. Historical beta documents describe earlier cohorts and must not
@@ -21,18 +21,26 @@ as the source of truth for the *current* layout.
   the rate-limited public web signup: it creates the tenant/owner, records legal
   and displayed-plan acceptance, returns a bearer session, and emails the App
   Store link. Native onboarding also offers the StoreKit paywall after account
-  creation. Provider configuration, legal approval and live transaction
-  verification remain release gates.
-- Use GitHub issues as self-contained Copilot assignments: context, exact
+  creation. Annual web plans cost 10x monthly (two months free). The switching
+  offer in #538 pairs annual plans with a human-checked weekend import of clients,
+  job history and price lists; public deployment waits for the named operator,
+  data-handling and tenant-price-list readiness gates. Provider configuration,
+  legal approval and live transaction verification remain release gates.
+- Use GitHub issues as self-contained Kimi assignments: context, exact
   implementation surface, acceptance tests, live/manual residue, and `Depends
-  on` / `Blocks` references. Assign new implementation issues to **Copilot**,
-  add them to Project 4, and create native issue dependencies plus
-  parent/sub-issue links. Reuse existing issues rather than duplicating them.
-- Copilot works in cloud PRs in a swarm only when issues are independent and
-  touch non-overlapping surfaces. Do not assign competing changes to the same
-  files concurrently. Live providers, physical devices, restore drills,
-  real-card payments, and legal approval remain human gates.
-- Review every Copilot PR locally before merge: inspect issue fit and diff,
+  on` / `Blocks` references. Add issues to Project 4, create native dependency
+  and parent/sub-issue links, then apply `agent:ready` only when implementation
+  may start. Reuse existing issues rather than duplicating them.
+- `.github/workflows/kimi-runner.yml` runs on `agent:ready` or manual dispatch.
+  It uses pinned CLI `2.11.1`, `.github/kimi/config.toml`, the repository's
+  `KIMI_CODE_KEY` secret and `KIMI_CODE_HOME` isolation. The agent edits/tests
+  only; the workflow owns the isolated `kimi/issue-*` branch, commit and PR.
+  Successful/failed runs move the issue through `agent:running` to
+  `agent:needs-review`. Kimi never pushes directly to `main`.
+- Run Kimi jobs concurrently only when issues are independent and touch
+  non-overlapping surfaces. Live providers, physical devices, restore drills,
+  real-card payments, deployments and legal approval remain human gates.
+- Review every Kimi PR locally before merge: inspect issue fit and diff,
   check required tests/evidence, check out the branch for verification, and
   push necessary fixes to that branch. Merge only with acceptance criteria met
   and required checks green; never auto-merge with red/missing checks. Rebase
@@ -57,7 +65,8 @@ trade businesses. The current working tree contains:
   the Qdrant catalogue used by the quote pipeline.
 - **`mobile/`** — the active React Native + Expo iOS app. It serves both the
 tradesperson and homeowner/customer flows against the real FastAPI backend
-(connected mode only — the old in-app demo/mock-data mode has been removed),
+(real FastAPI backend, with cached recent jobs and queued job edits offline;
+the old in-app demo/mock-data mode has been removed),
 and uses a white-label theme system.
 - **`web/app/`** — a React + Vite back-office SPA. It implements the tradesperson
 dashboard, CRM, quotes, jobs, invoices, calendar, reviews, AI insights, and settings.
@@ -111,6 +120,18 @@ models via separate knobs — `LLM_REFINE_MODEL` for `/quotes/{id}/refine` and
 timeout/retry settings; empty inherits `LLM_MODEL`). `LLM_VISION_MODEL` covers
 photo captioning (above), and `INTAKE_TRIAGE_MODEL` the portal form's inline
 triage check.
+- **K3 migration, response integrity and privacy (issues #461/#465/#532):**
+  production uses `openai/kimi-k3.1-pro` for flagship generation and
+  `openai/kimi-k3.2-flash` for chat, forwarded-message extraction and refinement.
+  K3 always reasons, so routine routes explicitly use `low` reasoning and vision
+  uses `high`; do not inherit Moonshot's `max` default. Every non-streaming call
+  checks `finish_reason` through `app/rag/response.py`; length/max-token JSON is
+  discarded with `llm_response_truncated`. Usage telemetry records reasoning
+  tokens separately, and `app/ai_pricing.py` carries current K3 and historical K2
+  price lists. Direct identifiers are redacted before prompts and Langfuse.
+  Customer photos are blocked unless `LLM_VISION_API_BASE` is a non-Moonshot
+  endpoint and `LLM_VISION_PROCESSING_REGION=uk_eu`; the first-party Moonshot
+  vision route can never satisfy that guard.
 - `services/api/evals/` is a golden-set eval harness: 15 representative UK
 domestic jobs scored on kind coverage, keyword hit-rate, guide price band, and
 line-count sanity. It is line-style aware: `--line-style job_summary` scores
@@ -163,8 +184,12 @@ electrician lands on the 2nd/3rd choice when the 1st doesn't fit.
 ### Team gating, invites and sole-staff auto-assignment (issues #190/#191/#192)
 
 Plan tiers cap staff seats (`Plan.seats`: sole_trader 1, pro 5, team 15 —
-enforced by `POST /users/invite`). Admins invite staff via
-`POST /users/invite` (409 when the seat cap is reached); the invitee sets
+enforced by `POST /users/invite`). Pro adds photo analysis, customer AI
+follow-up and multi-user scheduling; Team adds role selection and team
+reporting. Pro also includes AI-assisted Amendment 4 EICR drafting and C1/C2
+remedial quotes under #49; a competent electrician must review and issue them.
+Admins invite staff via `POST /users/invite` (403 when the seat cap
+is reached); the invitee sets
 their password from a single-use emailed link (`POST /users/accept-invite`,
 links built on `PASSWORD_RESET_BASE_URL`, TTL `INVITE_TOKEN_TTL_DAYS`, and
 requesting a fresh link via `POST /users/invite/magic-link` revokes earlier
@@ -177,8 +202,9 @@ tenant's ONLY active user when none is supplied
 always win. Seat context reaches clients via `GET /billing/subscription`,
 which now carries `seats` (plan catalog, legacy keys resolved) and
 `seats_in_use` (active users + pending invites — the same count the invite
-endpoint gates on). The mobile app gates its assignee pickers on the simpler
-equivalent signal: the pickers (job create, job detail) render only when
+endpoint gates on). Downgrades never deactivate existing staff or assignments;
+new invitations block until usage fits the new cap. The mobile app gates its
+assignee pickers on the simpler equivalent signal: the pickers (job create, job detail) render only when
 `GET /users` returns more than one active user, and the calendar shows its
 All/Me assignee filter only on multi-seat plans ("Me" narrows server-side).
 
@@ -232,6 +258,14 @@ site's `/payments/stripe-bounce` page (`PUBLIC_DOCS_BASE_URL`) which bounces
 back into the app's `mtp://` deep link (mobile mirrors the helper in
 `mobile/src/api/payments.ts::stripeBounceUrl`).
 
+Issue #478 adds a versioned trailing-30-day card-fee schedule (2.2%/2.0%/1.8%/
+1.7% + 20p), manual-capture card-cost deltas in margin-enabled test mode,
+proportional refund-fee reversal, balance-transaction cost reconciliation and the
+mobile `/payments/margin` report. `PAYMENT_MARGIN_LIVE_ENABLED` defaults to false:
+no live application fee is permitted before verified provider-cost, legal and owner
+approval under Muse `PAYMENT-MARGIN-018`. The configured premium/Amex deltas are
+test placeholders until verified. See `docs/payments-model.md`.
+
 `APP_PUBLIC_URL` is the back-office origin only — never used for
 customer-facing links. The public URL surface resolves on
 mytradeportal.co.uk via dedicated knobs: `PUBLIC_DOCS_BASE_URL` (quote/
@@ -241,6 +275,27 @@ invoice token pages and the Stripe bounce page), `PASSWORD_RESET_BASE_URL`
 links — production uses `https://api.mytradeportal.co.uk`; empty falls back to
 the request origin). Apple Calendar subscription still requires physical-device
 verification under issues #36/#181.
+
+### Xero accounting and live job margins (issue #24)
+
+Xero is the P0 two-way provider for contacts, sales invoices, payments and
+ACCPAY wholesaler bills. `app/accounting/xero_sync.py` pulls before pushing,
+adopts existing records by remote ID/reference/natural key, persists
+payload-specific mutation keys for safe retries and marks simultaneous edits as
+conflicts for an explicit local/remote decision. Xero payment accounts are
+selected per tenant; no bank code is assumed. `POST /webhooks/xero` verifies
+raw-body HMAC-SHA256 and durably deduplicates event IDs, while
+`app/accounting/tasks.py` reconciles every connected organisation every five
+minutes by default. OAuth bearer credentials are encrypted and stripped from
+provider metadata.
+
+Itemised wholesaler invoices feed live ex-VAT job margins whether entered in the
+mobile job-costing screen or imported from Xero. Unallocated bills are assigned
+from Accounting → Wholesaler invoices. `/accounting/margins` supports job-status
+and creation-date filters, and `/accounting/margins.csv` exports the same rows.
+QuickBooks retains its outbound adapter until its two-way rollout; Sage follows
+the same provider contract. Live Xero OAuth, webhook and synthetic-organisation
+verification remain launch gates under #24/#528.
 
 ### Tenant branding logo and offboarding (issues #232/#244)
 
@@ -272,7 +327,10 @@ Cross-channel subscription access (#453) is mirrored into the RLS-scoped
 `subscription_entitlements` table (one current row per tenant and channel, latest event
 per channel wins). `POST /webhooks/paddle` and `POST /webhooks/app-store` ingest Paddle
 and App Store Server Notifications V2; `GET /billing/entitlement` derives effective
-access from all channel rows and returns each channel's state. Auto-renew OFF remains
+access from all channel rows and returns each channel's state. The staff paywall,
+tenant-status endpoint, plan/seat lookup and feature gates use the latest active
+provider entitlement too, so App Store access survives legacy trial expiry and
+Pro/Team purchases apply the correct capabilities. Auto-renew OFF remains
 active through the Apple expiry date. Apple notifications require the tenant UUID as
 StoreKit `appAccountToken`, verify the outer and each nested JWS against its own x5c
 chain with PyJWT, and use `APP_STORE_BUNDLE_ID`, `APP_STORE_ENVIRONMENT`,
@@ -642,9 +700,11 @@ npx eas-cli submit --platform ios --path <path-to>.ipa
 
 Runtime modes:
 
-- **Connected mode (only mode)** — set `EXPO_PUBLIC_API_BASE_URL=http://localhost:8000`.
+- **Connected + offline field mode** — set `EXPO_PUBLIC_API_BASE_URL=http://localhost:8000`.
 The app calls the real FastAPI backend and stores the bearer token in iOS Keychain via
-`expo-secure-store`. (The old in-app demo/mock-data mode was removed; the
+`expo-secure-store`. Recently loaded jobs and job details are cached per tenant/user;
+job edits queue locally and replay in order after reconnection. AI, payments, uploads
+and account/security changes remain online-only. (The old in-app demo/mock-data mode was removed; the
 `owner@demo.trade` / `demo123` accounts are real users seeded into the dev/e2e
 backend, not client-side mocks.)
 - **White-label** — set `EXPO_PUBLIC_BUSINESS_SLUG=<slug>` to fetch a tenant's public
@@ -922,9 +982,23 @@ Key variables (see `.env.example` for the full template):
 - `LLM_REFINE_MODEL`, `LLM_FOLLOWUP_MODEL` (+ per-route timeout/retry knobs),
   `LLM_VISION_MODEL`, `INTAKE_TRIAGE_MODEL` — fast/vision model routes (empty
   inherits `LLM_MODEL`)
+- `LLM_REASONING_EFFORT`, `LLM_CHAT_REASONING_EFFORT`,
+  `LLM_EXTRACTION_REASONING_EFFORT`, `LLM_VISION_REASONING_EFFORT` — explicit K3
+  reasoning budgets; `LLM_VISION_API_BASE`, `LLM_VISION_API_KEY` and
+  `LLM_VISION_PROCESSING_REGION=uk_eu` control the separate photo route
 - `EMBEDDING_MODEL`, `EMBEDDING_API_BASE`, `EMBEDDING_API_KEY`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_CLIENT_ID`,
-  `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express)
+  `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express);
+  `PAYMENT_MARGIN_ENABLED`, `PAYMENT_MARGIN_TEST_MODE_ENABLED`,
+  `PAYMENT_MARGIN_LIVE_ENABLED`, `STRIPE_PREMIUM_CARD_DELTA_PERCENT` and
+  `STRIPE_AMEX_CARD_DELTA_PERCENT` control the gated margin schedule and test-only
+  card-cost adjustments (live fees default off)
+- `AI_FAIR_USE_MONTHLY_THRESHOLD` (500 default for Sole Trader/Pro) and
+  `AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM` (1,500 default) are soft review points;
+  `AI_BURST_LIMIT_PER_HOUR` remains the independent burst guard
+- `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `XERO_WEBHOOK_KEY`,
+  `ACCOUNTING_TOKEN_ENCRYPTION_KEY`, `ACCOUNTING_SYNC_ENABLED`,
+  `ACCOUNTING_SYNC_TICK_SECONDS` — Xero two-way sync and reconciliation
 - `paddle_billing` Railway Signal — operational Paddle checkout kill switch;
   it does not bypass trial or subscription enforcement. `PADDLE_API_KEY`,
   `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`, `PADDLE_SANDBOX`, and

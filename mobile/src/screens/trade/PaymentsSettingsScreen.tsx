@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Header } from "../../components/ui/Header";
@@ -18,6 +19,7 @@ export type PaymentsSettingsScreenProps = {
 };
 
 export function PaymentsSettingsScreen({ onClose }: PaymentsSettingsScreenProps) {
+  const router = useRouter();
   const statusQuery = usePaymentsStatus();
   const settingsMutation = useUpdatePaymentsSettings();
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +107,21 @@ export function PaymentsSettingsScreen({ onClose }: PaymentsSettingsScreenProps)
             />
           </View>
         )}
+
+        <View className="rounded-2xl bg-slate-100 p-4 gap-3">
+          <Text variant="body" weight="semibold">
+            Margin report
+          </Text>
+          <Text variant="caption" color="secondary">
+            See your current card-payment tier, trailing 30-day volume and fees.
+          </Text>
+          <Button
+            testID="payments-view-margin-report"
+            title="View margin report"
+            variant="outline"
+            onPress={() => router.push("/(trade)/payment-margin")}
+          />
+        </View>
 
         {error && (
           <View className="rounded-2xl bg-amber-50 p-3">

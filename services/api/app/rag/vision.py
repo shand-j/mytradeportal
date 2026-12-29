@@ -24,7 +24,9 @@ from litellm import acompletion
 
 from app.ai_telemetry import AiCallContext, AiCallTracker
 from app.config import settings
+from app.llm_privacy import vision_processing_allowed
 from app.rag.generation import _extract_usage, _model_allows_custom_temperature
+from app.rag.response import reasoning_kwargs, response_content
 
 logger = structlog.get_logger("api.rag")
 
@@ -90,12 +92,18 @@ async def caption_images(
     ``llm_vision_model`` when configured, otherwise the quote pipeline's
     ``llm_model``.
     """
-    resolved_api_key = api_key or settings.resolved_llm_api_key
+    resolved_model = model or settings.llm_vision_model or settings.llm_model
+    if api_base is None:
+        resolved_api_base = settings.llm_vision_api_base or settings.llm_api_base
+    else:
+        resolved_api_base = api_base
+    if not vision_processing_allowed(resolved_api_base, settings.llm_vision_processing_region):
+        logger.warning("media_observation_skipped", reason="uk_eea_processing_not_configured")
+        return []
+    resolved_api_key = api_key or settings.resolved_llm_vision_api_key
     if not resolved_api_key:
         logger.warning("media_observation_skipped", reason="no_api_key")
         return []
-    resolved_model = model or settings.llm_vision_model or settings.llm_model
-    resolved_api_base = settings.llm_api_base if api_base is None else api_base
 
     observations: list[str] = []
     for image in images[:MAX_OBSERVED_IMAGES]:
@@ -138,6 +146,7 @@ async def _caption_one(
         "timeout": settings.llm_timeout_seconds,
         "num_retries": settings.llm_max_retries,
         "max_tokens": _MAX_OBSERVATION_TOKENS,
+        **reasoning_kwargs(model, settings.llm_vision_reasoning_effort),
     }
     # Kimi's kimi-k* models reject a custom temperature; omit it for them.
     if settings.llm_temperature is not None and _model_allows_custom_temperature(model):
@@ -156,6 +165,7 @@ async def _caption_one(
         async with tracker:
             response = await acompletion(**completion_kwargs)
             tracker.set_usage(_extract_usage(response))
+            content = response_content(response)
     except Exception as exc:
         # Fail-open: a bad photo or a non-vision model must never break quote
         # generation — the draft is simply produced without photo evidence.
@@ -167,8 +177,7 @@ async def _caption_one(
         )
         return None
 
-    content = response.choices[0].message.content
-    observation = (content or "").strip()
+    observation = content.strip()
     logger.info(
         "media_observation_generated",
         model=model,

@@ -76,10 +76,25 @@ class Settings(BaseSettings):
     # accept image input. Routed through the same LiteLLM provider settings
     # (``llm_api_base`` / ``llm_api_key``) as quote generation.
     llm_vision_model: str = Field(default="")
+    # Separate vision route for UK/EU-hosted open weights. Customer photos are
+    # blocked unless this region is explicitly uk_eu and the endpoint is not
+    # Moonshot's first-party API. Empty vision credentials inherit the main LLM.
+    llm_vision_api_base: str = Field(default="")
+    llm_vision_api_key: str = Field(default="")
+    llm_vision_processing_region: str = Field(default="", pattern="^$|^uk_eu$")
+    # K3 models always reason; set effort explicitly so max is never inherited
+    # accidentally on high-volume routes. K3.1 Pro supports low/high/max.
+    llm_reasoning_effort: str = Field(default="high", pattern="^(low|high|max)$")
+    llm_vision_reasoning_effort: str = Field(default="high", pattern="^(low|high|max)$")
+    # K3.2 Flash supports these plus medium/xhigh; routine routes use low.
+    llm_chat_reasoning_effort: str = Field(default="low", pattern="^(low|medium|high|xhigh|max)$")
+    llm_extraction_reasoning_effort: str = Field(
+        default="low", pattern="^(low|medium|high|xhigh|max)$"
+    )
     # Model for the public landing-page demo quote endpoints. The demo favours
     # speed and reliability over flagship quality, so it routes to OpenAI
     # (gpt-4o-mini by default) whenever ``openai_api_key`` is set, ignoring the
-    # production ``LLM_MODEL``/``LLM_API_BASE`` (e.g. slow Kimi k2.6). Override
+    # production ``LLM_MODEL``/``LLM_API_BASE`` (e.g. flagship Kimi). Override
     # per environment via ``DEMO_LLM_MODEL``.
     demo_llm_model: str = Field(default="gpt-4o-mini")
     # Kimi (openai/kimi-k*) quote-generation JSON reliably takes 60-120s, so
@@ -91,7 +106,7 @@ class Settings(BaseSettings):
     # LLM provider (OpenAI-compatible endpoints). To use Kimi / Moonshot set:
     #   LLM_API_BASE=https://api.moonshot.ai/v1
     #   LLM_API_KEY=<moonshot key>
-    #   LLM_MODEL=openai/kimi-k2.6   (the openai/ prefix routes via the
+    #   LLM_MODEL=openai/kimi-k3.1-pro (the openai/ prefix routes via the
     #                                 OpenAI-compatible handler in LiteLLM)
     #   LLM_TEMPERATURE=             (leave blank: kimi-k* reject a custom
     #                                 temperature; only moonshot-v1 allows it)
@@ -105,8 +120,8 @@ class Settings(BaseSettings):
     llm_max_retries: int = Field(default=3)
 
     # Cap follow-up chat generation to bound runaway responses. Must stay
-    # generous when the chat is overridden to a reasoning model (kimi-k2.6
-    # spends reasoning tokens before content, and a tight cap truncates the
+    # generous when the chat uses a reasoning model (K3 spends reasoning
+    # tokens before content, and a tight cap truncates the
     # completion to empty content (finish_reason=length), which surfaces as
     # the generic fallback question on repeat); with the default cheap model
     # it is harmless headroom.
@@ -114,7 +129,7 @@ class Settings(BaseSettings):
 
     # Triage follow-up chat model. The customer waits on each chat turn
     # synchronously (p95 target <30s), while the flagship ``llm_model`` (e.g.
-    # Kimi k2.6) reliably takes 60-120s per call — far beyond a chat budget.
+    # Kimi K3.1 Pro) can exceed a chat budget without a fast-model override.
     # The chat therefore defaults to a cheap, fast model. A bare OpenAI-style
     # id routes via the demo idiom (``openai_api_key``, any configured
     # non-OpenAI base suppressed); a LiteLLM-style ``provider/model`` id
@@ -132,8 +147,8 @@ class Settings(BaseSettings):
     llm_followup_max_retries: int = Field(default=1)
 
     # Quote-refine model. A refine is a constrained edit of already-drafted
-    # line items, but on the flagship ``llm_model`` (e.g. Kimi k2.6 at 60-120s
-    # per call) a single chat completion plus retrieval embeddings races the
+    # line items, but on the flagship ``llm_model`` (Kimi K3.1 Pro) a single
+    # chat completion plus retrieval embeddings can race the
     # 120s server-side refine budget — so refine defaults to a cheap, fast
     # model with the flagship kept as opt-in. Resolution mirrors
     # ``llm_followup_model``: a bare OpenAI-style id routes via
@@ -332,6 +347,11 @@ class Settings(BaseSettings):
     def resolved_llm_api_key(self) -> str:
         """Chat LLM key, falling back to ``openai_api_key`` for back-compat."""
         return self.llm_api_key or self.openai_api_key
+
+    @property
+    def resolved_llm_vision_api_key(self) -> str:
+        """Vision provider key, falling back to the main LLM credential."""
+        return self.llm_vision_api_key or self.resolved_llm_api_key
 
     @property
     def resolved_embedding_api_key(self) -> str:

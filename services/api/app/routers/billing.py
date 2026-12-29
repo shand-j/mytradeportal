@@ -24,8 +24,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.dependencies import ActiveUserDep, CurrentUserDep, TenantDep, seats_in_use
-from app.entitlements import entitlement_is_active, select_effective_entitlement
+from app.dependencies import ActiveUserDep, CurrentUserDep, TenantDep, _tenant_plan, seats_in_use
+from app.entitlements import (
+    entitlement_is_active,
+    latest_active_entitlement,
+    select_effective_entitlement,
+)
 from app.feature_flags import paddle_billing_enabled
 from app.models import Subscription, SubscriptionEntitlement, Tenant
 from app.paddle_client import (
@@ -186,10 +190,10 @@ def _price_id_for_plan(plan_key: str, interval: str = "month") -> str:
     Reads the per-interval env vars declared on the plan catalog
     (``PADDLE_PRICE_ID_{SOLE_TRADER,PRO,TEAM}_{MONTH,YEAR}`` — the settings
     object predates them, so they are read from the process environment
-    directly), falling back to the legacy beta-era vars
-    (``PADDLE_PRICE_ID_STARTER``/``PRO``/``BUSINESS``) so existing checkouts
-    keep working until the new catalog IDs are wired. Legacy plan keys
-    (``starter``/``business``) resolve through the plan catalog.
+    directly). Monthly checkouts retain the legacy beta-era fallback
+    (``PADDLE_PRICE_ID_STARTER``/``PRO``/``BUSINESS``). Annual checkouts
+    require an annual price ID and never substitute a monthly legacy price.
+    Legacy plan keys (``starter``/``business``) resolve through the catalog.
     """
     try:
         plan = get_plan(plan_key)
@@ -199,7 +203,8 @@ def _price_id_for_plan(plan_key: str, interval: str = "month") -> str:
             detail=f"Unknown or unconfigured plan: {plan_key}",
         ) from None
     env_name = plan.monthly_price_env if interval == "month" else plan.annual_price_env
-    price_id = os.environ.get(env_name, "").strip() or _legacy_price_id_for_plan(plan.key)
+    legacy_price_id = _legacy_price_id_for_plan(plan.key) if interval == "month" else ""
+    price_id = os.environ.get(env_name, "").strip() or legacy_price_id
     if not price_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -463,6 +468,8 @@ async def change_plan(
         )
     price_id = _price_id_for_plan(data.plan_key, data.interval)
 
+    # Downgrades are non-destructive: existing staff and assignments remain
+    # intact, while POST /users/invite blocks additions above the new seat cap.
     try:
         updated = await update_subscription(sub.paddle_subscription_id, price_id)
     except Exception as exc:
@@ -566,10 +573,13 @@ async def _subscription_read(db: AsyncSession, sub: Subscription) -> Subscriptio
     is never stored on the row; ``seats_in_use`` counts active users plus
     pending invites — the same number ``POST /users/invite`` gates on.
     """
-    plan = get_plan(sub.plan_key)
+    tenant = await db.get(Tenant, sub.tenant_id)
+    plan = await _tenant_plan(tenant, db) if tenant is not None else get_plan(sub.plan_key)
+    entitlement = await latest_active_entitlement(db, sub.tenant_id)
     return SubscriptionRead.model_validate(
         {
             **sub.__dict__,
+            "plan_key": plan.key if entitlement is not None else sub.plan_key,
             "seats": plan.seats,
             "seats_in_use": await seats_in_use(db, sub.tenant_id),
         }

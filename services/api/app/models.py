@@ -205,6 +205,13 @@ class User(TenantScopedBase):
 
     __tablename__ = "users"
 
+    __table_args__ = (
+        # Case-insensitive uniqueness: the same email cannot belong to one
+        # tenant twice. The invite endpoint also checks this, but the index
+        # makes the check race-proof.
+        Index("uq_users_tenant_lower_email", "tenant_id", text("lower(email)"), unique=True),
+    )
+
     email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(
@@ -623,6 +630,11 @@ class Invoice(TenantScopedBase):
     accept_card_payments: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # How the invoice was settled: "stripe" | "manual" | "paddle-legacy".
     paid_via: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # Cumulative refunded amount for card payments (GBP). Used to decide when
+    # a full refund has occurred and to keep volume reporting net of refunds.
+    refunded_amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=Decimal("0.00"), server_default="0"
+    )
 
     contact: Mapped[Contact] = relationship("Contact", back_populates="invoices")
     line_items: Mapped[list[InvoiceLineItem]] = relationship(
@@ -695,7 +707,82 @@ class Payment(Base, TimestampMixin):
     provider_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
+    # Rolling net volume for trailing-30-day tier calculations. Started at the
+    # full payment amount and reduced by refund amounts as refunds arrive.
+    net_volume: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=Decimal("0.00"), server_default="0"
+    )
+    # Platform application fee retained on this payment (pence). Only set for
+    # Stripe card payments when payment-margin fees are enabled for the mode.
+    application_fee_amount_pence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Versioned schedule + tier parameters stored on the PaymentIntent metadata
+    # and mirrored here so reporting does not recompute historical payments.
+    margin_schedule_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    margin_tier_rate_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 3), nullable=True)
+    margin_tier_fixed_pence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Cumulative refunded amount against this payment (GBP).
+    refunded_amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=Decimal("0.00"), server_default="0"
+    )
+    # Stripe processing cost for this charge (pence), read from the balance
+    # transaction. Populated by webhook reconciliation; None until known.
+    stripe_cost_amount_pence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Gross margin on this payment (pence): application_fee - stripe_cost.
+    margin_amount_pence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Deduplication timestamp for the negative-margin alert.
+    negative_margin_alert_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
     invoice: Mapped[Invoice] = relationship("Invoice", back_populates="payments")
+    refunds: Mapped[list[PaymentRefund]] = relationship(
+        "PaymentRefund", back_populates="payment", cascade="all, delete-orphan"
+    )
+
+
+class PaymentRefund(Base, TimestampMixin):
+    """A refund against a Stripe card payment.
+
+    Tracks both the customer refund amount and the cumulative proportional
+    platform application-fee reversal. ``payment_id`` may be NULL when a
+    refund webhook arrives before the payment_intent.succeeded webhook; the
+    row is linked once the payment is recorded.
+    """
+
+    __tablename__ = "payment_refunds"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "provider_refund_id", name="uq_payment_refunds_tenant_provider_refund_id"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    payment_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("payments.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    invoice_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("invoices.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider_refund_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    currency_code: Mapped[str] = mapped_column(String(3), default="GBP", nullable=False)
+    status: Mapped[str] = mapped_column(String(50), default="succeeded", nullable=False)
+    # Platform application fee reversed for this refund portion (pence).
+    reversed_fee_amount_pence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    provider_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+
+    payment: Mapped[Payment | None] = relationship("Payment", back_populates="refunds")
 
 
 class Subscription(Base, TimestampMixin):
@@ -1866,6 +1953,7 @@ class AccountingContact(Base, TimestampMixin):
         index=True,
     )
     provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    sync_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class AccountingInvoice(Base, TimestampMixin):
@@ -1894,6 +1982,7 @@ class AccountingInvoice(Base, TimestampMixin):
         index=True,
     )
     provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    sync_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class AccountingPayment(Base, TimestampMixin):
@@ -1922,3 +2011,158 @@ class AccountingPayment(Base, TimestampMixin):
         index=True,
     )
     provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    sync_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+class SupplierInvoice(TenantScopedBase):
+    """An itemised wholesaler bill allocated to a job or awaiting allocation."""
+
+    __tablename__ = "supplier_invoices"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "job_id",
+            "supplier_name",
+            "invoice_number",
+            name="uq_supplier_invoice_natural_key",
+        ),
+    )
+
+    job_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    supplier_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    invoice_number: Mapped[str] = mapped_column(String(100), nullable=False)
+    issue_date: Mapped[date] = mapped_column(Date, nullable=False)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(30), default="authorised", nullable=False)
+    currency_code: Mapped[str] = mapped_column(String(3), default="GBP", nullable=False)
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    vat_rate: Mapped[Decimal] = mapped_column(Numeric(6, 4), nullable=False)
+    vat_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    source: Mapped[str] = mapped_column(String(30), default="manual", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    lines: Mapped[list[SupplierInvoiceLine]] = relationship(
+        "SupplierInvoiceLine", back_populates="supplier_invoice", cascade="all, delete-orphan"
+    )
+
+
+class SupplierInvoiceLine(Base, TimestampMixin):
+    """A cost category and ex-VAT amount on a wholesaler invoice."""
+
+    __tablename__ = "supplier_invoice_lines"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    supplier_invoice_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("supplier_invoices.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(String(30), default="materials", nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    unit_cost: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+
+    supplier_invoice: Mapped[SupplierInvoice] = relationship(
+        "SupplierInvoice", back_populates="lines"
+    )
+
+
+class AccountingSupplierInvoice(Base, TimestampMixin):
+    """Maps a local wholesaler invoice to a provider purchase bill."""
+
+    __tablename__ = "accounting_supplier_invoices"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "provider", "supplier_invoice_id", name="uq_accounting_supplier_local"
+        ),
+        UniqueConstraint(
+            "tenant_id", "provider", "provider_id", name="uq_accounting_supplier_remote"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    supplier_invoice_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("supplier_invoices.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    sync_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+class AccountingWebhookEvent(TenantScopedBase):
+    """Durable provider event receipt used for replay-safe webhook processing."""
+
+    __tablename__ = "accounting_webhook_events"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_event_id", name="uq_accounting_webhook_event"),
+    )
+
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    provider_event_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class ElectricalCertificate(TenantScopedBase):
+    """Reviewable EICR draft and immutable issue evidence for a real job."""
+
+    __tablename__ = "electrical_certificates"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "certificate_number", name="uq_electrical_certificates_tenant_number"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    job_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    contact_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), nullable=False
+    )
+    source_media_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("media_assets.id", ondelete="SET NULL"), nullable=True
+    )
+    remedial_quote_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("quotes.id", ondelete="SET NULL"), nullable=True
+    )
+    remedial_quote_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    certificate_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    standard: Mapped[str] = mapped_column(
+        String(50), default="BS 7671:2018+A4:2026", nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(20), default="draft", nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    ai_metadata: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    generation_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    issued_by_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    issued_by_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    signature_attestation: Mapped[str | None] = mapped_column(Text, nullable=True)

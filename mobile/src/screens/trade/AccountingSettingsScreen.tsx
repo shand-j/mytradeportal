@@ -16,11 +16,18 @@ import {
   useAccountingProviders,
   useDisconnectAccountingProvider,
   useSyncAccountingProvider,
+  usePaymentAccounts,
+  useSelectPaymentAccount,
+  useAccountingConflicts,
+  useResolveAccountingConflict,
+  useSupplierInvoices,
   authorizeAccountingProvider,
 } from "../../api/accounting";
 
 export type AccountingSettingsScreenProps = {
   onClose: () => void;
+  onOpenMargins: () => void;
+  onOpenSupplierInvoices: () => void;
 };
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -170,10 +177,101 @@ function ProviderCard({
   );
 }
 
-export function AccountingSettingsScreen({ onClose }: AccountingSettingsScreenProps) {
+function XeroReconciliation({ status }: { status: AccountingProviderStatus }) {
+  const accounts = usePaymentAccounts("xero", status.connected);
+  const selectAccount = useSelectPaymentAccount("xero");
+  const conflicts = useAccountingConflicts("xero", status.connected);
+  const resolve = useResolveAccountingConflict("xero");
+  const sync = useSyncAccountingProvider();
+  const [showAccounts, setShowAccounts] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const chooseConflict = async (id: string, kind: string, direction: "local" | "remote") => {
+    setError(null);
+    const conflict = conflicts.data?.find((item) => item.id === id && item.kind === kind);
+    if (!conflict) return;
+    try {
+      await resolve.mutateAsync({ conflict, direction });
+      if (direction === "local") await sync.mutateAsync("xero");
+    } catch (caught) {
+      setError(errorMessage(caught, "Couldn't resolve this sync conflict."));
+    }
+  };
+
+  return (
+    <View className="rounded-2xl bg-slate-100 p-4 gap-3">
+      <Text variant="body" weight="semibold">Xero reconciliation</Text>
+      <Text variant="caption" color="secondary">
+        Two-way sync covers contacts, sales invoices, payments and wholesaler bills. Records changed on both sides wait for your decision.
+      </Text>
+      <Text variant="caption" color="secondary">
+        Payment account: {status.paymentAccountName ?? "Not selected"}
+        {status.paymentAccountCode ? ` (${status.paymentAccountCode})` : ""}
+      </Text>
+      <Button
+        testID="xero-payment-account-toggle"
+        title={showAccounts ? "Hide payment accounts" : status.paymentAccountId ? "Change payment account" : "Select payment account"}
+        variant="outline"
+        size="sm"
+        onPress={() => setShowAccounts((open) => !open)}
+      />
+      {showAccounts && accounts.isLoading && <Text variant="caption">Loading Xero accounts…</Text>}
+      {showAccounts && (accounts.data ?? []).map((account) => (
+        <Button
+          key={account.id}
+          testID={`xero-payment-account-${account.id}`}
+          title={`${account.name}${account.code ? ` · ${account.code}` : ""}`}
+          variant={account.id === status.paymentAccountId ? "primary" : "outline"}
+          size="sm"
+          disabled={selectAccount.isPending}
+          onPress={() => {
+            setError(null);
+            selectAccount.mutate(account, {
+              onSuccess: () => setShowAccounts(false),
+              onError: (caught) => setError(errorMessage(caught, "Couldn't select this Xero account.")),
+            });
+          }}
+        />
+      ))}
+      {showAccounts && accounts.error && (
+        <Text variant="caption" color="warning">Couldn't load Xero payment accounts.</Text>
+      )}
+      {(conflicts.data ?? []).map((conflict) => (
+        <View key={conflict.id} testID={`accounting-conflict-${conflict.id}`} className="rounded-xl bg-amber-50 p-3 gap-2">
+          <Text variant="caption" color="warning">{conflict.syncError}</Text>
+          <View className="flex-row gap-2">
+            <Button
+              testID={`accounting-conflict-${conflict.id}-local`}
+              title="Use app version"
+              size="sm"
+              disabled={resolve.isPending || sync.isPending}
+              onPress={() => void chooseConflict(conflict.id, conflict.kind, "local")}
+            />
+            <Button
+              testID={`accounting-conflict-${conflict.id}-remote`}
+              title="Use Xero version"
+              size="sm"
+              variant="outline"
+              disabled={resolve.isPending || sync.isPending}
+              onPress={() => void chooseConflict(conflict.id, conflict.kind, "remote")}
+            />
+          </View>
+        </View>
+      ))}
+      {error && <Text testID="xero-reconciliation-error" variant="caption" color="warning">{error}</Text>}
+    </View>
+  );
+}
+
+export function AccountingSettingsScreen({
+  onClose,
+  onOpenMargins,
+  onOpenSupplierInvoices,
+}: AccountingSettingsScreenProps) {
   const providersQuery = useAccountingProviders();
   const disconnectMutation = useDisconnectAccountingProvider();
   const syncMutation = useSyncAccountingProvider();
+  const unallocatedBills = useSupplierInvoices(undefined, true);
   const [connectingProvider, setConnectingProvider] = useState<AccountingProvider | null>(null);
   const [unavailableProviders, setUnavailableProviders] = useState<Set<AccountingProvider>>(new Set());
   const [actionErrors, setActionErrors] = useState<Partial<Record<AccountingProvider, string>>>({});
@@ -314,6 +412,24 @@ export function AccountingSettingsScreen({ onClose }: AccountingSettingsScreenPr
             );
           })
         )}
+        {providerByKey.xero?.connected && <XeroReconciliation status={providerByKey.xero} />}
+        <View className="rounded-2xl bg-slate-100 p-4 gap-3">
+          <Text variant="body" weight="semibold">Costs & reporting</Text>
+          <Text variant="caption" color="secondary">
+            Track live job margins against itemised wholesaler invoices, allocate Xero bills and export a filtered report.
+          </Text>
+          <Button
+            testID="accounting-open-margins"
+            title="Job margin report"
+            onPress={onOpenMargins}
+          />
+          <Button
+            testID="accounting-open-supplier-invoices"
+            title={`Wholesaler invoices · ${unallocatedBills.data?.length ?? 0} need allocation`}
+            variant="outline"
+            onPress={onOpenSupplierInvoices}
+          />
+        </View>
       </ScrollView>
     </Screen>
   );

@@ -98,7 +98,12 @@ type JobDetailScreenProps = {
   ) => void | Promise<void>;
   /** Open the create-invoice page (prefilled from the job's quote when it has
    * one; AI-assisted draft for quote-less jobs). */
-  onCreateInvoiceAi?: () => void;  /** Persist status transitions on the backend. */
+  onCreateInvoiceAi?: () => void;
+  /** Start an AI-assisted EICR draft using this job's evidence. */
+  onCreateCertificate?: () => void;
+  /** Open itemised wholesaler costs and the live job margin. */
+  onManageCosts?: () => void;
+  /** Persist status transitions on the backend. */
   onStart?: () => Promise<void>;
   onComplete?: () => Promise<void>;
   /** Confirm an acceptance-time draft hold in place (the backend's
@@ -141,6 +146,8 @@ export function JobDetailScreen({
   onExitToDashboard,
   onSubmitInvoice,
   onCreateInvoiceAi,
+  onCreateCertificate,
+  onManageCosts,
   onStart,
   onComplete,
   onConfirmDraft,
@@ -790,6 +797,23 @@ export function JobDetailScreen({
             />
           )}
         </View>
+
+        {status === "completed" && onCreateCertificate && (
+          <Button
+            testID="job-create-certificate"
+            title="Draft EICR with AI"
+            variant="outline"
+            onPress={onCreateCertificate}
+          />
+        )}
+        {onManageCosts && (
+          <Button
+            testID="job-manage-costs"
+            title="Job costs & live margin"
+            variant="outline"
+            onPress={onManageCosts}
+          />
+        )}
 
         {status === "completed" && (
           <>

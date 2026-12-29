@@ -6,7 +6,7 @@ test("approved legal routes publish Terms, DPA, Privacy and the sub-processor re
   await expect(page.getByText(/Business use only/)).toBeVisible();
   await expect(page.getByText(/3 Newhaven Close, Cheadle, United Kingdom, SK8 7GF/).first()).toBeVisible();
   await expect(page.getByText(/at least 30 days before renewal/)).toBeVisible();
-  await expect(page.getByText(/14-day full-feature trial/)).toBeVisible();
+  await expect(page.getByText(/14-day trial with all features of its selected plan/)).toBeVisible();
   await expect(page.getByText(/30 days in total from the original trial start/)).toBeVisible();
   await expect(page.getByText(/no VAT is charged/i).first()).toBeVisible();
 

@@ -4,9 +4,9 @@ These rules exist to keep CI deterministic, free of third-party quota/cost, and
 safe to run on every PR. They are enforced in `.github/workflows/ci.yml` and
 referenced from the other workflows.
 
-## 1. No live LLM or Paddle calls in CI
+## 1. No live LLM or Paddle calls in product verification
 
-CI must never call a live LLM provider or the live Paddle API:
+Product build/test workflows must never call a live LLM provider or the live Paddle API:
 
 - No workflow sets `LLM_API_KEY`, `OPENAI_API_KEY`, or `PADDLE_API_KEY` —
   do not add them to any workflow, job, or step.
@@ -29,6 +29,14 @@ CI must never call a live LLM provider or the live Paddle API:
 
 Rationale: live calls would make CI non-deterministic, burn quota, and leak
 credentials into a context that must remain safe for forked-PR style workflows.
+
+The separately named `Kimi Issue Runner` is the only intentional live-model
+exception. It is an opt-in engineering automation workflow, not product
+verification: it runs only when a trusted maintainer applies `agent:ready` or
+manually dispatches an already-ready issue. It receives `KIMI_CODE_KEY`, never
+the product LLM/Paddle/payment credentials, and produces an isolated PR for human
+review. Product CI still uses deterministic doubles and cannot pass by calling
+the Kimi runner.
 
 ## 2. Schema changes are gated by the `schema-sync` job
 

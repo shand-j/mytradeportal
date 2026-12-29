@@ -1,4 +1,5 @@
-import { ScrollView, View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
 import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { Text } from "../../../components/ui/Text";
@@ -22,6 +23,7 @@ type PlanPaymentStepProps = {
   data?: Record<string, unknown>;
   onNext: (data?: Record<string, unknown>) => void;
   isFinalizing?: boolean;
+  selectionLocked?: boolean;
 };
 
 // Static copy of the confirmed tier catalog — mirrors GET /billing/plans.
@@ -77,20 +79,31 @@ const TAGLINES: Record<BillingPlanKey, string> = {
 };
 
 function toDisplayPlan(plan: BillingPlan): Plan {
-  // Flat pricing per business, seat-capped tiers (1 / 5 / 15 users), AI
-  // included on every plan.
-  const aiLine = "AI included on every plan — no credits, no counting";
+  const aiLine = "AI quote drafts included, subject to fair use";
   const seatLine = plan.seats === 1 ? "1 user" : `Up to ${plan.seats} users`;
   const featuresByKey: Record<BillingPlanKey, string[]> = {
-    sole_trader: [seatLine, aiLine, "Unlimited quote requests", "Calendar & jobs"],
+    sole_trader: [
+      seatLine,
+      aiLine,
+      "Quotes, jobs & invoicing",
+      "Branded customer portal",
+      "Online card payments",
+    ],
     pro: [
       "Everything in Sole Trader",
       seatLine,
-      "Invoicing & payments",
-      "Team assignment",
-      "Branded customer portal",
+      "Photo & drawing analysis",
+      "AI-assisted EICR certificates",
+      "Customer chat assistant",
+      "Team assignment & shared calendar",
     ],
-    team: ["Everything in Pro", seatLine, "Priority support"],
+    team: [
+      "Everything in Pro",
+      seatLine,
+      "Staff roles & permissions",
+      "Team reports",
+      "Priority support",
+    ],
   };
   return {
     key: plan.key,
@@ -104,12 +117,23 @@ function toDisplayPlan(plan: BillingPlan): Plan {
   };
 }
 
-export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentStepProps) {
+export function PlanPaymentStep({
+  data,
+  onNext,
+  isFinalizing = false,
+  selectionLocked = false,
+}: PlanPaymentStepProps) {
   const plansQuery = useBillingPlans();
   const { allowExternalPurchase } = useSteeringFlag();
   const catalog = plansQuery.data ?? FALLBACK_PLANS;
   const plans = catalog.map(toDisplayPlan);
   const trialDays = catalog[0]?.trialDays ?? 14;
+  const initialPlan = data?.planKey;
+  const [selectedPlan, setSelectedPlan] = useState<BillingPlanKey | null>(
+    initialPlan === "sole_trader" || initialPlan === "pro" || initialPlan === "team"
+      ? initialPlan
+      : null
+  );
 
   return (
     <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
@@ -119,19 +143,30 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
         </Text>
         <Text variant="body" color="secondary">
           {allowExternalPurchase
-            ? `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. You can subscribe in the app or on our website.`
-            : `Every plan starts with a ${trialDays}-day free trial — full features, no card needed until the trial ends. Continue to see App Store subscription options.`}
+            ? `Every plan starts with a ${trialDays}-day free trial of the selected tier, with no card needed until the trial ends. You can subscribe in the app or on our website.`
+            : `Every plan starts with a ${trialDays}-day free trial of the selected tier, with no card needed until the trial ends. Continue to see App Store subscription options.`}
         </Text>
+        {selectionLocked && (
+          <Text variant="caption" color="secondary">
+            This tier was saved with your account. You can change a paid subscription later from
+            Settings.
+          </Text>
+        )}
 
         {plans.map((p) => (
-          <View
+          <Pressable
             key={p.key}
             testID={`plan-${p.key}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Select ${p.name}`}
+            accessibilityState={{ selected: selectedPlan === p.key, disabled: selectionLocked }}
+            disabled={selectionLocked}
+            onPress={() => setSelectedPlan(p.key)}
             className="rounded-2xl border p-4"
             style={{
-              borderColor: p.highlighted ? "#0F1E26" : "#E5E7EB",
-              borderWidth: p.highlighted ? 2 : 1,
-              backgroundColor: "#FFFFFF",
+              borderColor: selectedPlan === p.key ? "#D97706" : p.highlighted ? "#0F1E26" : "#E5E7EB",
+              borderWidth: selectedPlan === p.key || p.highlighted ? 2 : 1,
+              backgroundColor: selectedPlan === p.key ? "#FFFBEB" : "#FFFFFF",
             }}
           >
             <View className="flex-row items-center justify-between">
@@ -171,7 +206,7 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
                 </View>
               ))}
             </View>
-          </View>
+          </Pressable>
         ))}
 
         <View className="flex-row items-center justify-center gap-1">
@@ -192,15 +227,18 @@ export function PlanPaymentStep({ onNext, isFinalizing = false }: PlanPaymentSte
         <Button
           testID="plan-continue"
           title="Continue with free trial"
-          disabled={isFinalizing}
-          onPress={() => onNext()}
+          disabled={isFinalizing || !selectedPlan}
+          onPress={() => selectedPlan && onNext({ planKey: selectedPlan })}
         />
         <Button
           testID="plan-store-options"
           title="View App Store subscription options"
           variant="outline"
-          disabled={isFinalizing}
-          onPress={() => onNext({ showSubscriptionOptions: true })}
+          disabled={isFinalizing || !selectedPlan}
+          onPress={() =>
+            selectedPlan &&
+            onNext({ planKey: selectedPlan, showSubscriptionOptions: true })
+          }
         />
       </View>
     </ScrollView>

@@ -14,8 +14,8 @@ type ReviewLaunchStepProps = {
 /**
  * The checklist is driven by the wizard data actually collected so far: an
  * item only shows "Done" when its step's data is present (branding can also
- * be honestly "skipped"). Bank details, card payments and plan come AFTER
- * this step in the wizard, so they truthfully stay "To do" here. In resume
+ * be honestly "skipped"). Bank details and card payments come AFTER this step,
+ * so they truthfully stay "To do" here. Plan selection comes before review. In resume
  * mode (data.__resume) the tenant already exists server-side, so the account
  * item is complete even though the local wizard never collected it. Items
  * with no wizard step (team, pricing, quote defaults, data import) are not
@@ -44,7 +44,8 @@ function buildChecklist(data: Record<string, unknown> | undefined): ChecklistIte
       label: "Branding",
       status: branding.skipped ? "skipped" : has("branding") ? "complete" : "pending",
     },
-    // Post-review wizard steps — genuinely still to do at this point.
+    // Post-review wizard steps — genuinely still to do at this point. Plan
+    // reflects the selection made before registration.
     {
       key: "bank_details",
       label: "Bank details",

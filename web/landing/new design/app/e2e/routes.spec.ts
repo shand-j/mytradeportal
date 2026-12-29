@@ -7,21 +7,44 @@ test('GA pricing surface offers current plans without unavailable feature claims
   await expect(pricing).toBeVisible()
   await expect(pricing).toContainText(/14-day free trial/i)
   await expect(pricing).toContainText(/no card required/i)
+  await expect(pricing).toContainText(/£390/i)
+  await expect(pricing).toContainText(/£590/i)
+  await expect(pricing).toContainText(/£1,190/i)
+  await expect(pricing).toContainText(/no VAT charged/i)
+  await expect(pricing).toContainText(/extend it to 30 days in total/i)
+  await expect(pricing.getByTestId('annual-plan-saving')).toContainText(/two months free/i)
+  await expect(pricing.getByTestId('annual-plan-saving')).toContainText(/pay for 10 months.*for 12/i)
+  const switching = pricing.getByTestId('switching-offer')
+  await expect(switching).toContainText(/free weekend data import/i)
+  await expect(switching).toContainText(/clients, job history and price lists/i)
+  await expect(switching).toContainText(/map and check the import with you/i)
+  await expect(switching.getByRole('link', { name: 'Choose an annual plan' })).toHaveAttribute(
+    'href',
+    '/subscribe?interval=year&source=switching',
+  )
+  await expect(switching.getByRole('link', { name: 'Book your free weekend import' })).toHaveAttribute(
+    'href',
+    /^mailto:compliance@mytradeportal\.co\.uk/,
+  )
+  await expect(pricing.getByRole('link', { name: 'Choose Sole Trader yearly', exact: true })).toHaveAttribute(
+    'href',
+    '/subscribe?plan=sole_trader&interval=year',
+  )
+  await expect(pricing.getByRole('link', { name: 'Choose Pro yearly', exact: true })).toHaveAttribute(
+    'href',
+    '/subscribe?plan=pro&interval=year',
+  )
+  await pricing.getByRole('button', { name: 'Monthly', exact: true }).click()
   await expect(pricing).toContainText(/£39/i)
   await expect(pricing).toContainText(/£59/i)
   await expect(pricing).toContainText(/£119/i)
-  await expect(pricing).toContainText(/no VAT charged/i)
-  await expect(pricing).toContainText(/extend it to 30 days in total/i)
-  await expect(pricing.getByRole('link', { name: 'Choose Sole Trader', exact: true })).toHaveAttribute(
-    'href',
-    '/subscribe?plan=sole_trader&interval=month',
-  )
   for (const link of await page.getByRole('link', { name: /^Get the app/ }).all()) {
     await expect(link).toHaveAttribute('href', '/subscribe')
     await expect(link).not.toHaveAttribute('target', '_blank')
   }
 
-  await expect(pricing).not.toContainText(/Certificates/i)
+  await expect(pricing).toContainText(/A4:2026 EICR drafts \+ remedial quotes/i)
+  await expect(pricing).not.toContainText(/automatic compliance|auto-issue|all certificate types/i)
   await expect(pricing).not.toContainText(/Deposits|partial payments/i)
   await expect(pricing).not.toContainText(/Offline mode|offline operation/i)
   for (const plan of ['sole_trader', 'pro', 'team']) {

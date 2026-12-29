@@ -91,3 +91,24 @@ test('pricing comparison works at mobile width without horizontal page overflow'
 
   await expect(page.getByTestId('hero-demo-panel')).toBeVisible()
 })
+
+
+test('offline comparison claims only recent jobs and queued edits', async ({ page }) => {
+  await page.goto('/#calculator')
+
+  const row = page.getByRole('row', { name: /Offline mode/ })
+  await expect(row).toContainText('Partial')
+  await expect(row).toContainText('recent-job viewing and queued job edits')
+  await expect(row).toContainText('AI, payments and uploads require a connection')
+})
+
+
+test('certificate comparison is limited to reviewed AI-assisted EICR drafts', async ({ page }) => {
+  await page.goto('/#calculator')
+
+  const row = page.getByRole('row', { name: /Certificates/ })
+  await expect(row).toContainText('Partial')
+  await expect(row).toContainText('AI-assisted EICR drafts and C1/C2 remedial quotes')
+  await expect(row).toContainText('competent electrician must review and issue')
+  await expect(row).toContainText('Other certificate types are not included')
+})

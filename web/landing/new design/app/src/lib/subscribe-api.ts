@@ -163,6 +163,19 @@ export interface SubscriptionState {
   seats_in_use: number
 }
 
+export interface EntitlementState {
+  plan: string
+  channel: 'paddle' | 'app_store'
+  is_active: boolean
+  expires_at: string | null
+}
+
+export async function fetchEntitlement(session: TradeSession): Promise<EntitlementState | null> {
+  const res = await fetch(`${API}/billing/entitlement`, { headers: authedHeaders(session) })
+  if (!res.ok) await parseError(res)
+  return (await res.json()) as EntitlementState | null
+}
+
 /** Subscription statuses where the tenant already has app access. */
 export const ACTIVE_SUBSCRIPTION_STATUSES = new Set(['trialing', 'active', 'past_due'])
 
@@ -226,4 +239,19 @@ export async function createPortalSession(session: TradeSession): Promise<{ port
   })
   if (!res.ok) await parseError(res)
   return (await res.json()) as { portal_url: string }
+}
+
+/** Apply a Paddle tier/interval change with immediate proration. */
+export async function changePlan(
+  session: TradeSession,
+  planKey: string,
+  interval: 'month' | 'year',
+): Promise<SubscriptionState> {
+  const res = await fetch(`${API}/billing/plan-change`, {
+    method: 'POST',
+    headers: { ...authedHeaders(session), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan_key: planKey, interval }),
+  })
+  if (!res.ok) await parseError(res)
+  return (await res.json()) as SubscriptionState
 }

@@ -16,6 +16,7 @@ from app.dependencies import (
     TenantDep,
     _extract_tenant_slug,
     _extract_token,
+    ensure_tier_feature,
     get_current_customer,
     get_current_user,
 )
@@ -459,8 +460,9 @@ async def dashboard(tenant: TenantDep, db: DbDep) -> DashboardData:
 
 @router.get("/ai-insights")
 async def ai_insights(tenant: TenantDep, db: DbDep) -> AIInsights:
-    """Return AI-driven insights for quotes, demand forecast and voice activity."""
+    """Return Team-plan reporting for quotes, demand forecast and voice activity."""
     await set_tenant_in_session(db, tenant.id)
+    await ensure_tier_feature(tenant, db, "team_reporting")
 
     performance_result = await db.execute(
         select(Quote.status, func.count(Quote.id))

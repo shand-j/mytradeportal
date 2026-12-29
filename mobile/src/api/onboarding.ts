@@ -1,6 +1,7 @@
 import { api, ApiError } from "../lib/apiClient";
 import { config } from "../lib/config";
 import { loginWithToken, ApiUser } from "./auth";
+import type { BillingPlanKey } from "./billing";
 
 /** Data collected by the onboarding wizard, needed to provision a real tenant. */
 export type RegisterBusinessInput = {
@@ -10,6 +11,7 @@ export type RegisterBusinessInput = {
   phone?: string;
   role?: string;
   termsAccepted: boolean;
+  planKey: BillingPlanKey;
   tradingName: string;
   /** Trading address/postcode captured in onboarding; persisted on the tenant. */
   address?: string;
@@ -46,6 +48,7 @@ async function createTenant(slug: string, input: RegisterBusinessInput): Promise
       adminName: input.fullName,
       adminPassword: input.password,
       termsAccepted: input.termsAccepted,
+      planKey: input.planKey,
       // The wizard's "Work email" is also the business's public contact email
       // (portal "Email us" chip, quote/invoice Reply-To).
       email: input.email,

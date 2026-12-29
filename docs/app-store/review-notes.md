@@ -5,7 +5,7 @@ Update all `[OWNER: ...]` placeholders before submission.
 
 ---
 
-My Trade Portal is a field-service management app for UK tradespeople. It is **connected-mode only**: every call hits our real FastAPI backend. There is no offline demo or mock-data mode.
+My Trade Portal is a field-service management app for UK tradespeople using the real FastAPI backend. Recently loaded jobs and queued job edits are available offline with visible sync state; AI generation, payments, uploads and account/security changes require a connection. There is no mock-data demo mode.
 
 ## Sign-in and accounts
 
@@ -32,6 +32,10 @@ All subscriptions include a 14-day free trial for eligible new subscribers. Pric
 ## AI disclosure
 
 Quotes and customer chat replies may be drafted by an AI assistant. Every AI output is shown as a draft and requires a human tradesperson to review and approve before it is sent to a customer. The app includes AI-processing disclosures during quote intake, photo upload, and in the onboarding consent screens.
+
+## Amendment 4 EICR drafting
+
+Pro and Team users can dictate inspection/test results, attach a job photo and draft a BS 7671:2018+A4:2026 EICR. C1/C2 observations create a linked draft remedial quote. AI never establishes compliance or invents missing measurements. A competent electrician must review every field and explicitly attest before A4 issue; issued records are immutable and quotes remain unsent drafts. AI drafting requires connectivity.
 
 ## Account deletion
 

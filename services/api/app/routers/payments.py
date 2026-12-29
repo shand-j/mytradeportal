@@ -15,6 +15,8 @@ unavailable) yield 503 ``payments_unavailable`` with a ``connect_failed`` log
 event — never a 500.
 """
 
+from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
 from urllib.parse import quote, urlsplit
 from uuid import UUID
@@ -23,16 +25,17 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import config, stripe_client
+from app import config, payment_margin, stripe_client
 from app.database import get_db
-from app.dependencies import CurrentUserDep, TenantDep
-from app.models import StripeAccount, Tenant
+from app.dependencies import CurrentUserDep, TenantDep, _tenant_plan
+from app.models import Payment, PaymentRefund, StripeAccount, Tenant, User
+from app.plans import get_plan
 from app.rls import set_tenant_in_session
 from app.routers.invoices import _get_invoice
-from app.schemas import PaymentRead
+from app.schemas import PaymentMarginReportRead, PaymentRead, TradifyComparisonRead
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
 logger = structlog.get_logger("api.payments")
@@ -405,3 +408,144 @@ async def list_invoice_payments(
     """List payments for an invoice."""
     invoice = await _get_invoice(db, tenant.id, invoice_id)
     return [PaymentRead.model_validate(p) for p in invoice.payments]
+
+
+async def _active_user_count(db: AsyncSession, tenant_id: UUID) -> int:
+    """Active staff users for per-user cost comparisons."""
+    count = await db.scalar(
+        select(func.count(User.id)).where(
+            User.tenant_id == tenant_id,
+            User.is_active.is_(True),
+        )
+    )
+    return count or 1
+
+
+async def _current_plan_monthly_price_pence(db: AsyncSession, tenant: Tenant) -> int:
+    """Best-effort monthly plan price for the total-cost comparison."""
+    try:
+        plan = await _tenant_plan(tenant, db)
+    except Exception:
+        plan = get_plan("sole_trader")
+    return plan.monthly_price_gbp * 100
+
+
+async def _margin_report_for_tenant(db: AsyncSession, tenant: Tenant) -> PaymentMarginReportRead:
+    """Build the tenant's payment-margin reporting snapshot.
+
+    All fee/cost/reversal figures and the Tradify comparison use the same
+    trailing 30-day window so the report is internally consistent. The tier
+    itself is driven by total rolling card volume (all completed Stripe
+    payments), not only margin-bearing ones.
+    """
+    from datetime import timedelta
+
+    volume = await payment_margin.rolling_card_volume(db, tenant.id)
+    tier_index, tier = payment_margin.tier_for_volume(volume)
+    next_threshold = payment_margin.next_tier_threshold(volume)
+    next_tier_rate = payment_margin.next_tier_rate_percent(volume)
+    volume_to_next = payment_margin.volume_to_next_tier(volume)
+
+    if next_threshold and next_threshold > 0:
+        progress = (volume / next_threshold) * Decimal("100")
+        progress = min(progress, Decimal("100"))
+    else:
+        progress = Decimal("100")
+
+    cutoff = datetime.utcnow() - timedelta(days=30)
+    window_payments = select(Payment.id).where(
+        Payment.tenant_id == tenant.id,
+        Payment.provider == "stripe",
+        Payment.status == "completed",
+        Payment.paid_at >= cutoff,
+    )
+
+    volume_pence = int(volume * Decimal("100"))
+
+    fees_result = await db.scalar(
+        select(func.coalesce(func.sum(Payment.application_fee_amount_pence), 0)).where(
+            Payment.id.in_(window_payments),
+            Payment.application_fee_amount_pence.is_not(None),
+        )
+    )
+    total_fees_pence = int(fees_result or 0)
+
+    reversed_result = await db.scalar(
+        select(func.coalesce(func.sum(PaymentRefund.reversed_fee_amount_pence), 0)).where(
+            PaymentRefund.tenant_id == tenant.id,
+            PaymentRefund.payment_id.in_(window_payments),
+            PaymentRefund.reversed_fee_amount_pence.is_not(None),
+        )
+    )
+    total_reversed_fees_pence = int(reversed_result or 0)
+    net_fees_pence = total_fees_pence - total_reversed_fees_pence
+
+    cost_result = await db.scalar(
+        select(func.coalesce(func.sum(Payment.stripe_cost_amount_pence), 0)).where(
+            Payment.id.in_(window_payments),
+            Payment.stripe_cost_amount_pence.is_not(None),
+        )
+    )
+    total_stripe_cost_pence = int(cost_result or 0)
+    total_margin_pence = net_fees_pence - total_stripe_cost_pence
+
+    negative_margin_count = await db.scalar(
+        select(func.count(Payment.id)).where(
+            Payment.id.in_(window_payments),
+            Payment.margin_amount_pence < 0,
+        )
+    )
+
+    effective_rate = (
+        (Decimal(net_fees_pence) / Decimal(volume_pence)) * Decimal("100")
+        if volume_pence > 0
+        else Decimal("0")
+    )
+
+    active_users = await _active_user_count(db, tenant.id)
+    our_subscription_pence = await _current_plan_monthly_price_pence(db, tenant)
+    tradify = payment_margin.calculate_tradify_comparison(
+        our_monthly_subscription_pence=our_subscription_pence,
+        net_card_volume_pence=volume_pence,
+        active_user_count=active_users,
+        our_net_card_fees_pence=net_fees_pence,
+    )
+
+    return PaymentMarginReportRead(
+        schedule_version=payment_margin.MARGIN_SCHEDULE_VERSION,
+        enabled=config.PAYMENT_MARGIN_ENABLED,
+        live_enabled=config.PAYMENT_MARGIN_LIVE_ENABLED,
+        volume_gbp=volume.quantize(Decimal("0.01")),
+        tier_index=tier_index,
+        tier_label=tier.label,
+        tier_rate_percent=tier.rate_percent,
+        tier_fixed_pence=tier.fixed_pence,
+        next_threshold_gbp=next_threshold.quantize(Decimal("0.01")) if next_threshold else None,
+        next_tier_rate_percent=next_tier_rate,
+        volume_to_next_threshold_gbp=volume_to_next.quantize(Decimal("0.01")),
+        progress_percent=progress.quantize(Decimal("0.01")),
+        effective_rate_percent=effective_rate.quantize(Decimal("0.001")),
+        total_fees_pence=total_fees_pence,
+        total_reversed_fees_pence=total_reversed_fees_pence,
+        net_fees_pence=net_fees_pence,
+        total_stripe_cost_pence=total_stripe_cost_pence,
+        total_margin_pence=total_margin_pence,
+        negative_margin_alert=bool(negative_margin_count and negative_margin_count > 0),
+        tradify=TradifyComparisonRead.model_validate(tradify),
+    )
+
+
+@router.get("/margin")
+async def get_payment_margin_report(
+    tenant: TenantDep,
+    db: DbDep,
+) -> PaymentMarginReportRead:
+    """Return the tenant's current payment-margin tier, volume and fees.
+
+    The trailing 30-day successful card volume determines the tier. Fees,
+    Stripe costs, reversals and the Tradify comparison all use the same
+    trailing 30-day window for consistency. The ``live_enabled`` flag shows
+    whether live mode is approved.
+    """
+    await set_tenant_in_session(db, tenant.id)
+    return await _margin_report_for_tenant(db, tenant)

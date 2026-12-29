@@ -15,6 +15,7 @@ from app.database import engine
 from app.dependencies import fair_use_guard, require_tier_feature
 from app.entitlements import (
     app_store_entitlement_status,
+    app_store_plan_key,
     entitlement_is_active,
     paddle_entitlement_status,
     select_effective_entitlement,
@@ -849,6 +850,139 @@ async def test_entitlement_read_returns_null_before_first_purchase(
     assert response.json() is None
 
 
+@pytest.mark.parametrize(
+    ("tier", "expected_seats"),
+    [("sole_trader", 1), ("pro", 5), ("team", 15)],
+)
+async def test_app_store_entitlement_unlocks_staff_api_and_effective_plan(
+    uncomped_admin_client: AsyncClient,
+    db: AsyncSession,
+    tier: str,
+    expected_seats: int,
+) -> None:
+    admin_client = uncomped_admin_client
+    tenant_id = UUID(admin_client.headers["X-Tenant-ID"])
+    db.add(
+        Subscription(
+            tenant_id=tenant_id,
+            plan_key="sole_trader",
+            status="trial_expired",
+            trial_ends_at=datetime.utcnow() - timedelta(days=1),
+        )
+    )
+    db.add(
+        SubscriptionEntitlement(
+            tenant_id=tenant_id,
+            channel="app_store",
+            product_id=f"com.mytradeportal.launch.{tier.replace('sole_trader', 'sole')}_monthly",
+            plan_key=tier,
+            subscription_id=f"apple-{tier}",
+            status="active",
+            expires_at=datetime.utcnow() + timedelta(days=30),
+            started_at=datetime.utcnow(),
+            event_id=str(uuid4()),
+            event_occurred_at=datetime.utcnow(),
+            raw_event_json={"fixture": True},
+        )
+    )
+    await db.commit()
+
+    contacts = await admin_client.get("/contacts")
+    status = await admin_client.get("/auth/tenant-status")
+    subscription = await admin_client.get("/billing/subscription")
+
+    assert contacts.status_code == 200, contacts.text
+    assert status.json()["access"] == "active"
+    assert subscription.status_code == 200, subscription.text
+    assert subscription.json()["plan_key"] == tier
+    assert subscription.json()["seats"] == expected_seats
+
+
+async def test_unknown_active_entitlement_plan_falls_back_to_legacy_tier(
+    uncomped_admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    tenant_id = UUID(uncomped_admin_client.headers["X-Tenant-ID"])
+    db.add(Subscription(tenant_id=tenant_id, plan_key="team", status="active"))
+    db.add(
+        SubscriptionEntitlement(
+            tenant_id=tenant_id,
+            channel="app_store",
+            product_id="com.mytradeportal.launch.unknown",
+            plan_key="unknown",
+            subscription_id="apple-unknown",
+            status="active",
+            expires_at=datetime.utcnow() + timedelta(days=30),
+            event_id=str(uuid4()),
+            event_occurred_at=datetime.utcnow(),
+            raw_event_json={"fixture": True},
+        )
+    )
+    await db.commit()
+
+    response = await uncomped_admin_client.get("/billing/subscription")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["plan_key"] == "team"
+    assert response.json()["seats"] == 15
+
+
+async def test_expired_app_store_entitlement_does_not_unlock_staff_api(
+    uncomped_admin_client: AsyncClient, db: AsyncSession
+) -> None:
+    admin_client = uncomped_admin_client
+    tenant_id = UUID(admin_client.headers["X-Tenant-ID"])
+    db.add(
+        Subscription(
+            tenant_id=tenant_id,
+            plan_key="sole_trader",
+            status="trial_expired",
+            trial_ends_at=datetime.utcnow() - timedelta(days=1),
+        )
+    )
+    db.add(
+        SubscriptionEntitlement(
+            tenant_id=tenant_id,
+            channel="app_store",
+            product_id="com.mytradeportal.launch.pro_monthly",
+            plan_key="pro",
+            subscription_id="apple-expired",
+            status="expired",
+            expires_at=datetime.utcnow() - timedelta(days=1),
+            event_id=str(uuid4()),
+            event_occurred_at=datetime.utcnow(),
+            raw_event_json={"fixture": True},
+        )
+    )
+    await db.commit()
+
+    response = await admin_client.get("/contacts")
+
+    assert response.status_code == 402
+    assert response.json()["detail"] == "subscription_required"
+
+
+@pytest.mark.parametrize(
+    ("product_id", "expected_plan"),
+    [
+        ("com.mytradeportal.launch.sole_monthly", "sole_trader"),
+        ("com.mytradeportal.launch.sole_annual", "sole_trader"),
+        ("com.mytradeportal.launch.pro_monthly", "pro"),
+        ("com.mytradeportal.launch.pro_annual", "pro"),
+        ("com.mytradeportal.launch.team_monthly", "team"),
+        ("com.mytradeportal.launch.team_annual", "team"),
+    ],
+)
+def test_every_storekit_product_maps_to_its_tier(
+    monkeypatch: pytest.MonkeyPatch, product_id: str, expected_plan: str
+) -> None:
+    monkeypatch.setattr(
+        "app.entitlements.APP_STORE_PRODUCT_PLAN_MAP",
+        json.dumps({product_id: expected_plan}),
+    )
+
+    assert app_store_plan_key(product_id) == expected_plan
+
+
 # --- Flat-plan catalog and capability gates (existing coverage) --------------
 
 
@@ -908,14 +1042,11 @@ def test_plan_catalog_tiers_differ_by_capability_only() -> None:
         | {
             "drawing_analysis",
             "customer_chat_assistant",
-            "optional_line_items",
-            "priority_models",
+            "certificates",
+            "multi_user_scheduling",
         }
     )
-    assert team.features == frozenset(
-        pro.features
-        | {"multi_user_scheduling", "roles_permissions", "shared_portal", "team_reporting"}
-    )
+    assert team.features == frozenset(pro.features | {"roles_permissions", "team_reporting"})
 
     for plan in PLAN_CATALOG:
         assert not hasattr(plan, "ai_allowance_monthly")
@@ -978,7 +1109,7 @@ async def test_tier_feature_gate_defaults_to_sole_trader_without_subscription(
     assert exc_info.value.status_code == 403
     detail = exc_info.value.detail
     assert isinstance(detail, dict)
-    assert "Team" in detail["upgrade_hint"]
+    assert "Pro" in detail["upgrade_hint"]
 
     base_gate = require_tier_feature("ai_quote_draft")
     assert await base_gate(tenant, db) is tenant

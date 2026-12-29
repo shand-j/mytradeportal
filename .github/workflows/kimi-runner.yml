@@ -1,0 +1,126 @@
+name: Kimi Issue Runner
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue number carrying the agent:ready label"
+        required: true
+        type: string
+      base_ref:
+        description: "Base branch for the resulting PR"
+        required: true
+        default: "main"
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: kimi-issue-${{ inputs.issue_number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  build-issue:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.label.name == 'agent:ready' && github.event.issue.pull_request == null)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+      BASE_REF: ${{ inputs.base_ref || 'main' }}
+      KIMI_CODE_KEY: ${{ secrets.KIMI_CODE_KEY }}
+      KIMI_CODE_HOME: ${{ runner.temp }}/kimi-code-home
+      KIMI_DISABLE_TELEMETRY: "1"
+      KIMI_DISABLE_CRON: "1"
+      KIMI_CODE_NO_AUTO_UPDATE: "1"
+      KIMI_CODE_TRUST_WORKSPACE: "1"
+      KIMI_CODE_BACKGROUND_KEEP_ALIVE_ON_EXIT: "0"
+      KIMI_CODE_BACKGROUND_PRINT_BACKGROUND_MODE: "exit"
+    steps:
+      - name: Check out the requested base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref || 'main' }}
+          fetch-depth: 0
+
+      - name: Set up the pinned Node runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+
+      - name: Validate and claim the issue
+        run: |
+          set -euo pipefail
+          gh issue view "$ISSUE_NUMBER" --json number,title,state,body,labels,comments > "$RUNNER_TEMP/issue.json"
+          jq -e '.state == "OPEN" and ([.labels[].name] | index("agent:ready"))' "$RUNNER_TEMP/issue.json" >/dev/null
+          gh label create agent:running --color 1d76db --description "A Kimi Actions run is in progress" --force
+          gh issue edit "$ISSUE_NUMBER" --remove-label agent:ready --add-label agent:running
+          gh issue comment "$ISSUE_NUMBER" --body "Kimi runner started: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Install and validate the pinned Kimi CLI
+        run: |
+          set -euo pipefail
+          npm install -g @moonshot-ai/kimi-code@2.11.1
+          test "$(kimi --version)" = "2.11.1"
+          kimi doctor config .github/kimi/config.toml
+          mkdir -p "$KIMI_CODE_HOME"
+          cp .github/kimi/config.toml "$KIMI_CODE_HOME/config.toml"
+
+      - name: Prepare the isolated issue task
+        run: |
+          set -euo pipefail
+          mkdir -p .kimi-code/runner
+          jq '{number, title, state, body, comments: [.comments[] | {author: .author.login, body}]}' \
+            "$RUNNER_TEMP/issue.json" > .kimi-code/runner/issue.json
+          cp .github/kimi/issue-prompt.md .kimi-code/runner/prompt.md
+          printf '\nIssue number: %s\nBase ref: %s\nGitHub run ID: %s\n' \
+            "$ISSUE_NUMBER" "$BASE_REF" "$GITHUB_RUN_ID" >> .kimi-code/runner/prompt.md
+
+      - name: Run Kimi
+        run: |
+          set -euo pipefail
+          kimi -p --file .kimi-code/runner/prompt.md --output-format stream-json \
+            > "$RUNNER_TEMP/kimi-output.jsonl"
+          jq -r -s '[.[] | select(.role == "assistant" and .content != null and (.tool_calls | not)) | .content] | last // "Kimi completed without a summary."' \
+            "$RUNNER_TEMP/kimi-output.jsonl" > "$RUNNER_TEMP/kimi-summary.md"
+
+      - name: Open an isolated pull request
+        if: success()
+        run: |
+          set -euo pipefail
+          BRANCH="kimi/issue-${ISSUE_NUMBER}-${GITHUB_RUN_ID}"
+          if [[ -z "$(git status --porcelain)" ]]; then
+            gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/kimi-summary.md"
+            gh issue edit "$ISSUE_NUMBER" --remove-label agent:running --add-label agent:needs-review
+            exit 0
+          fi
+          git switch -c "$BRANCH"
+          git add -A
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "feat: address issue #${ISSUE_NUMBER}"
+          git push origin "HEAD:${BRANCH}"
+          ISSUE_TITLE="$(jq -r .title "$RUNNER_TEMP/issue.json")"
+          {
+            printf 'Refs #%s\n\n' "$ISSUE_NUMBER"
+            printf 'Created by the pinned Kimi Actions runner from `%s`.\n\n' "$BASE_REF"
+            printf 'Run: %s/%s/actions/runs/%s\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            cat "$RUNNER_TEMP/kimi-summary.md"
+            printf '\nHuman review and required CI checks are required before merge.\n'
+          } > "$RUNNER_TEMP/pr-body.md"
+          PR_URL="$(gh pr create --base "$BASE_REF" --head "$BRANCH" --title "Kimi: ${ISSUE_TITLE}" --body-file "$RUNNER_TEMP/pr-body.md")"
+          gh issue edit "$ISSUE_NUMBER" --remove-label agent:running --add-label agent:needs-review
+          gh issue comment "$ISSUE_NUMBER" --body "Kimi runner opened ${PR_URL}. Review the diff and required checks before merging."
+
+      - name: Report a failed run
+        if: failure()
+        run: |
+          set -u
+          gh issue edit "$ISSUE_NUMBER" --remove-label agent:ready --remove-label agent:running --add-label agent:needs-review || true
+          gh issue comment "$ISSUE_NUMBER" --body "Kimi runner failed or was cancelled. Inspect the run before retrying: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || true

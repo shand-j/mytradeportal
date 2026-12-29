@@ -9,6 +9,8 @@ import { ThemeProvider } from "../src/theme/ThemeProvider";
 import { queryClient } from "../src/lib/queryClient";
 import { AnalyticsLifecycle } from "../src/components/AnalyticsLifecycle";
 import { AnalyticsErrorBoundary } from "../src/components/AnalyticsErrorBoundary";
+import { OfflineLifecycle } from "../src/components/OfflineLifecycle";
+import { OfflineBanner } from "../src/components/OfflineBanner";
 import { useSubscriptionStore } from "../src/store/subscriptionStore";
 import "../global.css";
 
@@ -25,11 +27,13 @@ export default function RootLayout() {
           <AuthProvider>
             <AnalyticsErrorBoundary>
               <AnalyticsLifecycle />
+              <OfflineLifecycle />
               <View style={{ flex: 1 }}>
                 <Stack screenOptions={{ headerShown: false }}>
                   <Stack.Screen name="index" />
                 </Stack>
               </View>
+              <OfflineBanner />
               <StatusBar style="auto" />
             </AnalyticsErrorBoundary>
           </AuthProvider>

@@ -71,6 +71,9 @@ SMS_FAIR_USE_MONTHLY_THRESHOLD: int = int(os.environ.get("SMS_FAIR_USE_MONTHLY_T
 # ONE internal ops alert per org per month — never customer-visible.
 AI_BURST_LIMIT_PER_HOUR: int = int(os.environ.get("AI_BURST_LIMIT_PER_HOUR", "60"))
 AI_FAIR_USE_MONTHLY_THRESHOLD: int = int(os.environ.get("AI_FAIR_USE_MONTHLY_THRESHOLD", "500"))
+AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM: int = int(
+    os.environ.get("AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM", "1500")
+)
 
 # LLM/embedding list prices moved to ``app.ai_pricing`` (date-versioned price
 # lists; ``estimate_llm_cost_usd`` in ``app.rag.generation`` delegates there).
@@ -138,6 +141,33 @@ STRIPE_CONNECT_CLIENT_ID: str = os.environ.get("STRIPE_CONNECT_CLIENT_ID", "").s
 # only ever hands out PaymentIntent client secrets; the publishable key is
 # documented here so the landing site build can pick it up. Public by design.
 STRIPE_PUBLISHABLE_KEY: str = os.environ.get("STRIPE_PUBLISHABLE_KEY", "").strip()
+
+# --- Payment margin (issue #478) --------------------------------------------
+# Destination-charge application fees are computed from a tiered schedule based
+# on trailing 30-day card volume. Master switch, plus separate gates for live
+# vs test/sandbox mode so test environments can exercise fees while live mode
+# stays disabled until owner/Legal/Stripe-cost approval (Muse PAYMENT-MARGIN-018).
+PAYMENT_MARGIN_ENABLED: bool = os.environ.get("PAYMENT_MARGIN_ENABLED", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+PAYMENT_MARGIN_LIVE_ENABLED: bool = os.environ.get(
+    "PAYMENT_MARGIN_LIVE_ENABLED", "false"
+).strip().lower() in {"1", "true", "yes", "on"}
+PAYMENT_MARGIN_TEST_MODE_ENABLED: bool = os.environ.get(
+    "PAYMENT_MARGIN_TEST_MODE_ENABLED", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+# Pass-through card-brand cost deltas for the manual-capture flow. These are
+# percentage *points* added to the application fee for premium/Amex cards.
+# Defaults are illustrative; verify real Stripe Connect pricing before live use.
+STRIPE_PREMIUM_CARD_DELTA_PERCENT: str = os.environ.get(
+    "STRIPE_PREMIUM_CARD_DELTA_PERCENT", "0.4"
+).strip()
+STRIPE_AMEX_CARD_DELTA_PERCENT: str = os.environ.get(
+    "STRIPE_AMEX_CARD_DELTA_PERCENT", "1.75"
+).strip()
 
 # --- App Store Server Notifications V2 --------------------------------------
 # StoreKit must send the tenant UUID as appAccountToken. A configured public key
@@ -208,6 +238,11 @@ PUSH_RECEIPT_CHECK_DELAY_SECONDS: float = float(
 ACCOUNTING_TOKEN_ENCRYPTION_KEY: str = os.environ.get("ACCOUNTING_TOKEN_ENCRYPTION_KEY", "").strip()
 XERO_CLIENT_ID: str = os.environ.get("XERO_CLIENT_ID", "").strip()
 XERO_CLIENT_SECRET: str = os.environ.get("XERO_CLIENT_SECRET", "").strip()
+XERO_WEBHOOK_KEY: str = os.environ.get("XERO_WEBHOOK_KEY", "").strip()
+ACCOUNTING_SYNC_ENABLED: bool = os.environ.get(
+    "ACCOUNTING_SYNC_ENABLED", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+ACCOUNTING_SYNC_TICK_SECONDS: int = int(os.environ.get("ACCOUNTING_SYNC_TICK_SECONDS", "300"))
 XERO_REDIRECT_URI: str = os.environ.get(
     "XERO_REDIRECT_URI", "https://api.mytradeportal.co.uk/accounting/xero/callback"
 ).strip()

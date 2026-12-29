@@ -16,7 +16,6 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import cast
 from uuid import UUID
 
 import structlog
@@ -143,7 +142,8 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         from app.database import get_db, get_db_session
-        from app.models import Subscription, Tenant
+        from app.entitlements import latest_active_entitlement
+        from app.models import Subscription, SubscriptionEntitlement, Tenant
         from app.routers.billing import is_subscription_active
 
         try:
@@ -151,43 +151,37 @@ class SubscriptionPaywallMiddleware(BaseHTTPMiddleware):
         except (ValueError, TypeError):
             return await call_next(request)
 
-        async def _read_subscription() -> Subscription | None:
+        async def _read_access_state() -> tuple[
+            Subscription | None, Tenant | None, SubscriptionEntitlement | None
+        ]:
             # Honour dependency_overrides so tests (and any embedded host) get
             # their own session factory; production uses the pooled one.
             override = request.app.dependency_overrides.get(get_db)
             if override is not None:
                 async with asynccontextmanager(override)() as db:
-                    return cast(
-                        "Subscription | None",
-                        await db.scalar(
-                            select(Subscription).where(Subscription.tenant_id == tenant_id)
-                        ),
-                    )
-            async with get_db_session() as db:
-                return cast(
-                    "Subscription | None",
-                    await db.scalar(
+                    subscription = await db.scalar(
                         select(Subscription).where(Subscription.tenant_id == tenant_id)
-                    ),
-                )
-
-        async def _is_beta_comped() -> bool:
-            override = request.app.dependency_overrides.get(get_db)
-            if override is not None:
-                async with asynccontextmanager(override)() as db:
+                    )
                     tenant = await db.get(Tenant, tenant_id)
-                    return bool((tenant.settings or {}).get("beta_comped")) if tenant else False
+                    entitlement = await latest_active_entitlement(db, tenant_id)
+                    return subscription, tenant, entitlement
             async with get_db_session() as db:
+                subscription = await db.scalar(
+                    select(Subscription).where(Subscription.tenant_id == tenant_id)
+                )
                 tenant = await db.get(Tenant, tenant_id)
-                return bool((tenant.settings or {}).get("beta_comped")) if tenant else False
+                entitlement = await latest_active_entitlement(db, tenant_id)
+                return subscription, tenant, entitlement
 
-        subscription = await _read_subscription()
+        subscription, tenant, entitlement = await _read_access_state()
         if subscription is not None and is_subscription_active(subscription):
+            return await call_next(request)
+        if entitlement is not None:
             return await call_next(request)
 
         # Explicitly comped demo and reviewer tenants retain access despite a
         # missing or lapsed row, matching GET /auth/tenant-status.
-        if await _is_beta_comped():
+        if tenant is not None and bool((tenant.settings or {}).get("beta_comped")):
             return await call_next(request)
 
         logger.info(

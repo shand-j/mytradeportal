@@ -7,14 +7,17 @@ import { APP_STORE_URL } from '@/lib/site'
 import {
   ACTIVE_SUBSCRIPTION_STATUSES,
   SubscribeApiError,
+  changePlan,
   createCheckout,
   createPortalSession,
   fetchBillingPlans,
+  fetchEntitlement,
   fetchSubscription,
   fetchTenantProfile,
   loginTrade,
   signupTrade,
   type BillingPlan,
+  type EntitlementState,
   type SubscriptionState,
   type TradeSession,
 } from '@/lib/subscribe-api'
@@ -115,7 +118,7 @@ export function SubscribePanel() {
   })
   const [session, setSession] = useState<TradeSession | null>(() => loadSession())
   const [interval, setInterval] = useState<Interval>(() =>
-    searchParams.get('interval') === 'year' ? 'year' : 'month',
+    searchParams.get('interval') === 'month' ? 'month' : 'year',
   )
   const [selectedPlan, setSelectedPlan] = useState<string | null>(initialPlanKey)
 
@@ -539,6 +542,7 @@ function PlansView({
 }) {
   const [plans, setPlans] = useState<BillingPlan[] | null>(null)
   const [subscription, setSubscription] = useState<SubscriptionState | null>(null)
+  const [entitlement, setEntitlement] = useState<EntitlementState | null>(null)
   // undefined = profile fetch failed/unknown (don't ask upfront, rely on the
   // 400 fallback); null = loaded and the tenant has no postcode on file.
   const [tenantPostcode, setTenantPostcode] = useState<string | null | undefined>(undefined)
@@ -546,6 +550,7 @@ function PlansView({
   const [postcodeForced, setPostcodeForced] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [checkoutError, setCheckoutError] = useState('')
+  const [planChangeMessage, setPlanChangeMessage] = useState('')
   const [busyPlan, setBusyPlan] = useState<string | null>(null)
   const [managing, setManaging] = useState(false)
 
@@ -554,14 +559,16 @@ function PlansView({
     Promise.all([
       fetchBillingPlans(),
       fetchSubscription(session),
+      fetchEntitlement(session),
       // Best-effort: if the profile fetch fails the plans flow still works —
       // a missing postcode then surfaces via the checkout 400 fallback.
       fetchTenantProfile(session).catch(() => undefined),
     ])
-      .then(([planList, sub, tenant]) => {
+      .then(([planList, sub, currentEntitlement, tenant]) => {
         if (cancelled) return
         setPlans(planList)
         setSubscription(sub)
+        setEntitlement(currentEntitlement)
         if (tenant !== undefined) {
           const stored = tenant.postcode?.trim() ?? ''
           setTenantPostcode(stored || null)
@@ -585,16 +592,36 @@ function PlansView({
 
   const activeSubscription =
     subscription && ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status) ? subscription : null
+  const appStoreActive = entitlement?.channel === 'app_store' && entitlement.is_active
   const hasPaidSubscription = activeSubscription?.status !== 'trialing'
     ? activeSubscription
     : null
-  const showPlanChoices = plans && (!activeSubscription || activeSubscription.status === 'trialing')
-
-  const postcodeNeeded = postcodeForced || tenantPostcode === null
+  const showPlanChoices = plans && !appStoreActive
+  const effectivePlanKey = appStoreActive ? entitlement.plan : activeSubscription?.plan_key
+  const displayedStatus = appStoreActive ? 'active' : activeSubscription?.status
+  const postcodeNeeded = !hasPaidSubscription && (postcodeForced || tenantPostcode === null)
 
   const subscribe = async (planKey: string) => {
     setBusyPlan(planKey)
     setCheckoutError('')
+    setPlanChangeMessage('')
+    if (hasPaidSubscription) {
+      try {
+        const updated = await changePlan(session, planKey, interval)
+        setSubscription(updated)
+        const name = plans?.find((plan) => plan.key === resolvePlanKey(updated.plan_key))?.name ?? 'selected'
+        setPlanChangeMessage(`Your ${name} plan is now active. Paddle applied the prorated change immediately.`)
+      } catch (err) {
+        setCheckoutError(
+          err instanceof SubscribeApiError
+            ? err.message
+            : 'Plan change couldn’t be completed — please try again.',
+        )
+      } finally {
+        setBusyPlan(null)
+      }
+      return
+    }
     const trimmedPostcode = postcode.trim()
     if (postcodeNeeded && !trimmedPostcode) {
       setCheckoutError(
@@ -680,7 +707,7 @@ function PlansView({
           </p>
         </div>
 
-        {!hasPaidSubscription && (
+        {!appStoreActive && (
           <div
             role="group"
             aria-label="Billing frequency"
@@ -721,34 +748,45 @@ function PlansView({
         </div>
       )}
 
-      {plans && activeSubscription && (
+      {plans && (activeSubscription || appStoreActive) && (
         <div className="mt-[var(--space-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-6 md:p-8">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-display text-[clamp(1.2rem,2vw,1.6rem)] font-bold tracking-[0.01em]">
               You’re on the{' '}
-              {plans.find((p) => p.key === resolvePlanKey(activeSubscription.plan_key))?.name ??
-                resolvePlanKey(activeSubscription.plan_key)}{' '}
+              {plans.find((p) => p.key === resolvePlanKey(effectivePlanKey ?? ''))?.name ??
+                resolvePlanKey(effectivePlanKey ?? 'current')}{' '}
               plan
             </h2>
             <span className="border-[1.5px] border-[var(--ink)] bg-[var(--accent)] px-2.5 py-1 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ink-deep)]">
-              {STATUS_LABELS[activeSubscription.status] ?? activeSubscription.status}
+              {STATUS_LABELS[displayedStatus ?? ''] ?? displayedStatus}
             </span>
           </div>
           <p className="mt-[var(--space-sm)] max-w-[60ch] text-[14px] leading-relaxed text-[var(--muted)]">
-            {activeSubscription.status === 'trialing' && activeSubscription.trial_ends_at
+            {activeSubscription?.status === 'trialing' && activeSubscription.trial_ends_at
               ? `Your trial runs until ${new Date(activeSubscription.trial_ends_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. `
               : ''}
-            {activeSubscription.status === 'past_due'
+            {activeSubscription?.status === 'past_due'
               ? 'Your last payment failed — update your payment method to keep access. '
               : ''}
-            {activeSubscription.seats} {activeSubscription.seats === 1 ? 'user' : 'users'} included
-            ({activeSubscription.seats_in_use} in use). Your plan is active in the app.
-            {activeSubscription.status !== 'trialing'
-              ? ' Manage payment method, invoices or cancellation via Paddle.'
-              : ' Choose a plan below when you are ready to continue after the trial.'}
+            {subscription?.seats ?? 1} {subscription?.seats === 1 ? 'user' : 'users'} included
+            ({subscription?.seats_in_use ?? 0} in use). Your plan is active in the app.
+            {appStoreActive
+              ? ' Renewal and cancellation are managed by Apple.'
+              : activeSubscription?.status !== 'trialing'
+                ? ' Manage payment method, invoices or cancellation via Paddle. Plan changes apply immediately with proration; existing staff are kept when you downgrade.'
+                : ' Choose a plan below when you are ready to continue after the trial.'}
           </p>
           <div className="mt-[var(--space-md)] flex flex-wrap items-center gap-[var(--space-md)]">
-            {activeSubscription.status !== 'trialing' && (
+            {appStoreActive ? (
+              <a
+                href="https://apps.apple.com/account/subscriptions"
+                target="_blank"
+                rel="noreferrer"
+                className="chip chip--fill"
+              >
+                Manage Apple subscription
+              </a>
+            ) : activeSubscription?.status !== 'trialing' && activeSubscription ? (
               <button
                 type="button"
                 onClick={manage}
@@ -757,6 +795,11 @@ function PlansView({
               >
                 {managing ? 'Opening…' : 'Manage subscription'}
               </button>
+            ) : null}
+            {planChangeMessage && (
+              <p role="status" className="text-[13.5px] text-[var(--ink)]">
+                {planChangeMessage}
+              </p>
             )}
             {checkoutError && (
               <p role="alert" className="text-[13.5px] text-[var(--accent-dark)]">
@@ -809,7 +852,7 @@ function PlansView({
             {plans.map((plan) => {
               const copy = copyByKey.get(plan.key)
               const featured = plan.featured
-              const isSelected = selectedPlan === plan.key
+              const isSelected = (effectivePlanKey ?? selectedPlan) === plan.key
               const price = interval === 'year' ? plan.annual_price_gbp : plan.monthly_price_gbp
               const displayPrice = price.toLocaleString('en-GB')
               return (
@@ -885,7 +928,13 @@ function PlansView({
                       featured ? 'chip--accent' : 'chip--fill'
                     }`}
                   >
-                    {busyPlan === plan.key ? 'Starting checkout…' : `Subscribe — £${displayPrice}`}
+                    {busyPlan === plan.key
+                      ? hasPaidSubscription
+                        ? 'Changing plan…'
+                        : 'Starting checkout…'
+                      : hasPaidSubscription
+                        ? `Change to ${plan.name} — £${displayPrice}`
+                        : `Subscribe — £${displayPrice}`}
                   </button>
                 </div>
               )
@@ -893,8 +942,8 @@ function PlansView({
           </div>
 
           <p className="mt-[var(--space-md)] text-[12.5px] leading-[1.7] text-[var(--muted)]">
-            Every plan starts with a {plans[0]?.trial_days ?? 14}-day free trial — full features,
-            no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days
+            Every plan starts with a {plans[0]?.trial_days ?? 14}-day free trial of the selected
+            tier, no card required. Send 3 AI-drafted quotes during the trial to extend it to 30 days
             in total. No paid subscription starts automatically. Prices are per business, no VAT charged.
             Payment is handled securely by Paddle. AI is unmetered on every plan, subject to a
             generous{' '}

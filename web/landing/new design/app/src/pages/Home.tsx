@@ -19,8 +19,8 @@ import Footer from '../sections/Footer'
 export default function Home() {
   useSmoothScroll()
   usePageMeta(
-    'My Trade Portal — AI quotes & invoicing for UK electricians',
-    'My Trade Portal is an AI-powered iOS app for UK electricians: draft guide-priced quotes in seconds, chat with customers, and send invoices, all under your own brand. Start with a 14-day free trial.',
+    'My Trade Portal — AI quotes, A4 EICRs & invoicing',
+    'Draft quotes and BS 7671:2018+A4:2026 EICRs, use recent jobs offline with queued edits, and export contacts, invoices and payments to Xero or QuickBooks. Start with a 14-day free trial.',
   )
 
   /* Reveal-once: one IntersectionObserver adds .is-in to every .reveal */

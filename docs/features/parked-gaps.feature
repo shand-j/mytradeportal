@@ -27,12 +27,6 @@ Feature: Parked and specified-not-built capabilities
       https://{slug}.mytradeportal.co.uk
 
   @gap
-  Scenario: Xero / QuickBooks sync
-    # Spec: Delivery-Plan-Pre-Beta-to-Launch.md Phase 1;
-    # PRD-Pricing-and-Billing.md §2 (Tradify parity) — planned on all tiers.
-    Then invoices and payments sync to the tenant's accounting package
-
-  @gap
   Scenario: Deposits and partial payments
     # Spec: F6/F7 in beta-backlog research alignment; PRD-Pricing-and-Billing.md
     # §2 (Pro gate) — planned.
@@ -45,12 +39,6 @@ Feature: Parked and specified-not-built capabilities
     # and src/lib/certificates are client-side; there is no API router, no
     # persistence and no PDF issuance.
     Then the tradesperson can issue a certificate against a completed job
-
-  @gap
-  Scenario: Offline mode
-    # Spec: F9 in beta-backlog research alignment; PRD-Pricing-and-Billing.md §2.
-    Given no network connectivity
-    Then the tradesperson can view recent jobs and queue edits for sync
 
   @gap
   Scenario: Multi-user teams with roles

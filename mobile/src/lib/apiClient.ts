@@ -2,6 +2,7 @@ import { config } from "./config";
 import { camelizeKeys, snakeizeKeys } from "./case";
 import { tokenStorage } from "./tokenStorage";
 import { usePaywallStore } from "../stores/paywallStore";
+import { useNetworkStore } from "../stores/networkStore";
 import {
   normaliseRoute,
   shouldSampleApiSuccess,
@@ -127,6 +128,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       signal: timeoutController.signal,
     });
   } catch {
+    useNetworkStore.getState().setOnline(false);
     if (auth) {
       const errorType = timedOut ? "timeout" : "network";
       trackPerformance("api_request", Date.now() - startedAt, {
@@ -225,6 +227,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     }
     throw new ApiError(response.status, detail, code);
   }
+
+  useNetworkStore.getState().setOnline(true);
 
   if (sampleSuccess) {
     trackPerformance("api_request", Date.now() - startedAt, {

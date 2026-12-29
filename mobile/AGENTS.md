@@ -29,7 +29,7 @@ pnpm test:unit    # Vitest unit tests
 - `src/theme/` — theme provider + business branding override hooks (backed by Zustand `businessStore`).
 - `src/contexts/` — thin compatibility wrappers around Zustand stores (keeps existing `useAuth` hook).
 - `src/stores/` — Zustand stores (`authStore`, `businessStore`).
-- `src/store/subscriptionStore.ts` — StoreKit products, entitlement, purchase and restore state; see `README.md` for launch configuration and mocked tests. The final onboarding plan step can open the StoreKit paywall directly, with prices supplied by Apple.
+- `src/store/subscriptionStore.ts` — StoreKit products, entitlement, purchase and restore state; see `README.md` for launch configuration and mocked tests. The onboarding plan step requires an explicit tier before tenant registration, persists it with the trial/legal record, and can open the StoreKit paywall after setup with prices supplied by Apple.
 - `src/hooks/` — reusable hooks including `useNavigationAdapter` (React Navigation-compatible API over Expo Router).
 - `src/components/navigation/` — custom bottom tab bar used by trade and customer route groups.
 - `src/components/ui/` — reusable themed components (`Text`, `Button`, `Screen`, `Header`, `CodeInput`).
@@ -44,7 +44,7 @@ pnpm test:unit    # Vitest unit tests
 ## Notes
 
 - Light mode only at launch; dark mode is post-MVP.
-- White-label branding is fetched live from the backend (`fetchPublicConfig` in `src/api/businesses.ts`) for the target business slug; there is no offline demo/mock mode.
+- White-label branding is fetched live from the backend (`fetchPublicConfig` in `src/api/businesses.ts`) for the target business slug; there is no demo/mock-data mode. Offline support covers cached recent jobs/details and queued job edits, scoped to tenant and user, with visible pending/error state.
 - Use shared theme tokens (`@mtp/shared-ts`) for colors, spacing, and typography.
 - The old React Navigation navigators and `App.tsx` entry point were removed; the app now boots from `expo-router/entry` via `app/_layout.tsx`.
 - **No Expo Go.** Development uses a dev-client build (`expo-dev-client` is a

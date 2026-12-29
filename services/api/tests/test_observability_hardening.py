@@ -54,6 +54,7 @@ from app.models import (
     Customer,
     Invoice,
     QuoteRequest,
+    Subscription,
     Tenant,
 )
 from app.quote_automation import start_ai_triage
@@ -257,6 +258,8 @@ async def test_intake_chat_customer_token_records_customer_actor(
     """Wired call site: the intake chat driven by a CUSTOMER token builds its
     telemetry context with actor_type=customer (and no entry channel)."""
     tenant, customer, quote_request = await _make_lead_for_actor_tests(db)
+    db.add(Subscription(tenant_id=tenant.id, plan_key="pro", status="active"))
+    await db.commit()
     captured: dict[str, Any] = {}
     token = create_access_token(
         user_id=customer.id,
@@ -440,8 +443,10 @@ async def test_fair_use_alert_refires_after_month_rollover(
     """Dedupe is per (org, month): silent on repeat within a month, refires
     when the same org crosses the threshold again next month."""
     monkeypatch.setattr(scheduler, "AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
+    monkeypatch.setattr("app.config.AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
     sent = _capture_alerts(monkeypatch)
     tenant_id = uuid4()
+    db.add(Tenant(id=tenant_id, slug=f"fair-rollover-{tenant_id.hex[:8]}", name="Fair Rollover"))
     for _ in range(3):
         db.add(_event(tenant_id=tenant_id, created_at=datetime(2026, 9, 10, 9, 0)))
     await db.flush()

@@ -134,6 +134,10 @@ export default function JobDetailRoute() {
       busy={start.isPending || complete.isPending}
       onSubmitInvoice={handleSubmitInvoice}
       onCreateInvoiceAi={handleCreateInvoiceAi}
+      onCreateCertificate={() =>
+        router.push({ pathname: "/(trade)/certificate/new", params: { jobId: raw.id } })
+      }
+      onManageCosts={() => router.push(`/(trade)/job-costing/${raw.id}`)}
       existingInvoiceId={existingInvoiceId}
       vatRate={sourceQuote?.vatRate}
       onViewInvoice={

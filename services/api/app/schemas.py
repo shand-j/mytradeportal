@@ -57,6 +57,8 @@ class TenantCreate(BaseModel):
     # Public contact email (portal "Email us" chip, quote/invoice Reply-To).
     # Defaults to the admin's work email when not given explicitly.
     email: EmailStr | None = None
+    # Selected launch tier; older native clients omit it and retain Sole Trader.
+    plan_key: str = "sole_trader"
 
     # Optional atomic bootstrap of the tenant's first admin user. All three
     # fields must be provided together; when omitted only the tenant is
@@ -1261,6 +1263,55 @@ class PaymentRead(BaseModel):
     provider_checkout_id: str | None
     paid_at: datetime | None
     created_at: datetime
+    # Payment-margin fields (null for manual/historical payments).
+    application_fee_amount_pence: int | None = None
+    margin_schedule_version: str | None = None
+    margin_tier_rate_percent: Decimal | None = None
+    margin_tier_fixed_pence: int | None = None
+    refunded_amount: Decimal | None = None
+    stripe_cost_amount_pence: int | None = None
+    margin_amount_pence: int | None = None
+
+
+class TradifyComparisonRead(BaseModel):
+    """Total-cost comparison vs Tradify Pro-style per-user + card pricing."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    our_subscription_pence: int
+    our_card_fees_pence: int
+    our_total_cost_pence: int
+    tradify_subscription_pence: int
+    tradify_card_fees_pence: int
+    tradify_total_cost_pence: int
+    monthly_saving_pence: int
+    tradify_user_count: int
+    tradify_rate_percent: Decimal
+
+
+class PaymentMarginReportRead(BaseModel):
+    """Staff reporting snapshot of the tenant's payment-margin position."""
+
+    schedule_version: str
+    enabled: bool
+    live_enabled: bool
+    volume_gbp: Decimal
+    tier_index: int
+    tier_label: str
+    tier_rate_percent: Decimal
+    tier_fixed_pence: int
+    next_threshold_gbp: Decimal | None
+    next_tier_rate_percent: Decimal | None
+    volume_to_next_threshold_gbp: Decimal
+    progress_percent: Decimal
+    effective_rate_percent: Decimal
+    total_fees_pence: int
+    total_reversed_fees_pence: int
+    net_fees_pence: int
+    total_stripe_cost_pence: int
+    total_margin_pence: int
+    negative_margin_alert: bool
+    tradify: TradifyComparisonRead
 
 
 # ---------------------------------------------------------------------------
@@ -1280,6 +1331,9 @@ class AccountingProviderRead(BaseModel):
     last_sync_at: datetime | None
     last_sync_status: str | None
     last_sync_error: str | None
+    payment_account_id: str | None = None
+    payment_account_code: str | None = None
+    payment_account_name: str | None = None
 
 
 class AccountingAuthorizeRead(BaseModel):
@@ -1303,8 +1357,129 @@ class AccountingMappingRead(BaseModel):
     provider: str
     local_id: UUID
     provider_id: str | None
+    sync_status: str = "synced"
+    sync_error: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class AccountingConflictResolve(BaseModel):
+    direction: Literal["local", "remote"]
+
+
+class AccountingPaymentAccountRead(BaseModel):
+    id: str
+    code: str | None
+    name: str
+    currency_code: str | None = None
+
+
+class AccountingPaymentAccountUpdate(BaseModel):
+    account_id: str
+    account_code: str | None = None
+
+
+class SupplierInvoiceLineCreate(BaseModel):
+    description: str = Field(min_length=1, max_length=4000)
+    category: Literal["materials", "labour", "plant", "waste", "other"] = "materials"
+    quantity: Decimal = Field(default=Decimal("1"), gt=0)
+    unit_cost: Decimal = Field(ge=0)
+
+    @field_validator("description")
+    @classmethod
+    def _normalise_description(cls, value: str) -> str:
+        return _strip_non_empty(value, field="description")
+
+    @field_validator("quantity", "unit_cost", mode="after")
+    @classmethod
+    def _finite_cost_numbers(cls, value: Decimal) -> Decimal:
+        finite = _finite_decimal(value, field="supplier line numeric value")
+        assert finite is not None
+        return finite
+
+
+class SupplierInvoiceLineRead(SupplierInvoiceLineCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    total: Decimal
+
+
+class SupplierInvoiceCreate(BaseModel):
+    supplier_name: str = Field(min_length=1, max_length=255)
+    invoice_number: str = Field(min_length=1, max_length=100)
+    issue_date: date = Field(default_factory=date.today)
+    due_date: date | None = None
+    status: Literal["draft", "authorised", "paid"] = "authorised"
+    currency_code: str = Field(default="GBP", pattern="^[A-Z]{3}$")
+    vat_rate: Decimal = Field(default=Decimal("0.20"), ge=0, le=1)
+    notes: str | None = None
+    lines: list[SupplierInvoiceLineCreate] = Field(min_length=1)
+
+    @field_validator("supplier_name", "invoice_number")
+    @classmethod
+    def _normalise_required(cls, value: str) -> str:
+        return _strip_non_empty(value, field="supplier invoice field")
+
+    @field_validator("vat_rate", mode="after")
+    @classmethod
+    def _finite_vat(cls, value: Decimal) -> Decimal:
+        finite = _finite_decimal(value, field="vat_rate")
+        assert finite is not None
+        return finite
+
+
+class SupplierInvoiceUpdate(BaseModel):
+    job_id: UUID | None = None
+    status: Literal["draft", "authorised", "paid", "voided"] | None = None
+    notes: str | None = None
+
+
+class SupplierInvoiceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    job_id: UUID | None
+    supplier_name: str
+    invoice_number: str
+    issue_date: date
+    due_date: date | None
+    status: str
+    currency_code: str
+    subtotal: Decimal
+    vat_rate: Decimal
+    vat_amount: Decimal
+    total: Decimal
+    source: str
+    notes: str | None
+    lines: list[SupplierInvoiceLineRead]
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobMarginRead(BaseModel):
+    job_id: UUID
+    job_title: str
+    job_status: str
+    currency_code: str = "GBP"
+    quoted_revenue: Decimal
+    invoiced_revenue: Decimal
+    margin_revenue: Decimal
+    revenue_basis: Literal["invoiced", "quoted", "none"]
+    supplier_cost: Decimal
+    margin_amount: Decimal
+    margin_percent: Decimal | None
+    projected_margin: Decimal | None
+    supplier_invoice_count: int
+    cost_by_category: dict[str, Decimal]
+
+
+class JobMarginReportRead(BaseModel):
+    jobs: list[JobMarginRead]
+    total_invoiced_revenue: Decimal
+    total_supplier_cost: Decimal
+    total_margin: Decimal
+    margin_percent: Decimal | None
 
 
 class PaddleCheckoutCreate(BaseModel):
@@ -2347,3 +2522,81 @@ class OnboardingStatusRead(BaseModel):
     onboarding_progress: dict[str, Any]
     launch_enabled: bool = False
     pending_steps: list[str] = Field(default_factory=list)
+
+
+class CertificateObservation(BaseModel):
+    code: Literal["C1", "C2", "C3", "FI"]
+    description: str = ""
+    circuit_reference: str = ""
+    location: str = ""
+    remedial_action: str = ""
+
+
+class CertificateCircuitResult(BaseModel):
+    circuit_reference: str = ""
+    description: str = ""
+    protective_device: str = ""
+    rating_amps: str = ""
+    zs_ohms: str = ""
+    insulation_resistance_megohms: str = ""
+    polarity_verified: bool | None = None
+    rcd_trip_ms: str = ""
+    notes: str = ""
+
+
+class CertificatePayload(BaseModel):
+    client_name: str = ""
+    client_address: str = ""
+    installation_address: str = ""
+    inspection_date: date | None = None
+    inspector_name: str = ""
+    qualification_reference: str = ""
+    extent: str = ""
+    limitations: str = ""
+    overall_assessment: Literal["satisfactory", "unsatisfactory", "needs_review"] = "needs_review"
+    next_inspection_date: date | None = None
+    supply_details: str = ""
+    observations: list[CertificateObservation] = Field(default_factory=list)
+    circuits: list[CertificateCircuitResult] = Field(default_factory=list)
+    notes: str = ""
+
+
+class CertificateDraftCreate(BaseModel):
+    job_id: UUID
+    transcript: str = Field(min_length=5, max_length=12000)
+    media_asset_id: UUID | None = None
+
+
+class CertificateUpdate(BaseModel):
+    payload: CertificatePayload
+
+
+class CertificateIssueRequest(BaseModel):
+    signer_name: str = Field(min_length=2, max_length=255)
+    attestation: Literal[
+        "I have verified this report against the inspection, test results and current BS 7671 requirements."
+    ]
+
+
+class CertificateRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    tenant_id: UUID
+    job_id: UUID
+    contact_id: UUID
+    source_media_id: UUID | None
+    remedial_quote_id: UUID | None
+    remedial_quote_error: str | None
+    certificate_number: str | None
+    standard: str
+    status: str
+    payload: CertificatePayload
+    ai_metadata: dict[str, Any]
+    generation_error: str | None
+    issued_by_id: UUID | None
+    issued_by_name: str | None
+    issued_at: datetime | None
+    signature_attestation: str | None
+    created_at: datetime
+    updated_at: datetime

@@ -198,12 +198,24 @@ export default defineRailway(() => {
       // now fails loudly instead of wiping the index.
       EMBEDDING_MODEL: "text-embedding-3-large",
       EMBEDDING_DIMENSIONS: "3072",
-      // LiteLLM provider override. Set LLM_API_BASE + LLM_API_KEY to a Kimi /
-      // Moonshot key and LLM_MODEL to "openai/kimi-k2.6" for the cheaper,
-      // more reliable UK quote model. Leave blank to fall back to OpenAI.
-      LLM_MODEL: "openai/kimi-k2.6",
+      // Current Moonshot K3 migration: K3.1 Pro for flagship generation,
+      // K3.2 Flash for high-volume chat/extraction/refinement. K2 is retired
+      // from new accounts and planned for full retirement in December 2026.
+      LLM_MODEL: "openai/kimi-k3.1-pro",
+      LLM_FOLLOWUP_MODEL: "openai/kimi-k3.2-flash",
+      LLM_REFINE_MODEL: "openai/kimi-k3.2-flash",
+      INTAKE_TRIAGE_MODEL: "openai/kimi-k3.2-flash",
+      LLM_REASONING_EFFORT: "high",
+      LLM_CHAT_REASONING_EFFORT: "low",
+      LLM_EXTRACTION_REASONING_EFFORT: "low",
+      LLM_VISION_REASONING_EFFORT: "high",
       LLM_API_BASE: preserve(),
       LLM_API_KEY: preserve(),
+      // Customer photos require a separate explicitly confirmed UK/EEA route.
+      // Empty disables vision calls; text redaction still applies to every call.
+      LLM_VISION_API_BASE: preserve(),
+      LLM_VISION_API_KEY: preserve(),
+      LLM_VISION_PROCESSING_REGION: preserve(),
       // Vision model for the photo-captioning step (AI quote image evidence,
       // #198). Empty = fall back to LLM_MODEL; must be a vision-capable model
       // or photo captioning silently skips (fail-open by design).
@@ -316,6 +328,18 @@ export default defineRailway(() => {
       STRIPE_WEBHOOK_SECRET: preserve(),
       STRIPE_CONNECT_WEBHOOK_SECRET: preserve(),
       STRIPE_CONNECT_CLIENT_ID: preserve(),
+      // Xero two-way accounting + wholesaler bills (#24). OAuth/webhook/token
+      // secrets stay in Railway; the payment account is chosen per tenant.
+      XERO_CLIENT_ID: preserve(),
+      XERO_CLIENT_SECRET: preserve(),
+      XERO_WEBHOOK_KEY: preserve(),
+      XERO_REDIRECT_URI: "https://api.mytradeportal.co.uk/accounting/xero/callback",
+      ACCOUNTING_TOKEN_ENCRYPTION_KEY: preserve(),
+      ACCOUNTING_SYNC_ENABLED: "true",
+      ACCOUNTING_SYNC_TICK_SECONDS: "300",
+      QUICKBOOKS_CLIENT_ID: preserve(),
+      QUICKBOOKS_CLIENT_SECRET: preserve(),
+      QUICKBOOKS_REDIRECT_URI: "https://api.mytradeportal.co.uk/accounting/quickbooks/callback",
       // Publishable key (pk_live_...) served to clients that init Stripe.js /
       // Stripe mobile SDKs — public by design. Lives in the dashboard.
       STRIPE_PUBLISHABLE_KEY: preserve(),

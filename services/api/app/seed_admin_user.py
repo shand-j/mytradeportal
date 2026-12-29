@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import engine
 from app.models import Base, Subscription, Tenant, User
-from app.plans import DEFAULT_PLAN_KEY, TRIAL_DAYS
+from app.plans import DEFAULT_PLAN_KEY, TRIAL_DAYS, get_plan
 from app.rls import bypass_rls_in_session
 from app.security import get_password_hash
 from app.utils.tenant_code import generate_unique_tenant_code
@@ -51,6 +51,7 @@ async def seed() -> None:
     admin_email = _require_env("SEED_ADMIN_EMAIL")
     admin_password = _require_env("SEED_ADMIN_PASSWORD")
     admin_name = _require_env("SEED_ADMIN_NAME")
+    plan_key = get_plan(os.environ.get("SEED_PLAN_KEY", DEFAULT_PLAN_KEY)).key
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -81,7 +82,7 @@ async def seed() -> None:
             session.add(
                 Subscription(
                     tenant_id=tenant.id,
-                    plan_key=DEFAULT_PLAN_KEY,
+                    plan_key=plan_key,
                     status="trialing",
                     trial_ends_at=datetime.utcnow() + timedelta(days=TRIAL_DAYS),
                     provider_payload={"source": "signup_trial"},

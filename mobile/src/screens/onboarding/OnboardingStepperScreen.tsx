@@ -31,6 +31,8 @@ type WizardStepProps = {
   data?: Record<string, unknown>;
   onNext: (data?: Record<string, unknown>) => void;
   isFinalizing?: boolean;
+  /** Plan step only: registration has already persisted the selected tier. */
+  selectionLocked?: boolean;
   /** Account step only: set when the final registration attempt hit a
    * duplicate-email 409, so the conflict is shown inline under the field. */
   emailTaken?: boolean;
@@ -45,12 +47,12 @@ const STEPS: { key: string; label: string; component: ComponentType<WizardStepPr
   { key: "compliance", label: "Compliance", component: ComplianceStep },
   { key: "services", label: "Services", component: ServicesStep },
   { key: "branding", label: "Branding", component: BrandingStep },
+  { key: "plan", label: "Plan", component: PlanPaymentStep },
   { key: "review", label: "Review", component: ReviewLaunchStep },
   // Post-registration steps: the tenant exists from the review step, so bank
   // details (always) and the card-payments gate save straight to it (#188/189).
   { key: "bank_details", label: "Bank details", component: BankDetailsStep },
   { key: "card_payments", label: "Card payments", component: CardPaymentsStep },
-  { key: "plan", label: "Plan", component: PlanPaymentStep },
 ];
 
 /** Map the collected wizard data into the shape the backend needs to provision. */
@@ -61,11 +63,14 @@ function buildRegisterInput(data: Record<string, unknown>): RegisterBusinessInpu
   const services = (data.services ?? {}) as Record<string, unknown>;
   const branding = (data.branding ?? {}) as Record<string, unknown>;
   const address = (data.address ?? {}) as Record<string, unknown>;
+  const plan = (data.plan ?? {}) as Record<string, unknown>;
 
   const email = account.email as string | undefined;
   const password = account.password as string | undefined;
   const fullName = account.fullName as string | undefined;
+  const planKey = plan.planKey;
   if (!email || !password || !fullName) return null;
+  if (planKey !== "sole_trader" && planKey !== "pro" && planKey !== "team") return null;
 
   return {
     fullName,
@@ -74,6 +79,7 @@ function buildRegisterInput(data: Record<string, unknown>): RegisterBusinessInpu
     phone: account.phone as string | undefined,
     role: account.role as string | undefined,
     termsAccepted: account.termsAccepted === true,
+    planKey,
     tradingName: (identity.tradingName as string | undefined) ?? "My Electrical Business",
     address: (address.address as string | undefined) ?? undefined,
     postcode: (address.postcode as string | undefined) ?? undefined,
@@ -102,8 +108,8 @@ export function OnboardingStepperScreen() {
   // Set when the review-step registration 409'd on a duplicate email: the
   // wizard jumps back to the account step, which shows the conflict inline.
   const [emailConflict, setEmailConflict] = useState(false);
-  // The tenant is registered when leaving the review step. The plan step only
-  // presents options; StoreKit purchases start after onboarding is complete.
+  // The tenant is registered when leaving the review step. The selected plan is
+  // already persisted; StoreKit purchases start after onboarding is complete.
   const [registered, setRegistered] = useState(isResume);
   const [draftHydrated, setDraftHydrated] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
@@ -259,9 +265,9 @@ export function OnboardingStepperScreen() {
       completeOnboarding();
       // Keep the disabled CTA visible for one tap cadence so a double-tap
       // cannot fall through onto the newly mounted dashboard tabs.
-      const destination = stepData?.showSubscriptionOptions === true
-        ? "/paywall"
-        : "/(trade)/dashboard";
+      const planData = (merged.plan ?? {}) as Record<string, unknown>;
+      const destination =
+        planData.showSubscriptionOptions === true ? "/paywall" : "/(trade)/dashboard";
       finalizeNavigationTimeoutRef.current = setTimeout(() => {
         router.replace(destination);
       }, 300);
@@ -347,6 +353,7 @@ export function OnboardingStepperScreen() {
               }
               emailTaken={emailConflict}
               isFinalizing={isFinalizing && isLast}
+              selectionLocked={registered && STEPS[stepIndex].key === "plan"}
               onNext={(stepData?: Record<string, unknown>) => {
                 void goNext(stepData);
               }}

@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "../lib/apiClient";
+import { api, ApiError, NetworkError } from "../lib/apiClient";
 import { trackAction } from "../lib/analytics";
+import {
+  cacheJobs,
+  cacheJobDetail,
+  readCachedJobs,
+  readCachedJobDetail,
+  useOfflineStore,
+} from "../stores/offlineStore";
+import { useNetworkStore } from "../stores/networkStore";
 import { parseServerDate, toLocalIsoDate } from "../lib/datetime";
 import { ApiContact } from "./quotes";
 import { Job, JobStatus } from "../types";
@@ -45,11 +53,29 @@ export type ApiJob = {
 
 export async function fetchJobs(assignedUserId?: string): Promise<ApiJob[]> {
   const query = assignedUserId ? `?assigned_user_id=${assignedUserId}` : "";
-  return api.get<ApiJob[]>(`/jobs${query}`);
+  try {
+    const jobs = await api.get<ApiJob[]>(`/jobs${query}`);
+    await cacheJobs(jobs, assignedUserId);
+    return jobs;
+  } catch (error) {
+    if (!(error instanceof NetworkError)) throw error;
+    const cached = await readCachedJobs(assignedUserId);
+    if (cached) return cached.jobs;
+    throw error;
+  }
 }
 
 export async function fetchJob(id: string): Promise<ApiJob> {
-  return api.get<ApiJob>(`/jobs/${id}`);
+  try {
+    const job = await api.get<ApiJob>(`/jobs/${id}`);
+    await cacheJobDetail(job);
+    return job;
+  } catch (error) {
+    if (!(error instanceof NetworkError)) throw error;
+    const cached = await readCachedJobDetail(id);
+    if (cached) return cached;
+    throw error;
+  }
 }
 
 export type CreateJobInput = {
@@ -86,7 +112,14 @@ export type UpdateJobInput = {
 
 /** Update a job's schedule, notes or assignee (PATCH /jobs/{id}). */
 export async function updateJob(id: string, input: UpdateJobInput): Promise<ApiJob> {
-  return api.patch<ApiJob>(`/jobs/${id}`, input);
+  try {
+    const job = await api.patch<ApiJob>(`/jobs/${id}`, input);
+    await cacheJobDetail(job);
+    return job;
+  } catch (error) {
+    if (!(error instanceof NetworkError)) throw error;
+    return useOfflineStore.getState().queueJobEdit(id, input);
+  }
 }
 
 export type ConvertToJobSchedule = {
@@ -216,6 +249,7 @@ function mapJob(j: ApiJob): Job {
 /** Jobs list for the Calendar/Dashboard. Returns backend jobs mapped into the app's `Job` shape. */
 export function useJobsList(filter?: { assignedUserId?: string | null }) {
   const assignedUserId = filter?.assignedUserId ?? undefined;
+  const isOnline = useNetworkStore((state) => state.isOnline);
   const query = useQuery({
     queryKey: ["jobs", assignedUserId ?? "all"],
     queryFn: () => fetchJobs(assignedUserId),
@@ -223,7 +257,7 @@ export function useJobsList(filter?: { assignedUserId?: string | null }) {
 
   return {
     jobs: (query.data ?? []).map(mapJob),
-    isConnected: query.isSuccess,
+    isConnected: query.isSuccess && isOnline,
     isLoading: query.isLoading,
   };
 }
@@ -233,6 +267,7 @@ export function useJobsList(filter?: { assignedUserId?: string | null }) {
  * raw `ApiJob` (for the contact id needed when creating an invoice from the job).
  */
 export function useJobDetail(id: string | undefined) {
+  const isOnline = useNetworkStore((state) => state.isOnline);
   const query = useQuery({
     queryKey: ["job", id],
     queryFn: () => fetchJob(id as string),
@@ -242,7 +277,7 @@ export function useJobDetail(id: string | undefined) {
   return {
     job: query.data ? mapJob(query.data) : undefined,
     raw: query.data,
-    isConnected: query.isSuccess,
+    isConnected: query.isSuccess && isOnline,
     isLoading: !!id && query.isLoading,
   };
 }
@@ -279,6 +314,9 @@ export function useUpdateJob(id: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateJobInput) => updateJob(id as string, input),
+    // Offline edits must reach the local queue; TanStack's default online
+    // mutation mode would pause before the function runs.
+    networkMode: "always",
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["jobs"] });
       qc.invalidateQueries({ queryKey: ["job", id] });

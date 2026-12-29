@@ -37,7 +37,7 @@ from app.models import (
     User,
     UserInviteToken,
 )
-from app.plans import DEFAULT_PLAN_KEY, TRIAL_DAYS, get_plan
+from app.plans import TRIAL_DAYS, get_plan
 from app.rls import bypass_rls_for_transaction, set_tenant_in_session
 from app.schemas import (
     EmailAvailabilityRead,
@@ -143,6 +143,12 @@ async def create_tenant(
     so a fresh tenant is immediately able to log in.
     """
     _require_setup_token(x_setup_token)
+    try:
+        plan = get_plan(data.plan_key)
+    except KeyError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown plan"
+        ) from None
     slug, slug_error = _normalise_slug(data.slug)
     if slug_error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=slug_error)
@@ -191,16 +197,16 @@ async def create_tenant(
     db.add(tenant)
     await db.flush()
 
-    # No-card trial: every new tenant starts on a full-feature trial with no
-    # Paddle interaction. When the tenant later completes Paddle checkout,
-    # ``_get_or_create_subscription`` (checkout) and ``_upsert_subscription``
-    # (webhook) both key on tenant_id and update THIS row in place — plan_key
-    # is corrected to the chosen plan at checkout time. ``subscriptions`` is
+    # No-card trial: every new tenant starts on its selected tier with no
+    # Paddle interaction. The selected tier is stored immediately. When the
+    # tenant later completes Paddle checkout, ``_get_or_create_subscription``
+    # (checkout) and ``_upsert_subscription`` (webhook) both key on tenant_id
+    # and update THIS row in place. ``subscriptions`` is
     # not RLS-scoped, so no tenant declaration is needed for this insert.
     db.add(
         Subscription(
             tenant_id=tenant.id,
-            plan_key=DEFAULT_PLAN_KEY,
+            plan_key=plan.key,
             status="trialing",
             trial_ends_at=datetime.utcnow() + timedelta(days=TRIAL_DAYS),
             provider_payload={"source": "signup_trial"},
@@ -229,7 +235,6 @@ async def create_tenant(
 
     if data.terms_accepted:
         assert admin_user is not None
-        plan = get_plan(DEFAULT_PLAN_KEY)
         await record_legal_acceptance(
             db,
             tenant=tenant,

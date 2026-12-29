@@ -33,6 +33,7 @@ from app.models import (
     Invoice,
     Notification,
     Payment,
+    PaymentRefund,
     ProcessedWebhook,
     Quote,
     StripeAccount,
@@ -633,8 +634,8 @@ async def test_out_of_order_refund_then_succeeded_keeps_invoice_refunded(
 ) -> None:
     """Stripe delivers at-least-once with no ordering guarantee. If the
     ``charge.refunded`` event lands before ``payment_intent.succeeded``, the
-    refund must win: the late succeeded event must not resurrect the invoice
-    to paid or re-fire side effects."""
+    refund must win: the invoice stays refunded, but the late payment is still
+    recorded and linked so fee/volume reconciliation is not lost."""
     ids = await _seed_invoice(paid=False, intent_id="pi_wh_ooo")
     refund_id = f"evt_{uuid4().hex}"
     succeeded_id = f"evt_{uuid4().hex}"
@@ -659,7 +660,24 @@ async def test_out_of_order_refund_then_succeeded_keeps_invoice_refunded(
         invoice = await _get_invoice(ids["invoice_id"])
         assert invoice.status == "refunded"
         assert invoice.paid_at is None
-        assert await _payment_count(ids["invoice_id"]) == 0
+        # A Payment is recorded after the refund so reconciliation is complete;
+        # it carries zero net volume because the funds were already returned.
+        assert await _payment_count(ids["invoice_id"]) == 1
+        async with AsyncSession(engine) as session:
+            await bypass_rls_in_session(session)
+            payment = await session.scalar(
+                select(Payment).where(Payment.invoice_id == ids["invoice_id"])
+            )
+            assert payment is not None
+            assert payment.net_volume == Decimal("0.00")
+            refund = await session.scalar(
+                select(PaymentRefund).where(
+                    PaymentRefund.provider_refund_id == "re_wh_1",
+                    PaymentRefund.tenant_id == ids["tenant_id"],
+                )
+            )
+            assert refund is not None
+            assert refund.payment_id == payment.id
         assert await _staff_notification_count(ids["tenant_id"], "invoice_paid") == 0
         assert await _outcome_count(ids["quote_id"]) == 0
     finally:

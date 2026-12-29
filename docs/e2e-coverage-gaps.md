@@ -215,8 +215,11 @@ triage closure).
 
 - Live-card payment (`@manual` go-live gate), real Connect KYC, Apple Pay.
 - Push/badge on physical device (Appium suite exists separately for that).
-- `@gap` parked items (PWA install, widget, certificates, deposits, Xero) —
+- `@gap` parked items (PWA install, widget, certificates, deposits) —
   explicitly excluded per `parked-gaps.feature`.
+- Live Xero OAuth/webhook/provider reconciliation uses a synthetic organisation
+  under #24; deterministic API doubles and the mobile real-API margin journey
+  run without live Xero calls.
 - Real-LLM quality tests stay minimal in CI (cost): G7 trial-extension is the
   only new LLM-dependent test; everything else is API/UI-assertable.
 

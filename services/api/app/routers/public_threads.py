@@ -34,7 +34,8 @@ from app.database import get_db
 from app.dependencies import _extract_token
 from app.guest_auth import verify_guest_token
 from app.limiter import limiter
-from app.models import Communication, QuoteRequest, Tenant
+from app.llm_privacy import direct_identifiers
+from app.models import Communication, Contact, QuoteRequest, Tenant
 from app.quote_automation import build_triage_description, requote_after_triage_close
 from app.rag import generate_followup
 from app.rag.errors import redact_provider_detail
@@ -199,6 +200,12 @@ async def post_guest_message(
 
     ai_turn_count = sum(1 for comm in prior_records if comm.sender_role == "ai")
     description = build_triage_description(quote_request)
+    contact = (
+        await db.get(Contact, quote_request.contact_id)
+        if quote_request.contact_id is not None
+        else None
+    )
+    privacy_identifiers = direct_identifiers(quote_request.structured_data, contact, tenant)
 
     result: dict[str, Any] | None = None
     try:
@@ -207,6 +214,7 @@ async def post_guest_message(
                 description,
                 prior_messages,
                 final_turn=ai_turn_count + 1 >= settings.max_followup_turns,
+                privacy_identifiers=privacy_identifiers,
                 telemetry=AiCallContext(
                     feature=FEATURE_TRIAGE_FOLLOWUP,
                     db=db,

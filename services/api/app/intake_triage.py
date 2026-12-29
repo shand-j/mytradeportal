@@ -43,13 +43,15 @@ from app.ai_telemetry import (
     record_ai_event,
 )
 from app.config import settings
-from app.models import QuoteRequest, Tenant
+from app.llm_privacy import direct_identifiers, redact_customer_text
+from app.models import Contact, QuoteRequest, Tenant
 from app.quote_automation import build_triage_description
 from app.rag.generation import (
     _extract_usage,
     _model_allows_custom_temperature,
     _parse_json_response,
 )
+from app.rag.response import reasoning_kwargs, response_content
 
 logger = structlog.get_logger("api.intake_triage")
 
@@ -145,6 +147,13 @@ async def run_intake_check(
         return IntakeCheckResult(status="unavailable")
 
     description = build_triage_description(quote_request)
+    contact = (
+        await db.get(Contact, quote_request.contact_id)
+        if quote_request.contact_id is not None
+        else None
+    )
+    identifiers = direct_identifiers(quote_request.structured_data, contact, tenant)
+    description = redact_customer_text(description, identifiers)
     completion_kwargs: dict[str, Any] = {
         "model": model,
         "messages": [
@@ -158,6 +167,7 @@ async def run_intake_check(
         # submission is waiting on.
         "num_retries": 0,
         "max_tokens": _MAX_OUTPUT_TOKENS,
+        **reasoning_kwargs(model, settings.llm_chat_reasoning_effort),
     }
     if _model_allows_custom_temperature(model):
         completion_kwargs["temperature"] = 0
@@ -169,6 +179,7 @@ async def run_intake_check(
             acompletion(**completion_kwargs),
             timeout=config.INTAKE_TRIAGE_TIMEOUT_SECONDS,
         )
+        content = response_content(response)
     except TimeoutError:
         logger.warning(
             "intake_triage_timeout",
@@ -192,7 +203,6 @@ async def run_intake_check(
     usage = _extract_usage(response)
     await _record(STATUS_SUCCESS, usage)
 
-    content = response.choices[0].message.content
     if not content:
         logger.warning("intake_triage_empty", model=model)
         return IntakeCheckResult(status="unavailable")

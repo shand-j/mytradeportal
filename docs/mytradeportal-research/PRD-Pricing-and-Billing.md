@@ -14,23 +14,23 @@
 - **AI included unmetered on every plan.** No credits, no allowances, no overage, no customer-visible counters. AI is expected, not metered.
 - **Tiers combine capability and seat limits.** Higher tiers unlock advanced features and more included users, with no per-seat charge.
 - **Fair-use policy protects the cost tail** — anti-abuse framing, generous threshold, human review before any restriction, invisible to normal users.
-- **No free tier with AI.** 14-day full-feature trial, no card; engagement-gated extension to 30 days.
+- **No free tier with AI.** 14-day trial with all features of the selected plan, no card; engagement-gated extension to 30 days.
 - **Billing via Paddle** (merchant of record). Three flat recurring subscriptions only — no metered prices, no seat quantities.
 
-## 2. Pricing Structure (launch prices, ex VAT)
+## 2. Pricing Structure (launch prices, no VAT charged)
 
 | Tier | Price (flat/business) | Capability differentiation |
 | --- | --- | --- |
 | **Sole Trader** | £39/month or £390/year; 1 user | Full portal + AI quote drafting, chase sequences (F2), online payments (F1), **Xero/QuickBooks sync (F5)**, data export, customer portal + intake-brief AI |
-| **Pro** | £59/month or £590/year; up to 5 users | + drawing/photo analysis, customer-facing AI chat assistant, optional line items, priority models |
-| **Team** | £119/month or £1,190/year; up to 15 users | + multi-user scheduling, roles & permissions, shared customer portal, team reporting |
-| **Trial** | — | 14 days full features, no card; +16 days after ≥3 sent AI-drafted quotes |
+| **Pro** | £59/month or £590/year; up to 5 users | + drawing/photo analysis, AI-assisted EICR drafting, customer-facing AI chat assistant, multi-user scheduling |
+| **Team** | £119/month or £1,190/year; up to 15 users | + roles & permissions, team reporting, priority support |
+| **Trial** | — | 14 days with all features of the selected plan, no card; 30 days total after ≥3 sent AI-drafted quotes |
 
 **Xero/QuickBooks sync is on every tier** — Tradify includes accounting sync on Lite, so gating it was a parity hole (corrected September 2026). Post-beta features (F11 EICR, F12 recurring jobs, F13 profit-per-job, F14 time tracking) are allocated by beta evidence; F12–F14 lean Team, F11 extends the Pro trade-moat.
 
-**Attack lines this packaging enables:** Tradify gates AI (SmartRead/SmartWrite) behind Plus at ~£46/user with a fair-usage throttle — ours is on every plan, unmetered; Tradify per-seat pricing costs a 5-person crew £170+/mo on Lite — our Team tier is £119 flat; Tradify gates reminders and progress invoicing above Lite — our chase and deposits are included at £39/£59.
+**Attack lines this packaging enables:** Tradify gates AI (SmartRead/SmartWrite) behind Plus at ~£46/user with a fair-usage throttle — ours is on every plan, unmetered; Tradify per-seat pricing costs a 5-person crew £170+/mo on Lite — our Team tier is £119 flat; Tradify gates reminders and progress invoicing above Lite — our chase sequences are included at £39/£59.
 
-Annual billing is ten times the monthly price. Prices are ex VAT. Live Paddle catalogue and checkout verification are tracked in #459.
+Annual billing is ten times the monthly price. No VAT is charged. Live Paddle catalogue and checkout verification are tracked in #459.
 
 ## 3. Requirements
 

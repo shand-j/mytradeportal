@@ -30,7 +30,10 @@ from app.ai_telemetry import (
     AiCallTracker,
 )
 from app.config import settings
+from app.llm_privacy import redact_customer_text
+from app.rag.errors import LLMProviderError
 from app.rag.generation import _extract_usage
+from app.rag.response import reasoning_kwargs, response_content
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -128,6 +131,7 @@ async def draft_reminder_message(
         total=total,
         status_line=status_line,
     )
+    prompt = redact_customer_text(prompt, [business_name, customer_name or ""])
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": prompt},
@@ -139,6 +143,7 @@ async def draft_reminder_message(
         "timeout": min(settings.llm_timeout_seconds, _REMINDER_DRAFT_TIMEOUT_SECONDS),
         "num_retries": 1,
         "max_tokens": _REMINDER_DRAFT_MAX_TOKENS,
+        **reasoning_kwargs(settings.llm_model, settings.llm_chat_reasoning_effort),
     }
     if settings.llm_temperature is not None and "kimi-k" not in settings.llm_model.lower():
         completion_kwargs["temperature"] = settings.llm_temperature
@@ -161,7 +166,8 @@ async def draft_reminder_message(
         async with tracker:
             response = await acompletion(**completion_kwargs)
             tracker.set_usage(_extract_usage(response))
-    except (APIError, httpx.HTTPError, ConnectionError, OSError) as exc:
+            content = response_content(response)
+    except (APIError, LLMProviderError, httpx.HTTPError, ConnectionError, OSError) as exc:
         logger.warning(
             "reminder_draft_llm_failed",
             model=settings.llm_model,
@@ -170,7 +176,6 @@ async def draft_reminder_message(
         )
         return None
 
-    content: str | None = response.choices[0].message.content
     if not content or not _passes_sanity_gate(content):
         logger.warning(
             "reminder_draft_rejected",
