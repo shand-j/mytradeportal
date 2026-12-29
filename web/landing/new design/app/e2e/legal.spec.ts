@@ -28,9 +28,16 @@ test("approved legal routes publish Terms, DPA, Privacy and the sub-processor re
   await expect(page.getByText(/Railway Corporation/).first()).toBeVisible();
   await expect(page.getByText(/at least 30 days' advance notice/)).toBeVisible();
 
+  await page.goto("/account-deletion");
+  await expect(page.getByRole("heading", { name: "Account deletion", exact: true })).toBeVisible();
+  await expect(page.getByText(/Settings → Account → Delete account/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "compliance@mytradeportal.co.uk" }).first()).toBeVisible();
+  await expect(page.getByText(/6 years/).first()).toBeVisible();
+
   await page.goto("/");
   await expect(page.locator("footer").getByRole("link", { name: "DPA", exact: true })).toHaveAttribute("href", "/dpa");
   await expect(page.locator("footer").getByRole("link", { name: "Sub-processors", exact: true })).toHaveAttribute("href", "/subprocessors");
+  await expect(page.locator("footer").getByRole("link", { name: "Account deletion", exact: true })).toHaveAttribute("href", "/account-deletion");
 });
 
 test("signup links to every legal document and the sub-processor register", async ({ page }) => {
@@ -49,6 +56,7 @@ test("tenant portal legal routes stay in portal mode", async ({ page }) => {
     ["/privacy", "Privacy Notice"],
     ["/dpa", "Data Processing Agreement"],
     ["/subprocessors", "Sub-processor Register"],
+    ["/account-deletion", "Account deletion"],
   ]) {
     await page.goto(`${path}?slug=${portalSlug}`);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();

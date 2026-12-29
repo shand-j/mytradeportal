@@ -194,6 +194,31 @@ instances = [
 ]
 
 
+def url_reachable(url: str) -> bool:
+    """Return True when the public URL serves a non-error response.
+
+    Used only for the landing service: Railway can expose multiple active
+    service domains during a PR-environment redeploy, and the oldest domain
+    may briefly 404 while a newer deployment domain is already serving.
+    """
+    for method in ("HEAD", "GET"):
+        req = urllib.request.Request(
+            url,
+            method=method,
+            headers={"User-Agent": "curl/8.0"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return 200 <= resp.status < 400
+        except urllib.error.HTTPError as exc:
+            if method == "HEAD" and exc.code == 405:
+                continue
+            return False
+        except urllib.error.URLError:
+            return False
+    return False
+
+
 def service_url(service: str) -> str | None:
     for inst in instances:
         if inst.get("serviceName") != service:
@@ -206,9 +231,18 @@ def service_url(service: str) -> str | None:
             and d["domain"].endswith(".up.railway.app")
             and d.get("syncStatus") in (None, "ACTIVE")
         ]
-        if active:
-            active.sort(key=lambda d: d.get("createdAt") or "")
-            return f"https://{active[0]['domain']}"
+        if not active:
+            continue
+        active.sort(key=lambda d: d.get("createdAt") or "")
+        if service == "landing":
+            # Prefer the oldest reachable domain; fall back to retrying if
+            # none are serving yet.
+            for d in active:
+                url = f"https://{d['domain']}"
+                if url_reachable(url):
+                    return url
+            return None
+        return f"https://{active[0]['domain']}"
     return None
 
 
