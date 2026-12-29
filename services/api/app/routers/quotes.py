@@ -61,6 +61,7 @@ from app.dispatch import enforce_assignment_guardrails
 from app.email import resolve_customer_magic_link, send_customer_email, tenant_reply_to
 from app.email_templates import quote_ready as quote_ready_template
 from app.limiter import limiter, tenant_key
+from app.llm_privacy import direct_identifiers
 from app.models import (
     BillOfQuantities,
     Communication,
@@ -743,6 +744,7 @@ async def refine_quote(
             retrieved, retrieval_status = await search_cost_items_with_status(
                 f"{quote.title} {data.instructions}"
             )
+            privacy_contact = await db.get(Contact, quote.contact_id)
             generated = await generate_quote_from_prompt(
                 job_description=description,
                 cost_items=retrieved,
@@ -752,6 +754,7 @@ async def refine_quote(
                 api_base=refine_api_base,
                 api_key=refine_api_key,
                 telemetry=telemetry,
+                privacy_identifiers=direct_identifiers(privacy_contact, tenant),
             )
     except TimeoutError as exc:
         raise HTTPException(
@@ -1535,6 +1538,11 @@ async def _generate_rag_quote(
     started = time.perf_counter()
     retrieved, retrieval_status = await search_cost_items_with_status(data.description)
     image_observations = await _caption_quote_request_media(db, tenant, quote_request, telemetry)
+    privacy_contact = (
+        await db.get(Contact, quote_request.contact_id)
+        if quote_request is not None and quote_request.contact_id is not None
+        else None
+    )
     generated = await generate_quote_from_prompt(
         job_description=data.description,
         cost_items=retrieved,
@@ -1543,6 +1551,11 @@ async def _generate_rag_quote(
         site_survey=data.site_survey,
         image_observations=image_observations,
         telemetry=telemetry,
+        privacy_identifiers=direct_identifiers(
+            quote_request.structured_data if quote_request is not None else None,
+            privacy_contact,
+            tenant,
+        ),
     )
     generation_seconds = round(time.perf_counter() - started, 2)
     completeness = _intake_completeness(
@@ -1913,6 +1926,7 @@ async def summarise_messages(
     try:
         description = await summarise_forwarded_messages(
             data.messages,
+            privacy_identifiers=direct_identifiers(current_user, tenant),
             telemetry=AiCallContext(
                 feature=FEATURE_INTAKE_SUMMARY,
                 db=db,

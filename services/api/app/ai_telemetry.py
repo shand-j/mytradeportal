@@ -452,6 +452,7 @@ class AiCallTracker:
         self.input_tokens: int | None = None
         self.output_tokens: int | None = None
         self.cached_input_tokens: int | None = None
+        self.reasoning_tokens: int | None = None
         self._started = 0.0
 
     def set_usage(self, usage: dict[str, Any] | None) -> None:
@@ -461,9 +462,11 @@ class AiCallTracker:
         prompt = usage.get("prompt_tokens")
         completion = usage.get("completion_tokens")
         cached = usage.get("cached_tokens")
+        reasoning = usage.get("reasoning_tokens")
         self.input_tokens = int(prompt) if prompt is not None else None
         self.output_tokens = int(completion) if completion is not None else None
         self.cached_input_tokens = int(cached) if cached is not None else None
+        self.reasoning_tokens = int(reasoning) if reasoning is not None else None
 
     async def __aenter__(self) -> AiCallTracker:
         self._started = time.perf_counter()
@@ -497,7 +500,14 @@ class AiCallTracker:
                 prompt_version=self.ctx.prompt_version or self.prompt_version,
                 quote_id=self.ctx.quote_id,
                 quote_request_id=self.ctx.quote_request_id,
-                raw_payload=self.ctx.extra_payload,
+                raw_payload={
+                    **self.ctx.extra_payload,
+                    **(
+                        {"reasoning_tokens": self.reasoning_tokens}
+                        if self.reasoning_tokens is not None
+                        else {}
+                    ),
+                },
                 prompt_text=self.prompt_text,
             )
         return False  # never suppress — the caller still sees the error

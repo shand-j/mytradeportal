@@ -15,9 +15,9 @@ const COPY = {
   intake:
     "AI processing: your description and photos are sent to a third-party AI provider to assess the request and prepare a draft. The electrician reviews the quote before sending it.",
   photos:
-    "Photos are shared with the electrician and may be sent to a third-party AI provider to identify visible job details. Avoid documents or personal information in photos.",
+    "Photos are shared with the electrician. Optional AI photo analysis runs only when an approved UK/EEA processing route is enabled. Avoid documents or personal information in photos.",
   certificate:
-    "AI processing: dictated results and selected photos are sent to a third-party AI provider to draft this report. AI cannot certify compliance. A competent electrician must verify every field, test result and observation before issue.",
+    "AI processing: dictated results and eligible selected photos may be used to draft this report. Photos require an approved UK/EEA processing route. AI cannot certify compliance. A competent electrician must verify every field, test result and observation before issue.",
 } as const;
 
 export function AiProcessingNotice({ context, testID }: AiProcessingNoticeProps) {

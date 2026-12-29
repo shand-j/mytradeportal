@@ -9,6 +9,8 @@ from litellm import acompletion
 
 from app.ai_telemetry import AiCallContext, AiCallTracker
 from app.config import settings
+from app.llm_privacy import redact_customer_text
+from app.rag.response import reasoning_kwargs, response_content
 from app.schemas import CertificatePayload
 
 logger = structlog.getLogger(__name__)
@@ -60,6 +62,7 @@ async def generate_certificate_draft(
     photo_observations: list[str],
     *,
     telemetry: AiCallContext | None = None,
+    privacy_identifiers: list[str] | tuple[str, ...] = (),
 ) -> tuple[CertificatePayload, dict[str, Any]]:
     """Generate a review-only report without filling missing technical evidence."""
     if settings.llm_provider_mode.strip().lower() in {"double", "staging_double", "deterministic"}:
@@ -75,6 +78,7 @@ async def generate_certificate_draft(
     content = f"Transcript:\n{transcript}\n\nPhoto observations:\n" + (
         "\n".join(f"- {item}" for item in photo_observations) or "None available"
     )
+    content = redact_customer_text(content, privacy_identifiers)
     tracker = AiCallTracker(
         telemetry,
         model=settings.llm_model,
@@ -95,12 +99,13 @@ async def generate_certificate_draft(
                 num_retries=settings.llm_max_retries,
                 response_format={"type": "json_object"},
                 max_tokens=6000,
+                **reasoning_kwargs(settings.llm_model, settings.llm_extraction_reasoning_effort),
             )
     except Exception as exc:
         logger.warning("certificate_generation_failed", error_type=type(exc).__name__)
         raise RuntimeError("Certificate AI is unavailable") from exc
 
-    raw = response.choices[0].message.content or ""
+    raw = response_content(response)
     try:
         parsed = json.loads(raw.strip().removeprefix("```json").removesuffix("```").strip())
         payload = CertificatePayload.model_validate(parsed)

@@ -57,10 +57,12 @@ forecasting. No UI path leads to any of these.
 |---|---|---|
 | `LLM_API_BASE` | `https://api.moonshot.ai/v1` | api |
 | `LLM_API_KEY` | prod Kimi key (from 1Password) | api |
-| `LLM_MODEL` | `openai/kimi-k2.6` | api |
+| `LLM_MODEL` | `openai/kimi-k3.1-pro` for flagship quote/certificate work; K2 is not a launch dependency | api |
 | `LLM_TEMPERATURE` | leave UNSET/empty for kimi-k* — they 400 on any custom temperature (the code now also omits it automatically for `kimi-k*` models) | api |
 | `LLM_TIMEOUT_SECONDS` | `180` — a full quote JSON from Kimi takes 60–120s; the 45s default times out mid-generation | api |
-| `LLM_FOLLOWUP_MODEL` / `LLM_REFINE_MODEL` | fast model id (e.g. `gpt-4o-mini`) for the triage chat and refine routes — without them both inherit the flagship and blow their latency budgets | api |
+| `LLM_FOLLOWUP_MODEL` / `LLM_REFINE_MODEL` / `INTAKE_TRIAGE_MODEL` | `openai/kimi-k3.2-flash` for chat, extraction and constrained refinement, with explicit low reasoning | api |
+| `LLM_REASONING_EFFORT` / `LLM_VISION_REASONING_EFFORT` | `high` for flagship/visual work; routine chat/extraction use `LLM_*_REASONING_EFFORT=low` | api |
+| `LLM_VISION_API_BASE` / `LLM_VISION_API_KEY` / `LLM_VISION_PROCESSING_REGION` | Separate non-Moonshot UK/EEA open-weight vision endpoint and `uk_eu`. Empty/unconfirmed blocks customer-photo AI calls | api |
 | `LLM_VISION_MODEL` | only if `LLM_MODEL` cannot take image input; powers photo captioning on AI quotes | api |
 | `EMBEDDING_MODEL` / `EMBEDDING_API_KEY` / `EMBEDDING_API_BASE` | OpenAI text-embedding-3-small key — enables catalogue grounding; without it quotes are guide-priced only (`retrieval_status: skipped_no_key`) | api |
 | `AUTH_SECRET_KEY` | generate: `openssl rand -hex 32` — **not** the dev default | api, admin |
@@ -86,6 +88,11 @@ Current AI provider gate: production's OpenAI credential expired on 28 December
 2026 and blocked both embeddings and public demo generation. Rotation and live
 verification are tracked in #532. Do not mark AI demo/quote acceptance complete
 until the replacement credential is applied and a synthetic generation succeeds.
+Customer-photo analysis is separately gated by #461: first-party Moonshot vision
+is blocked. Enable it only after a UK/EEA open-weight provider, its DPA/transfer
+terms, sub-processor notice and synthetic device evidence are approved. All K3
+routes must show explicit reasoning effort, and a synthetic long-JSON response
+must fail with `llm_response_truncated` rather than producing a partial quote.
 
 `settings.validate_production()` fails the API boot fast if dev secrets or
 wildcard CORS survive — if the API won't boot, check its logs first.

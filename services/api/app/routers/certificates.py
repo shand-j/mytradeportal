@@ -19,7 +19,9 @@ from app.certificate_pdf import generate_certificate_pdf
 from app.config import settings
 from app.database import get_db
 from app.dependencies import ActiveUserDep, AiAllowanceDep, TenantDep, require_tier_feature
+from app.llm_privacy import direct_identifiers
 from app.models import (
+    Contact,
     ElectricalCertificate,
     Job,
     MediaAsset,
@@ -260,10 +262,12 @@ async def draft_certificate(
             "review_required": True,
         },
     )
+    contact = await db.get(Contact, job.contact_id)
     try:
         payload, metadata = await generate_certificate_draft(
             data.transcript,
             photo_observations,
+            privacy_identifiers=direct_identifiers(contact, tenant),
             telemetry=AiCallContext(
                 feature="certificate_draft",
                 db=db,
