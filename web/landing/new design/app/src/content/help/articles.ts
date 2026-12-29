@@ -245,7 +245,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Card payments go into your own Stripe account and pay out to your bank automatically on Stripe’s normal schedule (typically a few working days). Stripe’s own processing and dispute fees are included in the fee shown; there is no separate Stripe bill. Use **Settings → Payments → Card-payment margin** to see your current tier, trailing volume and effective rate.',
+        text: 'Card payments use a Stripe Connect destination-charge setup: the money goes into your own Stripe connected account and pays out to your bank on Stripe’s normal schedule (typically a few working days). Stripe’s processing and dispute fees are debited from the platform balance first and are included in the fee shown before the customer pays; there is no separate Stripe bill. Use **Settings → Payments → Card-payment margin** to see your current tier, trailing volume and effective rate.',
       },
       {
         type: 'p',
