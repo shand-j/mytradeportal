@@ -83,8 +83,9 @@ export default function HelpArticle() {
               Still stuck?
             </p>
             <p className="mt-[var(--space-xs)] max-w-[46ch] text-[14.5px] leading-[1.6] text-[var(--muted)]">
-              Reply to any email we’ve sent you, or use the message thread in the
-              app - a real person reads it.
+              Reply to any email we’ve sent you, use the message thread in the
+              app, or email <a href="mailto:compliance@mytradeportal.co.uk" className="underline underline-offset-2">compliance@mytradeportal.co.uk</a>.
+              Support is available Monday–Saturday, 08:00–17:00 UK time.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-[var(--space-sm)]">

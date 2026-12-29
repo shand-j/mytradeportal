@@ -78,14 +78,14 @@ export const articles: HelpArticle[] = [
       {
         type: 'ul',
         items: [
-          '**Sole Trader:** £39/month or £390/year, with no VAT charged; 1 user.',
-          '**Pro:** £59/month or £590/year, with no VAT charged; up to 5 users.',
-          '**Team:** £119/month or £1,190/year, with no VAT charged; up to 15 users.',
+          '**Sole Trader:** £39/month or £390/year; 1 user.',
+          '**Pro:** £59/month or £590/year; up to 5 users.',
+          '**Team:** £119/month or £1,190/year; up to 15 users.',
         ],
       },
       {
         type: 'p',
-        text: 'No paid subscription starts automatically. When you are ready, choose a plan and complete Paddle web checkout or an explicit App Store purchase.',
+        text: 'Prices are per business and shown excluding VAT. My Trade Portal Limited is not VAT-registered, so no VAT is currently charged. No paid subscription starts automatically. When you are ready, choose a plan and complete Paddle web checkout or an explicit App Store purchase.',
       },
     ],
   },
@@ -202,6 +202,14 @@ export const articles: HelpArticle[] = [
         type: 'p',
         text: 'Want your jobs in Apple or Google Calendar? **Settings → Calendar subscription** adds a live feed, so booked jobs appear in your normal calendar app too.',
       },
+      {
+        type: 'h2',
+        text: 'Working offline',
+      },
+      {
+        type: 'p',
+        text: 'If you lose signal on site, recently viewed jobs and their details stay available, and edits you make queue on the device. When you reconnect, the app replays those edits in order and shows whether they synced. AI quotes, new payments, uploads and account changes still need a connection.',
+      },
     ],
   },
   {
@@ -229,15 +237,34 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'h2',
-        text: 'Where the card money goes',
+        text: 'Card-payment fees',
       },
       {
         type: 'p',
-        text: 'Card payments go into your own Stripe account and pay out to your bank automatically on Stripe’s normal schedule (typically a few working days). MyTradePortal charges a card processing rate by your monthly volume tier (under £5k: 2.2% + 20p; £5k-£15k: 2.0% + 20p; £15k-£40k: 1.8% + 20p; £40k+: 1.7% + 20p); the rate falls automatically as your volume grows. Premium and Amex cards carry a small pass-through delta over the standard rate. Stripe dispute fees are separate; check the current rates at stripe.com/pricing and in your Stripe account. Under our current Stripe destination-charge setup, Stripe processing/dispute fees are debited from the platform balance first, and refund/dispute amounts are recovered from the connected Stripe account where possible.',
+        text: 'When a customer pays by card, My Trade Portal takes a tiered invoice-payment fee based on your trailing 30 days of successful card volume. The fee falls as volume grows: 2.2% + 20p, 2.0% + 20p, 1.8% + 20p or 1.7% + 20p. The exact fee for the invoice is shown before the customer completes payment.',
+      },
+      {
+        type: 'p',
+        text: 'Card payments use a Stripe Connect destination-charge setup: the money goes into your own Stripe connected account and pays out to your bank on Stripe’s normal schedule (typically a few working days). Stripe’s processing and dispute fees are debited from the platform balance first and are included in the fee shown before the customer pays; there is no separate Stripe bill. Use **Settings → Payments → Card-payment margin** to see your current tier, trailing volume and effective rate.',
       },
       {
         type: 'p',
         text: 'When you connect Stripe, its secure setup opens inside the app — there’s no Safari detour. Stripe tells you if anything else is needed. Later, use **Settings → Payments → View payouts & Stripe activity** to sign in and see your balance, payouts and any Stripe actions in the in-app browser.',
+      },
+      {
+        type: 'h2',
+        text: 'What is not included',
+      },
+      {
+        type: 'ul',
+        items: [
+          '**Deposits and partial payments** — an invoice must be paid in full; split payments are not supported.',
+          '**Buy-now-pay-later** — coming soon for invoices of £1,000 or more (planned opt-in rates: Klarna 5.49% + 35p, Clearpay 6.50% + 30p), pending live provider and legal approval.',
+        ],
+      },
+      {
+        type: 'h2',
+        text: 'Chasing overdue invoices',
       },
       {
         type: 'p',
@@ -254,7 +281,7 @@ export const articles: HelpArticle[] = [
     blocks: [
       {
         type: 'p',
-        text: 'Go to **Settings → Team**, enter their name and email, pick a role and send the invite. They get an email with a link to set their password, then log in on their own phone.',
+        text: 'Go to **Settings → Team**, enter their name and email, and send the invite. On the Team plan you can also choose a role (engineer, office manager or admin) before inviting; Pro and Sole Trader plans add members as engineers. They get an email with a link to set their password, then log in on their own phone.',
       },
       { type: 'shot', label: 'Team settings with pending invite' },
       {
@@ -275,7 +302,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Everyone on your team shares the same customers, quotes and calendar — use the calendar’s **All / Me** filter to see who’s doing what.',
+        text: 'Everyone on your team shares the same customers, quotes and calendar — on multi-seat plans, use the calendar’s **All / Me** filter to see who’s doing what.',
       },
     ],
   },
@@ -329,7 +356,7 @@ export const articles: HelpArticle[] = [
         items: [
           '**Quote reminders** — a quote that goes quiet is nudged up to 3 times by email, then the app stops (nobody likes being hounded).',
           '**Invoice reminders** — overdue invoices are chased until they’re paid.',
-          '**Appointment reminders** — customers get an SMS before a booked visit; they can reply STOP to opt out of texts.',
+          '**Appointment reminders** — customers get an SMS before a booked visit when SMS delivery is configured; otherwise the reminder goes by email or push. They can reply STOP to opt out of texts.',
         ],
       },
       { type: 'shot', label: 'Follow-up settings screen' },
@@ -363,7 +390,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'No. Bank transfer works from day one with the details from onboarding. Card payments via Stripe are optional — turn them on any time from **Settings → Payments**. MyTradePortal charges card processing at your volume tier (2.2% + 20p under £5k/mo, falling to 1.7% + 20p at £40k+/mo); Stripe dispute fees are separate, so check stripe.com/pricing and your Stripe account for current rates.',
+        text: 'No. Bank transfer works from day one with the details from onboarding. Card payments via Stripe are optional — turn them on any time from **Settings → Payments**. My Trade Portal takes a tiered invoice-payment fee (2.2% + 20p down to 1.7% + 20p based on your trailing 30-day card volume). Stripe’s costs are included in the fee shown; there is no separate Stripe bill.',
       },
       {
         type: 'h2',
@@ -411,7 +438,39 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Your business’s data is yours — each business on My Trade Portal is walled off from every other at the database level. We never sell data, and AI quote drafting sends job descriptions, not your customer list.',
+        text: 'Your business’s data is yours — each business on My Trade Portal is walled off from every other at the database level. We never sell data. AI drafting sends only the job context needed for the draft (which can include contact details and any photos you attach); your full customer list is not sent as a list.',
+      },
+      {
+        type: 'h2',
+        text: 'Can the app write EICR certificates?',
+      },
+      {
+        type: 'p',
+        text: 'On Pro and Team plans you can draft an Amendment 4 EICR from inspection notes and a consumer-unit photo. The AI fills in a first draft; you then verify every measurement, observation and C1/C2 remedial action before signing it off. The certificate is only issued once a competent, qualified electrician has reviewed and attested it.',
+      },
+      {
+        type: 'h2',
+        text: 'Does it connect to Xero or other accounting software?',
+      },
+      {
+        type: 'p',
+        text: 'Xero two-way sync is available for contacts, sales invoices, payments and wholesaler bills. Connect under **Settings → Accounting**, choose the payment account, and the app keeps both sides matched. Itemised wholesaler invoices (entered manually or pulled from Xero) feed a live job-margin report. QuickBooks and Sage adapters are planned.',
+      },
+      {
+        type: 'h2',
+        text: 'Does the app work offline?',
+      },
+      {
+        type: 'p',
+        text: 'Recently viewed jobs and their details are cached, and job edits queue on the device when you lose signal. The app replays queued edits in order once you reconnect. AI quotes, card payments, uploads and account changes still need a connection.',
+      },
+      {
+        type: 'h2',
+        text: 'Who are you, and how do I contact support?',
+      },
+      {
+        type: 'p',
+        text: 'My Trade Portal Limited, company number 17146051, registered in England and Wales. For support or legal notices email compliance@mytradeportal.co.uk, or use the message thread in the app. Support hours are Monday to Saturday, 08:00–17:00 UK time.',
       },
     ],
   },
@@ -535,7 +594,7 @@ export const articles: HelpArticle[] = [
       { type: 'shot', label: 'Secure card payment page' },
       {
         type: 'p',
-        text: 'Payment is handled by **Stripe**, the same payment company used by millions of businesses. Your card details go straight to Stripe — your electrician never sees or stores them, and neither do we.',
+        text: 'Payment is handled by **Stripe**, the same payment company used by millions of businesses. Your card details go straight to Stripe — your electrician never sees or stores them, and neither do we. My Trade Portal’s card-processing fee is shown before you confirm payment; Stripe’s costs are included in that fee.',
       },
       {
         type: 'ul',
