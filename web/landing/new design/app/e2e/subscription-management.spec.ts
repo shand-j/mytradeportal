@@ -53,6 +53,7 @@ test('Paddle subscribers can change tier with immediate proration', async ({ pag
   await mockAccount(page, { onPlanChange: (payload) => { changePayload = payload } })
 
   await page.goto('/subscribe')
+  await page.getByRole('button', { name: 'Monthly', exact: true }).click()
   await page.getByRole('button', { name: 'Change to Team — £119' }).click()
 
   await expect(page.getByRole('status')).toContainText('Your Team plan is now active')

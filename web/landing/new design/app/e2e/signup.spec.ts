@@ -117,3 +117,12 @@ test('existing web account can sign in, retain its plan and sign out', async ({ 
   await page.getByRole('button', { name: 'Not you? Sign out' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in to subscribe' })).toBeVisible()
 })
+
+
+test('checkout defaults to annual and keeps monthly selectable', async ({ page }) => {
+  await page.goto('/subscribe')
+  await page.getByRole('button', { name: 'Create an account', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Yearly', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Monthly', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Monthly', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})

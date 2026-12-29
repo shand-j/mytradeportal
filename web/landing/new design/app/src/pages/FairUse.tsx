@@ -7,7 +7,7 @@ import { isPortalMode } from '../portal/host'
 export default function FairUse() {
   usePageMeta(
     'Fair-use policy | My Trade Portal',
-    'The quote generator is included on every My Trade Portal plan. Our fair-use policy exists only to stop abuse.',
+    'AI quotes, photo checks and customer chat are included on every My Trade Portal plan, with a plan-sized monthly review point.',
   )
 
   const portal = isPortalMode()
@@ -23,7 +23,7 @@ export default function FairUse() {
           </h1>
           <p className="mt-[var(--space-md)] text-[15px] leading-[1.75] text-[var(--muted)]">
             The short version: use the quote tools as much as your work needs.
-            Almost nobody will ever brush against this policy.
+            Busy firms and genuine high-volume months are expected.
           </p>
 
           <div className="mt-[var(--space-lg)] space-y-[var(--space-lg)] text-[14.5px] leading-[1.75]">
@@ -34,7 +34,8 @@ export default function FairUse() {
               <p className="mt-[var(--space-xs)]">
                 Sole Trader, Pro and Team all include the quote generator. There
                 are no credits to buy, nothing to top up and no charge per quote.
-                Quote, chat and check photos as much as the job needs.
+                Quote, chat and check photos as much as the job needs. One quote draft,
+                photo/drawing check, or customer chat exchange counts as one action.
               </p>
             </div>
 
@@ -43,10 +44,11 @@ export default function FairUse() {
                 Why is there a limit?
               </h2>
               <p className="mt-[var(--space-xs)]">
-                Each business gets a generous monthly allowance, around 500 uses
-                of the quote and customer tools. This only exists to stop abuse,
-                such as automatically copying our service or reselling access.
-                It is far above what even the busiest firm normally uses.
+                The monthly soft review point is 500 actions for Sole Trader and Pro,
+                and 1,500 for Team. These are not credits and there is no hard stop.
+                Routine busy firms are welcome; the review helps us keep capacity and
+                service quality reliable. Automated copying or reselling access is a
+                separate acceptable-use issue, not the normal reason for a review.
               </p>
             </div>
 
@@ -55,10 +57,10 @@ export default function FairUse() {
                 We&apos;ll always talk to you first
               </h2>
               <p className="mt-[var(--space-xs)]">
-                If your account ever goes past that allowance, we&apos;ll always
-                talk to you before limiting anything. A real person will review
-                your account first. If you just had a monster month, we&apos;ll
-                sort something out rather than switch you off.
+                If your account goes past the review point, we review the workload
+                and may use lower-cost model routing to keep the service sustainable.
+                We won&apos;t cut you off mid-job. If you just had a monster month,
+                contact us so we can plan capacity with you.
               </p>
             </div>
 

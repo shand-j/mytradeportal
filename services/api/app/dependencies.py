@@ -2,13 +2,14 @@
 
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 import structlog
 from fastapi import Depends, Header, HTTPException, Request, status
 from mtp_shared import get_settings
-from sqlalchemy import func, select
+from sqlalchemy import String, case, func, select
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -391,7 +392,37 @@ def require_tier_feature(feature: str) -> Callable[[Tenant, AsyncSession], Await
     return _enforce
 
 
-async def _fire_fair_use_alert_once(db: AsyncSession, tenant: Tenant, monthly_count: int) -> None:
+def ai_action_key() -> Any:
+    """One job attempt groups its image checks; chat and other calls stay atomic."""
+    event_id = sql_cast(AiCallEvent.id, String)
+    media_attempt = func.concat(
+        AiCallEvent.trace_id,
+        ":",
+        sql_cast(AiCallEvent.attempt_no, String),
+    )
+    return case(
+        (
+            AiCallEvent.feature == "media_observation",
+            func.coalesce(func.nullif(media_attempt, ":"), event_id),
+        ),
+        else_=event_id,
+    )
+
+
+async def monthly_fair_use_threshold(tenant: Tenant, db: AsyncSession) -> int:
+    """Team firms legitimately use more capacity; review later than small firms."""
+    plan = await _tenant_plan(tenant, db)
+    if plan.key == "team":
+        return app_config.AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM
+    return app_config.AI_FAIR_USE_MONTHLY_THRESHOLD
+
+
+async def _fire_fair_use_alert_once(
+    db: AsyncSession,
+    tenant: Tenant,
+    monthly_count: int,
+    threshold: int,
+) -> None:
     """Dispatch exactly one fair-use staff alert per org per month.
 
     Deduped by an ``ai_alert_state`` row inserted (in a savepoint, so a
@@ -420,7 +451,7 @@ async def _fire_fair_use_alert_once(db: AsyncSession, tenant: Tenant, monthly_co
         text=(
             f"Tenant {tenant.slug} ({tenant.id}) has made {monthly_count} AI calls this "
             f"month, crossing the fair-use threshold of "
-            f"{app_config.AI_FAIR_USE_MONTHLY_THRESHOLD}. The tenant has been switched to "
+            f"{threshold}. The tenant has been switched to "
             "the cheap model route for the rest of the month. No customer action needed."
         ),
     )
@@ -463,15 +494,17 @@ async def fair_use_guard(tenant: TenantDep, db: DbDep) -> None:
 
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         monthly_count = await db.scalar(
-            select(func.count(AiCallEvent.id)).where(
+            select(func.count(func.distinct(ai_action_key()))).where(
                 AiCallEvent.tenant_id == tenant.id,
                 AiCallEvent.created_at >= month_start,
+                AiCallEvent.feature.not_in(["outcome", "embedding"]),
             )
         )
-        if (monthly_count or 0) >= app_config.AI_FAIR_USE_MONTHLY_THRESHOLD:
+        threshold = await monthly_fair_use_threshold(tenant, db)
+        if (monthly_count or 0) >= threshold:
             if not tenant.settings.get("ai_cheap_route"):
                 tenant.settings = {**tenant.settings, "ai_cheap_route": True}
-            await _fire_fair_use_alert_once(db, tenant, monthly_count or 0)
+            await _fire_fair_use_alert_once(db, tenant, monthly_count or 0, threshold)
     except HTTPException:
         raise
     except Exception as exc:

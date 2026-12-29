@@ -74,6 +74,7 @@ from app.config import (
     ROLLUP_TICK_SECONDS,
 )
 from app.database import AsyncSessionLocal
+from app.dependencies import ai_action_key, monthly_fair_use_threshold
 from app.dunning import run_dunning_followups
 from app.email import resolve_customer_magic_link, send_customer_email, tenant_reply_to
 from app.email_templates import invoice_reminder as invoice_reminder_template
@@ -1230,24 +1231,30 @@ async def _check_fair_use_alerts(db: AsyncSession, day: date) -> list[str]:
     month_end = datetime(day.year + (day.month == 12), day.month % 12 + 1, 1)
     rows = (
         await db.execute(
-            select(AiCallEvent.tenant_id, func.count(AiCallEvent.id))
+            select(AiCallEvent.tenant_id, func.count(func.distinct(ai_action_key())))
             .where(
                 AiCallEvent.tenant_id.isnot(None),
-                AiCallEvent.feature != _OUTCOME_FEATURE,
+                AiCallEvent.feature.not_in([_OUTCOME_FEATURE, "embedding"]),
                 AiCallEvent.created_at >= month_start,
                 AiCallEvent.created_at < month_end,
             )
             .group_by(AiCallEvent.tenant_id)
-            .having(func.count(AiCallEvent.id) >= AI_FAIR_USE_MONTHLY_THRESHOLD)
+            .having(func.count(AiCallEvent.id) > 0)
         )
     ).all()
     period = f"{day.year:04d}-{day.month:02d}"
     fired: list[str] = []
     for tenant_id, action_count in rows:
+        tenant = await db.get(Tenant, tenant_id)
+        if tenant is None:
+            continue
+        threshold = await monthly_fair_use_threshold(tenant, db)
+        if action_count < threshold:
+            continue
         subject = f"AI fair-use threshold reached by tenant ({period})"
         body = (
             f"Tenant {tenant_id} has used {action_count} AI actions in {period}, "
-            f"reaching the fair-use threshold of {AI_FAIR_USE_MONTHLY_THRESHOLD}. "
+            f"reaching the plan's fair-use threshold of {threshold}. "
             "Internal ops alert — review the tenant's usage; nothing is customer-visible."
         )
         if await _fire_alert_once(db, period, f"fair_use:{tenant_id}", subject, body):

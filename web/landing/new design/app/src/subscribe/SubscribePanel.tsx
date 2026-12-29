@@ -118,7 +118,7 @@ export function SubscribePanel() {
   })
   const [session, setSession] = useState<TradeSession | null>(() => loadSession())
   const [interval, setInterval] = useState<Interval>(() =>
-    searchParams.get('interval') === 'year' ? 'year' : 'month',
+    searchParams.get('interval') === 'month' ? 'month' : 'year',
   )
   const [selectedPlan, setSelectedPlan] = useState<string | null>(initialPlanKey)
 

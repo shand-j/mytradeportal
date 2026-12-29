@@ -443,8 +443,10 @@ async def test_fair_use_alert_refires_after_month_rollover(
     """Dedupe is per (org, month): silent on repeat within a month, refires
     when the same org crosses the threshold again next month."""
     monkeypatch.setattr(scheduler, "AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
+    monkeypatch.setattr("app.config.AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
     sent = _capture_alerts(monkeypatch)
     tenant_id = uuid4()
+    db.add(Tenant(id=tenant_id, slug=f"fair-rollover-{tenant_id.hex[:8]}", name="Fair Rollover"))
     for _ in range(3):
         db.add(_event(tenant_id=tenant_id, created_at=datetime(2026, 9, 10, 9, 0)))
     await db.flush()

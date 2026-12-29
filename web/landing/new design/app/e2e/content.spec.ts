@@ -55,3 +55,22 @@ test('blog states scheduling and job tracking are available', async ({ page }) =
   await expect(page.getByText(/Scheduling and job tracking are available/i)).toBeVisible()
   await expect(page.getByText(/we (?:don’t|don't) yet do scheduling or job tracking/i)).toHaveCount(0)
 })
+
+
+test('fair use defines actions and gives Team a higher soft review point', async ({ page }) => {
+  await page.goto('/fair-use')
+  await expect(page.getByText(/One quote draft, photo\/drawing check, or customer chat exchange counts as one action/i)).toBeVisible()
+  await expect(page.getByText(/500 actions for Sole Trader and Pro/i)).toBeVisible()
+  await expect(page.getByText(/1,500 for Team/i)).toBeVisible()
+  await expect(page.getByText(/not credits.*no hard stop/i)).toBeVisible()
+  await expect(page.locator('main')).not.toContainText(/only exists to stop abuse|switch you off/i)
+})
+
+test('footer uses the exact Companies House entity and registered office', async ({ page }) => {
+  await page.goto('/')
+  const footer = page.locator('footer').filter({ hasText: 'My Trade Portal Limited' })
+  await expect(footer).toContainText(/My Trade Portal Limited/)
+  await expect(footer).toContainText(/Company no\. 17146051/)
+  await expect(footer).toContainText(/3 Newhaven Close, Cheadle, United Kingdom, SK8 7GF/)
+  await expect(footer).not.toContainText(/MyTradePortal Ltd/)
+})

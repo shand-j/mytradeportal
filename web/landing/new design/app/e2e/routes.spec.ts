@@ -7,9 +7,9 @@ test('GA pricing surface offers current plans without unavailable feature claims
   await expect(pricing).toBeVisible()
   await expect(pricing).toContainText(/14-day free trial/i)
   await expect(pricing).toContainText(/no card required/i)
-  await expect(pricing).toContainText(/£39/i)
-  await expect(pricing).toContainText(/£59/i)
-  await expect(pricing).toContainText(/£119/i)
+  await expect(pricing).toContainText(/£390/i)
+  await expect(pricing).toContainText(/£590/i)
+  await expect(pricing).toContainText(/£1,190/i)
   await expect(pricing).toContainText(/no VAT charged/i)
   await expect(pricing).toContainText(/extend it to 30 days in total/i)
   await expect(pricing.getByTestId('annual-plan-saving')).toContainText(/two months free/i)
@@ -26,16 +26,18 @@ test('GA pricing surface offers current plans without unavailable feature claims
     'href',
     /^mailto:compliance@mytradeportal\.co\.uk/,
   )
-  await expect(pricing.getByRole('link', { name: 'Choose Sole Trader', exact: true })).toHaveAttribute(
+  await expect(pricing.getByRole('link', { name: 'Choose Sole Trader yearly', exact: true })).toHaveAttribute(
     'href',
-    '/subscribe?plan=sole_trader&interval=month',
+    '/subscribe?plan=sole_trader&interval=year',
   )
-  await pricing.getByRole('button', { name: 'Yearly', exact: true }).click()
   await expect(pricing.getByRole('link', { name: 'Choose Pro yearly', exact: true })).toHaveAttribute(
     'href',
     '/subscribe?plan=pro&interval=year',
   )
-  await expect(pricing).toContainText(/£390|£590|£1,190/)
+  await pricing.getByRole('button', { name: 'Monthly', exact: true }).click()
+  await expect(pricing).toContainText(/£39/i)
+  await expect(pricing).toContainText(/£59/i)
+  await expect(pricing).toContainText(/£119/i)
   for (const link of await page.getByRole('link', { name: /^Get the app/ }).all()) {
     await expect(link).toHaveAttribute('href', '/subscribe')
     await expect(link).not.toHaveAttribute('target', '_blank')

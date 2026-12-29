@@ -29,7 +29,7 @@ import pytest_asyncio
 from app import config as app_config
 from app.dependencies import fair_use_guard, require_ai_allowance
 from app.main import app
-from app.models import AiAlertState, AiCallEvent, Tenant
+from app.models import AiAlertState, AiCallEvent, Subscription, Tenant
 from app.plans import current_period
 from app.rls import set_tenant_in_session
 from fastapi import Depends, HTTPException
@@ -442,3 +442,59 @@ async def test_require_ai_allowance_delegates_to_fair_use_guard(
 
     await require_ai_allowance(tenant, db)  # returns None; handlers never consume it
     assert len(calls) == 1
+
+
+async def test_team_plan_uses_higher_soft_review_point(
+    db: AsyncSession,
+    tenant: Tenant,
+    monkeypatch: pytest.MonkeyPatch,
+    recorded_alerts: list[tuple[str, str]],
+) -> None:
+    db.add(Subscription(tenant_id=tenant.id, plan_key="team", status="active"))
+    await db.flush()
+    monkeypatch.setattr(app_config, "AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
+    monkeypatch.setattr(app_config, "AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM", 4)
+    monkeypatch.setattr(app_config, "AI_BURST_LIMIT_PER_HOUR", 10_000)
+    await _seed_ai_events(db, tenant, 3)
+
+    await fair_use_guard(tenant, db)
+    assert "ai_cheap_route" not in tenant.settings
+    assert recorded_alerts == []
+
+    await _seed_ai_events(db, tenant, 1)
+    await fair_use_guard(tenant, db)
+    assert tenant.settings["ai_cheap_route"] is True
+    assert len(recorded_alerts) == 1
+    assert "threshold of 4" in recorded_alerts[0][1]
+
+
+async def test_multi_image_attempt_is_one_action_and_chat_stays_atomic(
+    db: AsyncSession,
+    tenant: Tenant,
+    monkeypatch: pytest.MonkeyPatch,
+    recorded_alerts: list[tuple[str, str]],
+) -> None:
+    monkeypatch.setattr(app_config, "AI_FAIR_USE_MONTHLY_THRESHOLD", 2)
+    monkeypatch.setattr(app_config, "AI_BURST_LIMIT_PER_HOUR", 10_000)
+    trace_id = uuid4().hex
+    for _ in range(2):
+        db.add(
+            AiCallEvent(
+                tenant_id=tenant.id,
+                feature="media_observation",
+                trace_id=trace_id,
+                attempt_no=1,
+            )
+        )
+    db.add(AiCallEvent(tenant_id=tenant.id, feature="embedding"))
+    db.add(AiCallEvent(tenant_id=tenant.id, feature="outcome"))
+    await db.flush()
+
+    await fair_use_guard(tenant, db)
+    assert recorded_alerts == []
+
+    db.add(AiCallEvent(tenant_id=tenant.id, feature="triage_followup", trace_id=trace_id))
+    db.add(AiCallEvent(tenant_id=tenant.id, feature="triage_followup", trace_id=trace_id))
+    await db.flush()
+    await fair_use_guard(tenant, db)
+    assert len(recorded_alerts) == 1

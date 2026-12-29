@@ -105,7 +105,9 @@ export function PaywallScreen() {
         </View>
 
         <View testID="paywall-products" className="gap-3">
-          {products.map((product) => (
+          {[...products]
+            .sort((a, b) => Number(a.interval === "month") - Number(b.interval === "month"))
+            .map((product) => (
             <View
               key={product.productId}
               testID={`paywall-product-${product.planKey}-${product.interval}`}
@@ -117,7 +119,7 @@ export function PaywallScreen() {
                     {product.name}
                   </Text>
                   <Text variant="caption" color="secondary">
-                    {product.interval === "month" ? "Monthly subscription" : "Annual subscription"}
+                    {product.interval === "month" ? "Monthly subscription" : "Annual subscription · 2 months free"}
                   </Text>
                 </View>
                 <View className="items-end">

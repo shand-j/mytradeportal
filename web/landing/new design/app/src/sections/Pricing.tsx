@@ -10,7 +10,7 @@ import CompactCostCalculator from '@/components/calculator/CompactCostCalculator
 /** Flat per-business pricing with seat-capped tiers and AI on every plan. */
 export default function Pricing() {
   const { paddleBilling } = useFeatureFlags()
-  const [frequency, setFrequency] = useState<'month' | 'year'>('month')
+  const [frequency, setFrequency] = useState<'month' | 'year'>('year')
   const [paddle, setPaddle] = useState<Paddle | undefined>()
   const livePricing = import.meta.env.VITE_PADDLE_LIVE_PRICING === 'true'
   // Provider previews wait for the reviewed catalogue; static GBP prices and
@@ -41,7 +41,8 @@ export default function Pricing() {
             </h2>
             <p className="reveal mt-[var(--space-md)] max-w-[44ch] text-[15.5px] leading-[1.75] text-[var(--muted)]" style={{ ['--i' as string]: 1 }}>
               Start with a 14-day free trial. No card is required, and no paid
-              subscription starts automatically.
+              subscription starts automatically. Pro and Team give 2–15 person firms
+              A4 certificates, photo/drawing checks, shared scheduling and team reporting.
             </p>
             <div
               role="group"
@@ -223,7 +224,7 @@ export default function Pricing() {
           <Link to="/fair-use" className="link-arrow">
             fair-use policy
           </Link>{' '}
-          that only exists to stop abuse.
+          with plan-sized monthly review points and no hard stop.
         </p>
       </div>
     </section>
