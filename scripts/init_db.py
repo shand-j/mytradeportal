@@ -389,6 +389,38 @@ def run_data_migrations(conn: Connection) -> None:
         )
     )
 
+    # Payment-margin rollout (#478): existing completed Stripe payments start
+    # with net_volume equal to their amount; existing invoices start with zero
+    # refunded amount. Both are idempotent and safe to re-run.
+    conn.execute(
+        text(
+            "UPDATE payments SET net_volume = amount "
+            "WHERE net_volume = 0 AND status = 'completed' AND provider = 'stripe'"
+        )
+    )
+    conn.execute(
+        text(
+            "UPDATE invoices SET refunded_amount = 0 "
+            "WHERE refunded_amount IS NULL OR refunded_amount = 0"
+        )
+    )
+
+    # PaymentRefund provider refund ID must be unique per tenant so at-least-once
+    # webhook delivery cannot double-count refunds.
+    conn.execute(
+        text(
+            "ALTER TABLE payment_refunds DROP CONSTRAINT IF EXISTS "
+            "uq_payment_refunds_tenant_provider_refund_id"
+        )
+    )
+    conn.execute(
+        text(
+            "ALTER TABLE payment_refunds ADD CONSTRAINT "
+            "uq_payment_refunds_tenant_provider_refund_id "
+            "UNIQUE (tenant_id, provider_refund_id)"
+        )
+    )
+
     conn.execute(
         text(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_invoices_tenant_job_quote "

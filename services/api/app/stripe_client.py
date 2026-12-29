@@ -346,26 +346,47 @@ async def create_payment_intent(
     connected_account_id: str,
     invoice_id: str,
     tenant_id: str,
+    application_fee_amount_pence: int | None = None,
+    extra_metadata: dict[str, str] | None = None,
+    capture_method: Literal["automatic", "manual"] = "automatic",
 ) -> dict[str, Any]:
     """Create a destination-charge PaymentIntent for an invoice.
 
     The full amount settles to the tradie's connected account via
-    ``transfer_data``; no ``application_fee_amount`` is set, so the platform
-    takes nothing. Metadata carries the linkage the webhook needs to mark the
-    invoice paid. Automatic payment methods keep Stripe hosting the fields.
+    ``transfer_data``. An optional ``application_fee_amount`` is collected by
+    the platform when payment-margin fees are enabled for the mode. Metadata
+    carries the linkage the webhook needs to mark the invoice paid plus the
+    fee schedule version so reconciliation never recomputes a historical tier.
+
+    When ``capture_method="manual"`` the PaymentIntent is confirmed by the
+    customer but not captured; the ``payment_intent.requires_capture`` webhook
+    then inspects the selected payment method, adjusts ``application_fee_amount``
+    for any premium/Amex cost delta, and captures. This is used for test-mode
+    margin-enabled payments; live mode and non-margin payments use automatic
+    capture to preserve existing behaviour.
     """
     if amount_pence < 1:
         raise ValueError("amount_pence must be >= 1")
     stripe = _stripe()
-    intent = await asyncio.to_thread(
-        stripe.PaymentIntent.create,
-        amount=amount_pence,
-        currency=currency.lower(),
-        transfer_data={"destination": connected_account_id},
-        automatic_payment_methods={"enabled": True},
-        metadata={"invoice_id": invoice_id, "tenant_id": tenant_id},
-    )
-    return {"id": intent["id"], "client_secret": intent["client_secret"]}
+    metadata = {"invoice_id": invoice_id, "tenant_id": tenant_id}
+    if extra_metadata:
+        metadata.update(extra_metadata)
+    params: dict[str, Any] = {
+        "amount": amount_pence,
+        "currency": currency.lower(),
+        "transfer_data": {"destination": connected_account_id},
+        "automatic_payment_methods": {"enabled": True},
+        "capture_method": capture_method,
+        "metadata": metadata,
+    }
+    if application_fee_amount_pence is not None:
+        params["application_fee_amount"] = application_fee_amount_pence
+    intent = await asyncio.to_thread(stripe.PaymentIntent.create, **params)
+    return {
+        "id": intent["id"],
+        "client_secret": intent["client_secret"],
+        "status": intent["status"],
+    }
 
 
 async def retrieve_payment_intent(payment_intent_id: str) -> dict[str, Any]:
@@ -380,21 +401,85 @@ async def retrieve_payment_intent(payment_intent_id: str) -> dict[str, Any]:
     }
 
 
-async def create_refund(payment_intent_id: str) -> dict[str, Any]:
+async def update_payment_intent(
+    payment_intent_id: str,
+    *,
+    application_fee_amount_pence: int | None = None,
+) -> dict[str, Any]:
+    """Update a PaymentIntent before capture, e.g. to apply a card-brand delta."""
+    stripe = _stripe()
+    params: dict[str, Any] = {}
+    if application_fee_amount_pence is not None:
+        params["application_fee_amount"] = application_fee_amount_pence
+    intent = await asyncio.to_thread(stripe.PaymentIntent.modify, payment_intent_id, **params)
+    return {"id": intent["id"], "status": intent["status"]}
+
+
+async def capture_payment_intent(payment_intent_id: str) -> dict[str, Any]:
+    """Capture an authorised PaymentIntent (manual-capture flow)."""
+    stripe = _stripe()
+    intent = await asyncio.to_thread(stripe.PaymentIntent.capture, payment_intent_id)
+    return {"id": intent["id"], "status": intent["status"]}
+
+
+async def retrieve_payment_method(payment_method_id: str) -> dict[str, Any]:
+    """Fetch a PaymentMethod so we can read card brand/funding."""
+    stripe = _stripe()
+    pm = await asyncio.to_thread(stripe.PaymentMethod.retrieve, payment_method_id)
+    return {
+        "id": pm["id"],
+        "type": pm.get("type"),
+        "card": pm.get("card") or {},
+    }
+
+
+async def retrieve_charge(charge_id: str) -> dict[str, Any]:
+    """Fetch a Charge to read its balance_transaction on modern payloads."""
+    stripe = _stripe()
+    charge = await asyncio.to_thread(stripe.Charge.retrieve, charge_id)
+    return {
+        "id": charge["id"],
+        "balance_transaction": charge.get("balance_transaction"),
+        "amount": int(charge.get("amount") or 0),
+        "currency": str(charge.get("currency") or ""),
+    }
+
+
+async def retrieve_balance_transaction(balance_transaction_id: str) -> dict[str, Any]:
+    """Fetch a balance transaction to record Stripe's actual processing cost."""
+    stripe = _stripe()
+    bt = await asyncio.to_thread(stripe.BalanceTransaction.retrieve, balance_transaction_id)
+    return {
+        "id": bt["id"],
+        "fee": int(bt.get("fee") or 0),
+        "net": int(bt.get("net") or 0),
+        "amount": int(bt.get("amount") or 0),
+        "currency": str(bt.get("currency") or ""),
+    }
+
+
+async def create_refund(
+    payment_intent_id: str, *, refund_application_fee: bool = False
+) -> dict[str, Any]:
     """Refund a PaymentIntent in full and recover funds from the connected account.
 
     Destination charges debit the platform for refunds, so refunds must request
     ``reverse_transfer=True`` to recover the amount from the connected account.
-    A stable idempotency key makes retries return the same full refund.
+    When a payment-margin fee ledger applied to the original payment, pass
+    ``refund_application_fee=True`` so Stripe also returns the proportional fee
+    to the connected account. A stable idempotency key makes retries return the
+    same full refund.
     """
     stripe = _stripe()
+    params: dict[str, Any] = {
+        "payment_intent": payment_intent_id,
+        "reverse_transfer": True,
+        "idempotency_key": f"mtp-refund-{payment_intent_id}",
+    }
+    if refund_application_fee:
+        params["refund_application_fee"] = True
     try:
-        refund = await asyncio.to_thread(
-            stripe.Refund.create,
-            payment_intent=payment_intent_id,
-            reverse_transfer=True,
-            idempotency_key=f"mtp-refund-{payment_intent_id}",
-        )
+        refund = await asyncio.to_thread(stripe.Refund.create, **params)
     except Exception as exc:
         code = str(getattr(exc, "code", "") or "")
         if isinstance(exc, stripe.StripeError) and code in {

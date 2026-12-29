@@ -14,6 +14,41 @@ export type PaymentsStatus = {
   acceptCardDefault: boolean;
 };
 
+export type TradifyComparison = {
+  ourSubscriptionPence: number;
+  ourCardFeesPence: number;
+  ourTotalCostPence: number;
+  tradifySubscriptionPence: number;
+  tradifyCardFeesPence: number;
+  tradifyTotalCostPence: number;
+  monthlySavingPence: number;
+  tradifyUserCount: number;
+  tradifyRatePercent: string;
+};
+
+export type PaymentMarginReport = {
+  scheduleVersion: string;
+  enabled: boolean;
+  liveEnabled: boolean;
+  volumeGbp: string;
+  tierIndex: number;
+  tierLabel: string;
+  tierRatePercent: string;
+  tierFixedPence: number;
+  nextThresholdGbp: string | null;
+  nextTierRatePercent: string | null;
+  volumeToNextThresholdGbp: string;
+  progressPercent: string;
+  effectiveRatePercent: string;
+  totalFeesPence: number;
+  totalReversedFeesPence: number;
+  netFeesPence: number;
+  totalStripeCostPence: number;
+  totalMarginPence: number;
+  negativeMarginAlert: boolean;
+  tradify: TradifyComparison;
+};
+
 export type ConnectStripeRead = {
   onboardingUrl: string;
 };
@@ -71,6 +106,10 @@ export async function updatePaymentsSettings(input: {
   return api.patch<PaymentsStatus>("/payments/settings", input);
 }
 
+export async function getPaymentMarginReport(): Promise<PaymentMarginReport> {
+  return api.get<PaymentMarginReport>("/payments/margin");
+}
+
 export function usePaymentsStatus() {
   return useQuery({
     queryKey: ["payments", "status"],
@@ -81,6 +120,18 @@ export function usePaymentsStatus() {
     // after a fresh login.
     staleTime: 0,
     refetchOnMount: "always",
+    retry: (failureCount, error) => {
+      if (error instanceof NetworkError) return failureCount < 3;
+      return false;
+    },
+  });
+}
+
+export function usePaymentMarginReport() {
+  return useQuery({
+    queryKey: ["payments", "margin"],
+    queryFn: getPaymentMarginReport,
+    staleTime: 60_000,
     retry: (failureCount, error) => {
       if (error instanceof NetworkError) return failureCount < 3;
       return false;

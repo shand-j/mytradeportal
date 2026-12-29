@@ -48,6 +48,7 @@ TENANT_SCOPED_TABLES: tuple[str, ...] = (
     "invoices",
     "invoice_line_items",
     "payments",
+    "payment_refunds",
     "communications",
     "reviews",
     "audit_logs",

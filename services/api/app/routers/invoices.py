@@ -863,8 +863,27 @@ async def refund_invoice(
             status_code=status.HTTP_409_CONFLICT,
             detail="Only invoices paid online by card can be refunded here",
         )
+    # Reverse the proportional platform fee when the original Stripe payment
+    # carried a payment-margin fee ledger.
+    payment = await db.scalar(
+        select(Payment).where(
+            Payment.invoice_id == invoice.id,
+            Payment.provider == "stripe",
+            Payment.status == "completed",
+        )
+    )
+    refund_application_fee = (
+        payment is not None and payment.application_fee_amount_pence is not None
+    )
     try:
-        refund = await stripe_client.create_refund(invoice.stripe_payment_intent_id)
+        refund = (
+            await stripe_client.create_refund(
+                invoice.stripe_payment_intent_id,
+                refund_application_fee=refund_application_fee,
+            )
+            if refund_application_fee
+            else await stripe_client.create_refund(invoice.stripe_payment_intent_id)
+        )
     except stripe_client.RefundTransferRecoveryError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

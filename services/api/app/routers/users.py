@@ -8,7 +8,7 @@ from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, HTTPException, Request, status
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config as app_config
@@ -577,6 +577,22 @@ async def _send_invite_email(request: Request, tenant: Tenant, user: User, raw_t
     )
 
 
+async def _acquire_tenant_invite_lock(db: AsyncSession, tenant_id: UUID) -> None:
+    """Serialize invite attempts for a tenant so the seat check is atomic.
+
+    A PostgreSQL advisory lock keyed on the tenant UUID blocks concurrent
+    invites from both reading the current seat count, seeing a free slot, and
+    over-allocating. The lock is released automatically when the surrounding
+    transaction commits or rolls back.
+    """
+    lock_id = tenant_id.int & 0xFFFFFFFFFFFFFFFF
+    # PostgreSQL advisory locks accept a signed bigint; fold the unsigned
+    # 64-bit value into the signed range so any UUID maps safely.
+    if lock_id >= 0x8000000000000000:
+        lock_id -= 0x10000000000000000
+    await db.execute(text("SELECT pg_advisory_lock(:lock_id)"), {"lock_id": lock_id})
+
+
 def _seat_limit_error(plan: Plan) -> HTTPException:
     """Structured 403 mirroring ``require_tier_feature``'s payload shape."""
     upgrade = next_plan_with_more_seats(plan)
@@ -613,6 +629,10 @@ async def invite_user(
     tenant = await db.get(Tenant, current_user.tenant_id)
     if tenant is None:  # pragma: no cover - the caller's tenant always exists
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+
+    # Serialize per-tenant so concurrent invites cannot over-allocate seats or
+    # create duplicate emails. The lock is released with the transaction.
+    await _acquire_tenant_invite_lock(db, tenant.id)
 
     existing = await db.execute(
         select(User).where(

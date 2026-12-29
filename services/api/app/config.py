@@ -147,15 +147,27 @@ STRIPE_PUBLISHABLE_KEY: str = os.environ.get("STRIPE_PUBLISHABLE_KEY", "").strip
 # on trailing 30-day card volume. Master switch, plus separate gates for live
 # vs test/sandbox mode so test environments can exercise fees while live mode
 # stays disabled until owner/Legal/Stripe-cost approval (Muse PAYMENT-MARGIN-018).
-PAYMENT_MARGIN_ENABLED: bool = os.environ.get(
-    "PAYMENT_MARGIN_ENABLED", "true"
-).strip().lower() in {"1", "true", "yes", "on"}
+PAYMENT_MARGIN_ENABLED: bool = os.environ.get("PAYMENT_MARGIN_ENABLED", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 PAYMENT_MARGIN_LIVE_ENABLED: bool = os.environ.get(
     "PAYMENT_MARGIN_LIVE_ENABLED", "false"
 ).strip().lower() in {"1", "true", "yes", "on"}
 PAYMENT_MARGIN_TEST_MODE_ENABLED: bool = os.environ.get(
     "PAYMENT_MARGIN_TEST_MODE_ENABLED", "true"
 ).strip().lower() in {"1", "true", "yes", "on"}
+# Pass-through card-brand cost deltas for the manual-capture flow. These are
+# percentage *points* added to the application fee for premium/Amex cards.
+# Defaults are illustrative; verify real Stripe Connect pricing before live use.
+STRIPE_PREMIUM_CARD_DELTA_PERCENT: str = os.environ.get(
+    "STRIPE_PREMIUM_CARD_DELTA_PERCENT", "0.4"
+).strip()
+STRIPE_AMEX_CARD_DELTA_PERCENT: str = os.environ.get(
+    "STRIPE_AMEX_CARD_DELTA_PERCENT", "1.75"
+).strip()
 
 # --- App Store Server Notifications V2 --------------------------------------
 # StoreKit must send the tenant UUID as appAccountToken. A configured public key

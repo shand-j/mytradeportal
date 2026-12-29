@@ -253,6 +253,14 @@ site's `/payments/stripe-bounce` page (`PUBLIC_DOCS_BASE_URL`) which bounces
 back into the app's `mtp://` deep link (mobile mirrors the helper in
 `mobile/src/api/payments.ts::stripeBounceUrl`).
 
+Issue #478 adds a versioned trailing-30-day card-fee schedule (2.2%/2.0%/1.8%/
+1.7% + 20p), manual-capture card-cost deltas in margin-enabled test mode,
+proportional refund-fee reversal, balance-transaction cost reconciliation and the
+mobile `/payments/margin` report. `PAYMENT_MARGIN_LIVE_ENABLED` defaults to false:
+no live application fee is permitted before verified provider-cost, legal and owner
+approval under Muse `PAYMENT-MARGIN-018`. The configured premium/Amex deltas are
+test placeholders until verified. See `docs/payments-model.md`.
+
 `APP_PUBLIC_URL` is the back-office origin only — never used for
 customer-facing links. The public URL surface resolves on
 mytradeportal.co.uk via dedicated knobs: `PUBLIC_DOCS_BASE_URL` (quote/
@@ -975,7 +983,14 @@ Key variables (see `.env.example` for the full template):
   `LLM_VISION_PROCESSING_REGION=uk_eu` control the separate photo route
 - `EMBEDDING_MODEL`, `EMBEDDING_API_BASE`, `EMBEDDING_API_KEY`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_CLIENT_ID`,
-  `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express)
+  `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express);
+  `PAYMENT_MARGIN_ENABLED`, `PAYMENT_MARGIN_TEST_MODE_ENABLED`,
+  `PAYMENT_MARGIN_LIVE_ENABLED`, `STRIPE_PREMIUM_CARD_DELTA_PERCENT` and
+  `STRIPE_AMEX_CARD_DELTA_PERCENT` control the gated margin schedule and test-only
+  card-cost adjustments (live fees default off)
+- `AI_FAIR_USE_MONTHLY_THRESHOLD` (500 default for Sole Trader/Pro) and
+  `AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM` (1,500 default) are soft review points;
+  `AI_BURST_LIMIT_PER_HOUR` remains the independent burst guard
 - `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `XERO_WEBHOOK_KEY`,
   `ACCOUNTING_TOKEN_ENCRYPTION_KEY`, `ACCOUNTING_SYNC_ENABLED`,
   `ACCOUNTING_SYNC_TICK_SECONDS` — Xero two-way sync and reconciliation

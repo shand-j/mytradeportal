@@ -41,11 +41,21 @@ Stripe Connect.
   and the funds are destined for the tradesperson's connected account. The
   platform instructs the charge but the funds settle to the tradesperson's
   Stripe balance.
-- **The platform never holds customer money.** Funds do not pass through a
-  platform-owned account, and the platform takes no commission or percentage
-  of customer payments (no take-rate). Because these are destination charges,
-  Stripe processing fees and dispute fees are debited from the platform
-  Stripe balance first (per Stripe Connect charge-type rules).
+- **The platform never holds the tradesperson's principal.** Funds are destined
+  for the tradesperson's connected account. Because these are destination charges,
+  Stripe processing fees and dispute fees are debited from the platform Stripe
+  balance first (per Stripe Connect charge-type rules).
+- A versioned volume-based application-fee schedule is implemented in
+  `app/payment_margin.py`: 2.2% + 20p below £5,000; 2.0% + 20p from £5,000 to
+  below £15,000; 1.8% + 20p from £15,000 to below £40,000; and 1.7% + 20p from
+  £40,000, using trailing 30-day net successful card volume. Test mode can
+  exercise the fee and manual-capture card-cost adjustment flow. Live application
+  fees remain disabled by default and require owner, legal and verified Stripe-cost
+  approval through `PAYMENT-MARGIN-018`; the approximate Stripe cost and default
+  premium/Amex deltas are not live-approved assumptions.
+- The staff margin report includes volume, tier progress, effective rate, gross and
+  reversed fees, actual Stripe cost when reconciled, margin and a Tradify total-cost
+  comparison. Negative margins trigger a deduplicated internal alert.
 - The platform is not a party to the contract for the underlying trade work;
   that contract is between the tradesperson and their customer. The platform
   provides invoicing and payment-collection tooling only.
@@ -95,8 +105,11 @@ Stripe Connect.
   If Stripe cannot recover funds from the connected account balance, the API
   keeps the invoice paid and returns an error for manual handling. Stripe's
   original processing fees are not returned on a refund, per Stripe's pricing.
-- The platform supports full refunds of card-paid invoices. Partial refunds
-  and deposits are out of scope for the current release.
+- Staff can initiate full refunds of card-paid invoices. Stripe partial-refund
+  webhooks are also reconciled: cumulative application-fee reversal stays
+  proportional to the refunded principal, net volume is adjusted, and a refund
+  arriving before payment success is linked during later reconciliation. Deposits
+  and staff-initiated partial refunds remain outside the current invoice flow.
 - Payments made outside Stripe (bank transfer, cash) are refunded directly
   between tradesperson and customer; the platform has no involvement.
 
@@ -167,7 +180,10 @@ Stripe Connect.
   reference) is processed under the platform privacy notice and retention
   schedule. Stripe acts under its own terms for trade payments; Paddle and
   Apple act under their respective subscription terms.
-- **Webhooks:** payment state (succeeded, refunded, disputed, payout paid) is
-  ingested via signature-verified webhook handlers. GA acceptance requires
+- **Webhooks:** payment state (card ready for capture, succeeded, refunded,
+  disputed, payout paid) is ingested via signature-verified webhook handlers.
+  Margin-enabled test payments use manual capture so the selected card's verified
+  cost delta can be applied before capture; live enablement remains separately
+  gated. GA acceptance requires
   failure-injection evidence that transient failures remain retryable and
   completed duplicates cannot repeat side effects (#30).

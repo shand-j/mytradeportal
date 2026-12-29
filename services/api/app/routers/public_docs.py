@@ -33,7 +33,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app import stripe_client
+from app import payment_margin, stripe_client
 from app.analytics import track
 from app.availability import busy_periods, free_hours
 from app.client_analytics import record_client_batch
@@ -274,12 +274,37 @@ async def _invoice_payment_url(
             if existing["status"] in _OPEN_INTENT_STATUSES and existing["amount"] == amount_pence:
                 intent = existing
         if intent is None:
+            livemode = payment_margin._is_live_secret_key()
+            margin_enabled = payment_margin.margin_enabled_for_mode(livemode)
+            application_fee_amount_pence: int | None = None
+            extra_metadata: dict[str, str] | None = None
+            # Manual capture is required when the fee depends on the card brand
+            # selected during confirmation. We use it only when margin is enabled
+            # for the mode (test by default; live remains gated).
+            capture_method: Literal["automatic", "manual"] = (
+                "manual" if margin_enabled else "automatic"
+            )
+            if margin_enabled:
+                volume = await payment_margin.rolling_card_volume(db, tenant.id)
+                fee_result = payment_margin.calculate_application_fee(amount_pence, volume)
+                application_fee_amount_pence = fee_result.fee_pence
+                extra_metadata = {
+                    "application_fee_amount_pence": str(fee_result.fee_pence),
+                    "margin_schedule_version": fee_result.schedule_version,
+                    "margin_tier_rate_percent": str(fee_result.rate_percent),
+                    "margin_tier_fixed_pence": str(fee_result.fixed_pence),
+                    "margin_volume_gbp": str(fee_result.volume_gbp.quantize(Decimal("0.01"))),
+                    "margin_livemode": str(livemode).lower(),
+                }
             intent = await stripe_client.create_payment_intent(
                 amount_pence=amount_pence,
                 currency="gbp",
                 connected_account_id=account.stripe_account_id,
                 invoice_id=str(invoice.id),
                 tenant_id=str(tenant.id),
+                application_fee_amount_pence=application_fee_amount_pence,
+                extra_metadata=extra_metadata,
+                capture_method=capture_method,
             )
             invoice.stripe_payment_intent_id = str(intent["id"])
             if persist:

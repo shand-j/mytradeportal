@@ -1263,6 +1263,55 @@ class PaymentRead(BaseModel):
     provider_checkout_id: str | None
     paid_at: datetime | None
     created_at: datetime
+    # Payment-margin fields (null for manual/historical payments).
+    application_fee_amount_pence: int | None = None
+    margin_schedule_version: str | None = None
+    margin_tier_rate_percent: Decimal | None = None
+    margin_tier_fixed_pence: int | None = None
+    refunded_amount: Decimal | None = None
+    stripe_cost_amount_pence: int | None = None
+    margin_amount_pence: int | None = None
+
+
+class TradifyComparisonRead(BaseModel):
+    """Total-cost comparison vs Tradify Pro-style per-user + card pricing."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    our_subscription_pence: int
+    our_card_fees_pence: int
+    our_total_cost_pence: int
+    tradify_subscription_pence: int
+    tradify_card_fees_pence: int
+    tradify_total_cost_pence: int
+    monthly_saving_pence: int
+    tradify_user_count: int
+    tradify_rate_percent: Decimal
+
+
+class PaymentMarginReportRead(BaseModel):
+    """Staff reporting snapshot of the tenant's payment-margin position."""
+
+    schedule_version: str
+    enabled: bool
+    live_enabled: bool
+    volume_gbp: Decimal
+    tier_index: int
+    tier_label: str
+    tier_rate_percent: Decimal
+    tier_fixed_pence: int
+    next_threshold_gbp: Decimal | None
+    next_tier_rate_percent: Decimal | None
+    volume_to_next_threshold_gbp: Decimal
+    progress_percent: Decimal
+    effective_rate_percent: Decimal
+    total_fees_pence: int
+    total_reversed_fees_pence: int
+    net_fees_pence: int
+    total_stripe_cost_pence: int
+    total_margin_pence: int
+    negative_margin_alert: bool
+    tradify: TradifyComparisonRead
 
 
 # ---------------------------------------------------------------------------
