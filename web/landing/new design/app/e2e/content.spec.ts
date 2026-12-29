@@ -50,6 +50,53 @@ test('getting started uses current web signup and App Store delivery without bet
   await expect(page.locator('main')).not.toContainText(/beta|TestFlight/i)
 })
 
+test('help guides do not claim unshipped features', async ({ page }) => {
+  const slugs = [
+    'getting-started',
+    'first-ai-quote',
+    'customers-and-crm',
+    'jobs-and-calendar',
+    'invoices-and-getting-paid',
+    'team-and-invites',
+    'branding',
+    'notifications-and-reminders',
+    'faq',
+    'requesting-a-quote',
+    'reviewing-your-quote',
+    'customer-portal',
+    'paying-an-invoice',
+    'reminders-and-messages',
+  ]
+  for (const slug of slugs) {
+    await page.goto(`/help/${slug}`)
+    await expect(page.locator('main')).not.toContainText(/\bjob[- ]tracker\b/i)
+    await expect(page.locator('main')).not.toContainText(/\breceipts\b/i)
+    await expect(page.locator('main')).not.toContainText(/\bOVHcloud\b/i)
+    await expect(page.locator('main')).not.toContainText(/\bphoto[- ]AI\b/i)
+    await expect(page.locator('main')).not.toContainText(/\bfully automatic certificate\b/i)
+  }
+})
+
+test('faq covers launch-reality capabilities and identity', async ({ page }) => {
+  await page.goto('/help/faq')
+  await expect(page.getByRole('heading', { name: 'Can the app write EICR certificates?' })).toBeVisible()
+  await expect(page.getByText(/Amendment 4 EICR/i).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Does it connect to Xero or other accounting software?' })).toBeVisible()
+  await expect(page.getByText(/Xero two-way sync is available/i).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Does the app work offline?' })).toBeVisible()
+  await expect(page.getByText(/Recently viewed jobs and their details are cached/i).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Who are you, and how do I contact support?' })).toBeVisible()
+  await expect(page.getByText(/My Trade Portal Limited, company number 17146051/i).first()).toBeVisible()
+  await expect(page.getByText(/compliance@mytradeportal\.co\.uk/i).first()).toBeVisible()
+})
+
+test('invoices guide excludes deposits, partial payments and BNPL until live', async ({ page }) => {
+  await page.goto('/help/invoices-and-getting-paid')
+  await expect(page.getByRole('heading', { name: 'What is not included' })).toBeVisible()
+  await expect(page.getByText(/Deposits and partial payments.*not supported/i)).toBeVisible()
+  await expect(page.getByText(/Buy-now-pay-later.*coming soon/i)).toBeVisible()
+})
+
 test('blog states scheduling and job tracking are available', async ({ page }) => {
   await page.goto('/blog/tradify-jobber-alternatives')
   await expect(page.getByText(/Scheduling and job tracking are available/i)).toBeVisible()
