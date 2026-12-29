@@ -40,6 +40,7 @@ export default function Footer() {
           <a href="/dpa" className={linkClass}>DPA</a>
           <a href="/subprocessors" className={linkClass}>Sub-processors</a>
           <a href="/fair-use" className={linkClass}>Fair use</a>
+          <a href="/account-deletion" className={linkClass}>Account deletion</a>
           <a href="mailto:compliance@mytradeportal.co.uk" className={linkClass}>Contact</a>
         </nav>
 

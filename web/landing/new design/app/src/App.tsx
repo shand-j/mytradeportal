@@ -12,6 +12,7 @@ import Terms from './pages/Terms'
 import Privacy from './pages/Privacy'
 import Dpa from './pages/Dpa'
 import Subprocessors from './pages/Subprocessors'
+import AccountDeletion from './pages/AccountDeletion'
 import StripeBounce from './pages/StripeBounce'
 import PaymentsDashboard from './pages/PaymentsDashboard'
 import BlogIndex from './pages/blog/BlogIndex'
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/dpa" element={<Dpa />} />
           <Route path="/subprocessors" element={<Subprocessors />} />
+          <Route path="/account-deletion" element={<AccountDeletion />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </PortalProvider>
@@ -78,6 +80,7 @@ export default function App() {
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/dpa" element={<Dpa />} />
       <Route path="/subprocessors" element={<Subprocessors />} />
+      <Route path="/account-deletion" element={<AccountDeletion />} />
       <Route path="/payments/stripe-bounce" element={<StripeBounce />} />
       <Route path="/payments/dashboard" element={<PaymentsDashboard />} />
       <Route path="/blog" element={<BlogIndex />} />

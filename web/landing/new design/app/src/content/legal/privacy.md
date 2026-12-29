@@ -48,6 +48,8 @@ Some providers process data outside the UK. Where they do, we use a UK GDPR tran
 
 You may request access to, correction or deletion of your personal data; restriction of, or objection to, processing; and portability where it applies. Where we rely on consent, you may withdraw it at any time without affecting earlier processing. Contact compliance@mytradeportal.co.uk. We may verify your identity and will respond within one month, or tell you if a lawful extension applies.
 
+For step-by-step account-deletion instructions, what is deleted, what is retained and how long it takes, see our [Account deletion](/account-deletion) page. Active deletion through the app revokes access and anonymises personal data immediately; financial records are retained for six years as set out above.
+
 ### 8. Complaints — to us first, then the ICO
 
 If you think we have handled your personal data in breach of UK GDPR or the Data Protection Act 2018, you may complain to us at compliance@mytradeportal.co.uk. We will acknowledge your complaint within 30 days of receiving it, investigate without undue delay, keep you informed of progress, and tell you the outcome without undue delay.
