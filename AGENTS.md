@@ -21,8 +21,11 @@ as the source of truth for the *current* layout.
   the rate-limited public web signup: it creates the tenant/owner, records legal
   and displayed-plan acceptance, returns a bearer session, and emails the App
   Store link. Native onboarding also offers the StoreKit paywall after account
-  creation. Provider configuration, legal approval and live transaction
-  verification remain release gates.
+  creation. Annual web plans cost 10x monthly (two months free). The switching
+  offer in #538 pairs annual plans with a human-checked weekend import of clients,
+  job history and price lists; public deployment waits for the named operator,
+  data-handling and tenant-price-list readiness gates. Provider configuration,
+  legal approval and live transaction verification remain release gates.
 - Use GitHub issues as self-contained Copilot assignments: context, exact
   implementation surface, acceptance tests, live/manual residue, and `Depends
   on` / `Blocks` references. Assign new implementation issues to **Copilot**,

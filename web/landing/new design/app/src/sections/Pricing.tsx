@@ -73,6 +73,9 @@ export default function Pricing() {
                 Yearly
               </button>
             </div>
+            <p data-testid="annual-plan-saving" className="mt-[var(--space-sm)] max-w-[42ch] text-[13.5px] leading-[1.6] text-[var(--muted)]">
+              Two months free on yearly plans: pay for 10 months and use My Trade Portal for 12.
+            </p>
           </div>
 
           <div className="md:col-span-7">
@@ -174,6 +177,32 @@ export default function Pricing() {
               </div>
             )
           })}
+        </div>
+
+        <div
+          data-testid="switching-offer"
+          className="reveal mt-[var(--space-lg)] grid gap-[var(--space-lg)] border-[1.5px] border-[var(--ink)] bg-[var(--ink)] p-[var(--space-lg)] text-[var(--paper-on-dark)] md:grid-cols-2 md:items-center md:p-[var(--space-xl)]"
+        >
+          <div>
+            <p className="spec-label text-[var(--accent)]">Switching from another system?</p>
+            <h3 className="mt-[var(--space-sm)] font-display text-[clamp(1.6rem,2.6vw,2.4rem)] font-extrabold leading-[1.05]">
+              Free weekend data import with an annual plan.
+            </h3>
+            <p className="mt-[var(--space-sm)] max-w-[54ch] text-[14px] leading-[1.7] text-[var(--paper-on-dark-muted)]">
+              Bring your clients, job history and price lists. We map and check the import with you before your business goes live.
+            </p>
+          </div>
+          <div className="flex flex-col items-stretch gap-[var(--space-sm)] md:items-end">
+            <Link to="/subscribe?interval=year&source=switching" className="chip chip--accent justify-center">
+              Choose an annual plan
+            </Link>
+            <a
+              href="mailto:compliance@mytradeportal.co.uk?subject=Free%20weekend%20switching%20import"
+              className="text-center text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--paper-on-dark)] underline decoration-[var(--accent)] decoration-2 underline-offset-4"
+            >
+              Book your free weekend import
+            </a>
+          </div>
         </div>
 
         <div
