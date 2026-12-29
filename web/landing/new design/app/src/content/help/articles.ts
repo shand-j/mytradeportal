@@ -37,18 +37,18 @@ export const articles: HelpArticle[] = [
   {
     slug: 'getting-started',
     audience: 'electricians',
-    title: 'Getting started: install and set up your business',
+    title: 'Getting started: create your account and set up your business',
     summary:
       'Guided onboarding covers your business details, branding, bank details and optional card-payment setup.',
     blocks: [
       {
         type: 'p',
-        text: 'My Trade Portal is an iPhone app for UK electricians: quotes, jobs, invoices and customer messages in one place. Install it from the App Store link on our website, open it and tap **Set up my business**.',
+        text: 'My Trade Portal gives UK electricians web signup and a native iPhone app for quotes, jobs, certificates, invoices and customer messages. Start on our website by choosing a plan and creating your account. Your confirmation email includes the App Store link. If you begin on iPhone instead, install the app and tap **Set up my business**.',
       },
       { type: 'shot', label: 'Onboarding welcome screen' },
       {
         type: 'p',
-        text: 'The setup wizard walks you through twelve short steps. You can stop and come back — everything is saved:',
+        text: 'Web signup creates your account before you open the app. Native setup starts with account creation if you begin there. The guided setup then covers your business in short steps. You can stop and come back — your progress is saved:',
       },
       {
         type: 'ol',
@@ -403,7 +403,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Not yet. My Trade Portal is currently available on iPhone. Your customers don’t need any app at all: quotes, the portal and card payments all work in their web browser.',
+        text: 'The native app is currently available on iPhone. Businesses can create an account and subscribe on the web. Your customers don’t need any app at all: quotes, the portal and card payments all work in their web browser.',
       },
       {
         type: 'h2',

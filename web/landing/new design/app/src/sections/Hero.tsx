@@ -37,9 +37,9 @@ export default function Hero() {
             app.
           </h1>
           <p className="reveal mt-7 max-w-md text-[16.5px] leading-relaxed text-[var(--muted)]" style={{ ['--i' as string]: 1 }}>
-            Built for electricians, on the web and native on iOS. Create your account, onboard your
-            business, then share your portal link or code. Customers use your branded web portal,
-            with no app required.
+            Quote, certify and get paid under your own brand. Draft BS 7671:2018+A4:2026 EICRs,
+            keep jobs moving in low-signal basements and lofts, and export your accounts to Xero
+            or QuickBooks. Customers use your branded portal, with no app required.
           </p>
           <div className="reveal mt-8 flex flex-wrap items-center gap-x-6 gap-y-4" style={{ ['--i' as string]: 2 }}>
             <a href={SUBSCRIBE_URL} className="chip chip--fill">
@@ -49,7 +49,21 @@ export default function Hero() {
               Take the tour
             </a>
           </div>
-          <p className="reveal spec-label mt-9 border-t border-[var(--rule)] pt-4 text-[var(--muted)]" style={{ ['--i' as string]: 3 }}>
+          <ul className="reveal mt-7 border-t border-[var(--rule)] text-[13.5px]" aria-label="Electrical workflow capabilities">
+            <li data-testid="hero-compliance-copy" className="border-b border-[var(--rule)] py-3">
+              <strong className="font-display text-[var(--ink)]">A4 EICR drafting + remedial quotes.</strong>
+              <span className="mt-1 block leading-[1.6] text-[var(--muted)]">Dictate results, add site photos and turn every C1/C2 finding into a draft quote. You review and issue.</span>
+            </li>
+            <li data-testid="hero-offline-copy" className="border-b border-[var(--rule)] py-3">
+              <strong className="font-display text-[var(--ink)]">Recent jobs offline in basements and lofts.</strong>
+              <span className="mt-1 block leading-[1.6] text-[var(--muted)]">Read synced job details and queue edits. They replay in order when you reconnect.</span>
+            </li>
+            <li data-testid="hero-accounting-copy" className="border-b border-[var(--rule)] py-3">
+              <strong className="font-display text-[var(--ink)]">Xero + QuickBooks accounting export.</strong>
+              <span className="mt-1 block leading-[1.6] text-[var(--muted)]">Move contacts, invoices and payments into your accounts without evening retyping.</span>
+            </li>
+          </ul>
+          <p className="reveal spec-label mt-6 text-[var(--muted)]" style={{ ['--i' as string]: 3 }}>
             Built for electricians · 14-day free trial · No card required
           </p>
         </div>
