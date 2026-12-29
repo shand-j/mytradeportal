@@ -128,7 +128,7 @@ export default function CompactCostCalculator({ placement }: Props) {
       </div>
 
       <p className="mt-3 text-[11px] leading-relaxed text-[var(--muted)]">
-        Subscription plus estimated standard UK card fees. Uses a £250 average invoice and current published prices. No VAT is charged for My Trade Portal.
+        Subscription plus estimated standard UK card fees at your volume tier ({result.ourCardTier.tier.label}). Uses a £250 average invoice and current published prices. No VAT is charged for My Trade Portal.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <a href={`/?${comparisonQuery}#calculator`} className="link-arrow text-[12px]">
