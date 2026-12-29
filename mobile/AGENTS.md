@@ -59,7 +59,9 @@ pnpm test:unit    # Vitest unit tests
   profiles (used at `eas build` time) AND as an EAS project environment
   variable (used at `eas update` time — eas.json profile envs are NOT applied
   to OTA updates; an OTA published without it bricks the app's API connection).
-  It is set on the `production`, `preview` and `development` EAS environments.
+  It is set on the `production`, `preview`, `development` and `testmu` EAS
+  environments. The `testmu` profile points at the staging API and is used for
+  TestMu real-device exploratory QA; see `docs/runbooks/mobile-testmu-real-device-qa.md`.
 - pnpm: the repo root `.npmrc` pins `node-linker=hoisted` (required by Metro/Babel
   preset resolution — do not reintroduce an isolated linker or a `mobile/.npmrc`).
   Packages used by `babel.config.js` must be declared in `package.json`

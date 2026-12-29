@@ -43,6 +43,7 @@ Profiles in `eas.json`:
 | `development` | Dev client on a physical device | Internal (QR install) |
 | `development-simulator` | Dev client on the iOS Simulator | Internal |
 | `preview` | Release-mode QA build | Internal (QR install) |
+| `testmu` | Staging-pointed real-device QA on TestMu/LambdaTest | Internal |
 | `production` | App Store / TestFlight | Store |
 
 ```bash
@@ -55,6 +56,10 @@ npx eas-cli submit --platform ios --profile production
 # are consumed. It prints the .ipa path when done; submit that artifact:
 npx eas-cli build --platform ios --profile production --local
 npx eas-cli submit --platform ios --path <path-to>.ipa
+
+# Staging-pointed .ipa for TestMu real-device exploratory QA
+# See docs/runbooks/mobile-testmu-real-device-qa.md for signing options.
+bash scripts/build-testmu-ipa.sh --local
 
 # OTA hot fix (JS-only changes; no resubmission needed)
 npx eas-cli update --branch production --message "fix: ..."

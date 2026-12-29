@@ -32,6 +32,16 @@
         "image": "latest"
       }
     },
+    "testmu": {
+      "distribution": "internal",
+      "channel": "staging",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api-staging-cced.up.railway.app"
+      },
+      "ios": {
+        "image": "latest"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "channel": "production",
