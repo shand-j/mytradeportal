@@ -1271,6 +1271,7 @@ class PaymentRead(BaseModel):
     refunded_amount: Decimal | None = None
     stripe_cost_amount_pence: int | None = None
     margin_amount_pence: int | None = None
+    payment_method_type: str | None = None
 
 
 class TradifyComparisonRead(BaseModel):

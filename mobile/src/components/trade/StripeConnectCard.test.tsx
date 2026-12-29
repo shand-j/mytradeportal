@@ -59,6 +59,7 @@ const baseStatus: PaymentsStatus = {
   payoutsEnabled: false,
   onboardingComplete: false,
   acceptCardDefault: false,
+  bnplEnabled: false,
 };
 
 describe("StripeConnectCard stale-status flash", () => {
