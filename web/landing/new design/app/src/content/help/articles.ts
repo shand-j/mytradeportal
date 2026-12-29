@@ -233,7 +233,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Card payments go into your own Stripe account and pay out to your bank automatically on Stripe’s normal schedule (typically a few working days). MyTradePortal’s invoice-payment fee is 0%: we do not add a per-invoice charge. Stripe processing and dispute fees are separate and vary by card and transaction; check the current rates at stripe.com/pricing and in your Stripe account. Under our current Stripe destination-charge setup, Stripe processing/dispute fees are debited from the platform balance first, and refund/dispute amounts are recovered from the connected Stripe account where possible.',
+        text: 'Card payments go into your own Stripe account and pay out to your bank automatically on Stripe’s normal schedule (typically a few working days). MyTradePortal charges a card processing rate by your monthly volume tier (under £5k: 2.2% + 20p; £5k-£15k: 2.0% + 20p; £15k-£40k: 1.8% + 20p; £40k+: 1.7% + 20p); the rate falls automatically as your volume grows. Premium and Amex cards carry a small pass-through delta over the standard rate. Stripe dispute fees are separate; check the current rates at stripe.com/pricing and in your Stripe account. Under our current Stripe destination-charge setup, Stripe processing/dispute fees are debited from the platform balance first, and refund/dispute amounts are recovered from the connected Stripe account where possible.',
       },
       {
         type: 'p',
@@ -363,7 +363,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'No. Bank transfer works from day one with the details from onboarding. Card payments via Stripe are optional — turn them on any time from **Settings → Payments**. MyTradePortal adds a 0% invoice-payment fee; Stripe’s separate processing and dispute fees vary by card and transaction, so check stripe.com/pricing and your Stripe account for current rates.',
+        text: 'No. Bank transfer works from day one with the details from onboarding. Card payments via Stripe are optional — turn them on any time from **Settings → Payments**. MyTradePortal charges card processing at your volume tier (2.2% + 20p under £5k/mo, falling to 1.7% + 20p at £40k+/mo); Stripe dispute fees are separate, so check stripe.com/pricing and your Stripe account for current rates.',
       },
       {
         type: 'h2',
@@ -379,7 +379,7 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'p',
-        text: 'Sole Trader is £39/month or £390/year for 1 user; Pro is £59/month or £590/year for up to 5 users; Team is £119/month or £1,190/year for up to 15 users. Prices are per business and exclude VAT.',
+        text: 'Sole Trader is £39/month or £390/year for 1 user; Pro is £59/month or £590/year for up to 5 users; Team is £119/month or £1,190/year for up to 15 users. Prices are per business, with no VAT charged.',
       },
       {
         type: 'h2',

@@ -8,6 +8,7 @@ import {
   calculatorQuery,
   featureComparison,
   inputFromQuery,
+  mtpCardTierFor,
   platformById,
   subscribeQuery,
   trialTerms,
@@ -179,6 +180,24 @@ export default function CostComparison() {
                 <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--muted)]">Used to estimate per-transaction fixed fees. Set to 0 to exclude those fixed fees.</p>
               </div>
 
+              <div>
+                <label htmlFor="cost-bnpl" className="spec-label text-[var(--muted)]">BNPL share of card volume (%)</label>
+                <input
+                  id="cost-bnpl"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={5}
+                  inputMode="numeric"
+                  value={input.bnplSharePct}
+                  onChange={(event) => update({ bnplSharePct: Number(event.target.value) })}
+                  className="mt-1.5 w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2.5 text-[15px]"
+                />
+                <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--muted)]">
+                  Optional, defaults to 0%. Klarna BNPL is merchant opt-in at 5.49% + 35p and only available on invoices of £1,000 or more, so it is ignored below that average invoice value. BNPL volume does not count toward your card-rate tier.
+                </p>
+              </div>
+
               {platform.id === 'servicem8' && (
                 <div>
                   <label htmlFor="cost-jobs" className="spec-label text-[var(--muted)]">New jobs each month</label>
@@ -206,7 +225,10 @@ export default function CostComparison() {
                     {result.recommendedPlan.name} for {input.users} {input.users === 1 ? 'user' : 'users'}
                   </h3>
                   <p className="mt-1 text-[13px] text-[var(--paper-on-dark-muted)]">
-                    My Trade Portal platform fee: 0% at every card volume. Next volume tier: none.
+                    Our card rate at this volume: {result.ourCardTier.tier.label}
+                    {result.ourCardTier.nextTierAt !== null
+                      ? ` · drops to ${mtpCardTierFor(result.ourCardTier.nextTierAt).tier.label} at £${result.ourCardTier.nextTierAt.toLocaleString('en-GB')}/mo`
+                      : ' · top tier reached'}
                   </p>
                 </div>
                 <div className="text-left md:text-right" aria-live="polite" data-testid="calculator-saving">
@@ -245,10 +267,19 @@ export default function CostComparison() {
                     <tr className="border-b border-[var(--rule-on-dark)]">
                       <th scope="row" className="py-3 pr-3 font-medium">Estimated card fees</th>
                       <td className="px-3 py-3">{money(result.competitor.monthlyCardFees)}</td>
-                      <td className="px-3 py-3">{money(result.ours.monthlyCardFees)}</td>
+                      <td className="px-3 py-3">{money(result.ours.monthlyCardFees - result.bnpl.monthlyFees)}</td>
                       <td className="px-3 py-3">{money(result.competitor.annualCardFees)}</td>
-                      <td className="pl-3 py-3">{money(result.ours.annualCardFees)}</td>
+                      <td className="pl-3 py-3">{money(result.ours.annualCardFees - result.bnpl.monthlyFees * 12)}</td>
                     </tr>
+                    {result.bnpl.monthlyFees > 0 && (
+                      <tr className="border-b border-[var(--rule-on-dark)]">
+                        <th scope="row" className="py-3 pr-3 font-medium">of which BNPL (Klarna)</th>
+                        <td className="px-3 py-3 text-[var(--paper-on-dark-muted)]">—</td>
+                        <td className="px-3 py-3">{money(result.bnpl.monthlyFees)}</td>
+                        <td className="px-3 py-3 text-[var(--paper-on-dark-muted)]">—</td>
+                        <td className="pl-3 py-3">{money(result.bnpl.monthlyFees * 12)}</td>
+                      </tr>
+                    )}
                     <tr className="font-display font-bold text-[var(--accent)]">
                       <th scope="row" className="py-3 pr-3">Total</th>
                       <td className="px-3 py-3" data-testid="competitor-monthly-total">{money(result.competitor.monthlyTotal)}</td>
@@ -322,7 +353,6 @@ export default function CostComparison() {
               <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
                 {result.platform.sourceUrl && <li><a href={result.platform.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{platform.name} pricing source</a></li>}
                 {result.platform.cardFee?.sourceUrl && <li><a href={result.platform.cardFee.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Card-fee source</a></li>}
-                <li><a href="https://stripe.com/gb/pricing" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Stripe UK pricing</a></li>
                 {result.platform.fxSourceUrl && <li><a href={result.platform.fxSourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">FX estimate source</a></li>}
               </ul>
             </div>

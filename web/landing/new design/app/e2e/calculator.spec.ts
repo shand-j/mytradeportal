@@ -11,8 +11,9 @@ test('calculator verifies the five-user Tradify worked example and carries the p
 
   await expect(full.getByTestId('competitor-monthly-subscription')).toHaveText('£185.00')
   await expect(full.getByTestId('competitor-monthly-total')).toHaveText('£452.00')
-  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£296.00')
-  await expect(full.getByTestId('calculator-saving')).toContainText('£156.00/mo')
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£341.00')
+  await expect(full.getByTestId('calculator-saving')).toContainText('£111.00/mo')
+  await expect(full.getByText(/Our card rate at this volume: 1\.8% \+ 20p/)).toBeVisible()
 
   const cta = full.getByRole('link', { name: 'Start free trial', exact: true })
   await expect(cta).toHaveAttribute('href', /plan=pro/)
@@ -26,11 +27,84 @@ test('calculator verifies the five-user Tradify worked example and carries the p
   await expect(full.getByLabel('Average invoice value (£)')).toHaveValue('250')
 })
 
+test('calculator shows the honest sole-trader gap at the default Tradify comparison', async ({ page }) => {
+  await page.goto('/')
+  const full = page.locator('#calculator')
+
+  // Defaults: Tradify Pro, 1 user, £5,000/mo, £250 average invoice.
+  await expect(full.getByLabel('Number of users')).toHaveValue('1')
+  await expect(full.getByLabel('Monthly card payments (£)')).toHaveValue('5000')
+  await expect(full.getByTestId('competitor-monthly-total')).toHaveText('£126.00')
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£143.00')
+  await expect(full.getByTestId('calculator-saving')).toContainText('£17.00/mo')
+  await expect(full.getByTestId('calculator-saving')).toContainText('more with My Trade Portal')
+  await expect(full.getByText(/Our card rate at this volume: 2\.0% \+ 20p/)).toBeVisible()
+  await expect(full.getByText(/drops to 1\.8% \+ 20p at £15,000\/mo/)).toBeVisible()
+})
+
+test('calculator reconciles the remaining #478 worked examples', async ({ page }) => {
+  await page.goto('/')
+  const full = page.locator('#calculator')
+  const users = full.getByLabel('Number of users')
+  const volume = full.getByLabel('Monthly card payments (£)')
+
+  // 3 users / £10k: us £267.00 (incl. 20p x 40 txns) vs Tradify £289.00.
+  await users.fill('3')
+  await volume.fill('10000')
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£267.00')
+  await expect(full.getByTestId('competitor-monthly-total')).toHaveText('£289.00')
+
+  // 10 users / £50k: us £1,009.00 vs Tradify £1,260.00.
+  await users.fill('10')
+  await volume.fill('50000')
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£1,009.00')
+  await expect(full.getByTestId('competitor-monthly-total')).toHaveText('£1,260.00')
+
+  // 15 users / £80k: us £1,543.00 vs Tradify £1,979.00.
+  await users.fill('15')
+  await volume.fill('80000')
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£1,543.00')
+  await expect(full.getByTestId('competitor-monthly-total')).toHaveText('£1,979.00')
+  await expect(full.getByText(/top tier reached/)).toBeVisible()
+
+  // Sole trader / £3k: honest gap, us £107.40 vs Tradify £90.40.
+  await users.fill('1')
+  await volume.fill('3000')
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£107.40')
+  await expect(full.getByTestId('competitor-monthly-total')).toHaveText('£90.40')
+  await expect(full.getByTestId('calculator-saving')).toContainText('more with My Trade Portal')
+})
+
+test('calculator BNPL share defaults to 0%, applies only at £1,000+ invoices, and excludes BNPL volume from the card tier', async ({ page }) => {
+  await page.goto('/')
+  const full = page.locator('#calculator')
+  const bnpl = full.getByLabel('BNPL share of card volume (%)')
+  const invoice = full.getByLabel('Average invoice value (£)')
+
+  await expect(bnpl).toHaveValue('0')
+
+  // Below the £1,000 BNPL floor the share is ignored.
+  await full.getByLabel('Number of users').fill('5')
+  await full.getByLabel('Monthly card payments (£)').fill('15000')
+  await invoice.fill('800')
+  await bnpl.fill('20')
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£332.75')
+  await expect(full.getByText(/BNPL is only available on invoices of £1,000 or more/)).toBeVisible()
+
+  // At a £1,250 average invoice, 20% BNPL volume (£3,000) is charged at
+  // 5.49% + 35p and the remaining £12,000 sets the 2.0% card tier.
+  await invoice.fill('1250')
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£466.46')
+  await expect(full.getByRole('row', { name: /of which BNPL \(Klarna\)/ })).toContainText('£165.54')
+  await expect(full.getByText(/Our card rate at this volume: 2\.0% \+ 20p/)).toBeVisible()
+})
+
 test('calculator applies seat limits, ServiceM8 job tiers, and honest fee exclusions', async ({ page }) => {
   await page.goto('/?platform=tradify&users=6&volume=10000&invoice=250&jobs=100')
   const full = page.locator('#calculator')
   await expect(full.getByRole('heading', { name: 'Team for 6 users' })).toBeVisible()
   await expect(full.getByRole('link', { name: 'Start free trial', exact: true })).toHaveAttribute('href', /plan=team/)
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£327.00')
 
   await full.getByLabel('Current platform').selectOption('powered_now')
   await expect(full.getByLabel('Their plan')).toHaveValue('professional')
@@ -62,8 +136,8 @@ test('hero rotates to the price comparison and supports manual selection', async
   await calculator.getByLabel('Users').fill('5')
   await calculator.getByLabel('Monthly card payments').fill('15000')
   await expect(calculator.getByTestId('compact-hero-competitor-total')).toHaveText('£452.00')
-  await expect(calculator.getByTestId('compact-hero-ours-total')).toHaveText('£296.00')
-  await expect(calculator.getByTestId('compact-hero-saving')).toContainText('£156.00/mo')
+  await expect(calculator.getByTestId('compact-hero-ours-total')).toHaveText('£341.00')
+  await expect(calculator.getByTestId('compact-hero-saving')).toContainText('£111.00/mo')
   await expect(calculator.getByRole('link', { name: 'Start free trial' })).toHaveAttribute('href', /plan=pro/)
 
   await page.getByTestId('hero-show-demo').click()
@@ -80,7 +154,7 @@ test('pricing comparison works at mobile width without horizontal page overflow'
   await expect(calculator).toBeVisible()
   await calculator.getByLabel('Users').fill('5')
   await calculator.getByLabel('Monthly card payments').fill('15000')
-  await expect(calculator.getByTestId('compact-pricing-saving')).toContainText('£156.00/mo')
+  await expect(calculator.getByTestId('compact-pricing-saving')).toContainText('£111.00/mo')
   await expect(calculator.getByRole('link', { name: 'Full breakdown' })).toHaveAttribute('href', /#calculator$/)
 
   const dimensions = await page.evaluate(() => ({
