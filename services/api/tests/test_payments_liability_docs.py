@@ -25,5 +25,6 @@ def test_help_copy_matches_destination_charge_fee_ownership() -> None:
         / "help"
         / "articles.ts"
     ).read_text(encoding="utf-8")
-    assert "destination-charge setup" in text
-    assert "fees are debited from the platform balance first" in text
+    assert "My Trade Portal takes a tiered invoice-payment fee" in text
+    assert "Stripe’s own processing and dispute fees are included in the fee shown" in text  # noqa: RUF001
+    assert "no separate Stripe bill" in text
