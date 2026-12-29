@@ -75,7 +75,7 @@ My Trade Portal Limited (“we”, “us”) and the business subscribing to the
 
 ### 7. AI features — data use and outputs
 
-**7.1 AI backends.** AI features are powered by third-party AI models provided through API services, currently Kimi (Moonshot AI) and OpenAI. Which backend handles a request may depend on the feature. Both are sub-processors under Schedule 1; changes follow the notice process there.
+**7.1 AI backends.** AI features are powered by third-party AI models provided through API services, currently Kimi (Moonshot AI) and OpenAI. Optional photo analysis, when activated, is processed by OVHcloud AI Endpoints (France, Gravelines) using Qwen vision models. Which backend handles a request may depend on the feature. All AI providers are sub-processors under Schedule 1; changes follow the notice process there.
 
 **7.2 Zero model training.** Your prompts, job notes, site photos, homeowner records and AI outputs are processed solely to deliver the service to you. They are never used to train, fine-tune or improve shared, foundation or third-party AI models — by us or, under our API arrangements, by our AI providers.
 
