@@ -16,6 +16,7 @@ from app.database import get_db
 from app.dependencies import TenantDep, _extract_token, ensure_tier_feature
 from app.email import send_customer_email, tenant_reply_to
 from app.email_templates import chat_message as chat_message_template
+from app.llm_privacy import direct_identifiers
 from app.models import Communication, Contact, Customer, QuoteRequest, Tenant, User
 from app.portal_links import APP_CONTACT_PREFERENCE, magic_link_url
 from app.push import notify_customer, notify_staff
@@ -451,12 +452,20 @@ async def ai_followup(
     ai_turn_count = sum(1 for comm in prior_records if comm.sender_role == "ai")
 
     description = build_triage_description(quote_request)
+    contact = (
+        await db.get(Contact, quote_request.contact_id)
+        if quote_request.contact_id is not None
+        else None
+    )
 
     try:
         result = await generate_followup(
             description,
             prior_messages,
             final_turn=ai_turn_count + 1 >= max_followup_turns,
+            privacy_identifiers=direct_identifiers(
+                quote_request.structured_data, contact, tenant, actor
+            ),
             telemetry=AiCallContext(
                 feature="triage_followup",
                 db=db,

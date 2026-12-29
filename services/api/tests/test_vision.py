@@ -12,6 +12,16 @@ from app.rag.vision import ImageRef, build_data_url, caption_images
 from app.schemas import QuoteRead
 
 
+@pytest.fixture(autouse=True)
+def _approved_test_vision_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(generation_config.settings, "llm_vision_processing_region", "uk_eu")
+    monkeypatch.setattr(
+        generation_config.settings, "llm_vision_api_base", "https://eu-ai.example.com/v1"
+    )
+    monkeypatch.setattr(generation_config.settings, "llm_vision_model", "openai/kimi-k3.1-pro")
+    monkeypatch.setattr(generation_config.settings, "llm_vision_reasoning_effort", "high")
+
+
 def _mock_vision_response(content: str) -> MagicMock:
     mock_response = MagicMock()
     mock_response.choices = [MagicMock(message=MagicMock(content=content))]
@@ -45,6 +55,9 @@ async def test_caption_images_sends_photo_to_vision_model() -> None:
         "The photo shows an old consumer unit with rewireable fuses and no RCD protection."
     ]
     kwargs = call.call_args.kwargs
+    assert kwargs["model"] == "openai/kimi-k3.1-pro"
+    assert kwargs["reasoning_effort"] == "high"
+    assert kwargs["api_base"] == "https://eu-ai.example.com/v1"
     content = kwargs["messages"][0]["content"]
     assert content[0]["type"] == "text"
     assert content[1] == {
@@ -161,3 +174,27 @@ def test_quote_read_exposes_ai_observations() -> None:
 def test_quote_read_ai_observations_default_empty() -> None:
     quote = QuoteRead.model_validate(_quote_payload({"rag": {"confidence": 0.5}}))
     assert quote.ai_observations == []
+
+
+@pytest.mark.asyncio
+async def test_caption_images_blocks_moonshot_before_provider_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        generation_config.settings, "llm_vision_api_base", "https://api.moonshot.ai/v1"
+    )
+    with patch("app.rag.vision.acompletion", new=AsyncMock()) as call:
+        generation_config.settings.openai_api_key = "sk-test"
+        observations = await caption_images([ImageRef(url="data:image/jpeg;base64,AAAA")])
+    assert observations == []
+    call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_caption_images_drops_truncated_observation() -> None:
+    response = _mock_vision_response("Incomplete")
+    response.choices[0].finish_reason = "length"
+    with patch("app.rag.vision.acompletion", new=AsyncMock(return_value=response)):
+        generation_config.settings.openai_api_key = "sk-test"
+        observations = await caption_images([ImageRef(url="data:image/jpeg;base64,AAAA")])
+    assert observations == []

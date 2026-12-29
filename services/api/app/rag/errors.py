@@ -10,6 +10,7 @@ LLM_TIMEOUT = "llm_timeout"
 LLM_RATE_LIMIT = "llm_rate_limited"
 LLM_CONNECTION = "llm_connection_failed"
 LLM_UNAVAILABLE = "llm_unavailable"
+LLM_TRUNCATED = "llm_response_truncated"
 
 PUBLIC_MESSAGES: dict[str, str] = {
     LLM_AUTH_ERROR: "The AI provider is not configured correctly. Please retry later.",
@@ -17,6 +18,7 @@ PUBLIC_MESSAGES: dict[str, str] = {
     LLM_RATE_LIMIT: "The AI service is busy. Please wait a moment and try again.",
     LLM_CONNECTION: "The AI service could not be reached. Please try again.",
     LLM_UNAVAILABLE: "The AI service is temporarily unavailable. Please try again.",
+    LLM_TRUNCATED: "The AI response was incomplete, so it was discarded. Please try again.",
 }
 
 

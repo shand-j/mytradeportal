@@ -42,7 +42,8 @@ from app.ai_telemetry import (
 from app.audit import Actions, write_audit_log
 from app.calculations import apply_quote_rounding, calculate_quote_totals
 from app.database import get_db_session
-from app.models import Quote, QuoteLineItem, QuoteRequest, Tenant
+from app.llm_privacy import direct_identifiers, redact_customer_text
+from app.models import Contact, Quote, QuoteLineItem, QuoteRequest, Tenant
 from app.push import notify_customer, notify_staff
 from app.rag.errors import redact_provider_detail
 from app.rls import set_tenant_in_session
@@ -273,6 +274,15 @@ async def start_ai_triage(
         return
 
     description = build_triage_description(quote_request)
+    contact = (
+        await db.get(Contact, quote_request.contact_id)
+        if quote_request.contact_id is not None
+        else None
+    )
+    description = redact_customer_text(
+        description,
+        direct_identifiers(quote_request.structured_data, contact, tenant),
+    )
     # Join the quote-level trace when the triage follows an AI draft so the
     # follow-up call lands in the same funnel.
     triage_trace_id: str | None = None
@@ -605,12 +615,20 @@ async def requote_after_triage_close(tenant_id: UUID, quote_request_id: UUID) ->
             image_observations = await quotes_router._caption_quote_request_media(
                 db, tenant, quote_request, requote_telemetry
             )
+            privacy_contact = (
+                await db.get(Contact, quote_request.contact_id)
+                if quote_request.contact_id is not None
+                else None
+            )
             generated = await quotes_router.generate_quote_from_prompt(  # type: ignore[attr-defined]
                 job_description=description,
                 cost_items=retrieved,
                 tenant_settings=tenant.settings,
                 image_observations=image_observations,
                 telemetry=requote_telemetry,
+                privacy_identifiers=direct_identifiers(
+                    quote_request.structured_data, privacy_contact, tenant
+                ),
             )
             completeness = quotes_router._intake_completeness(description, quote_request)
             validated = quotes_router.validate_generated_quote(  # type: ignore[attr-defined]

@@ -112,6 +112,18 @@ models via separate knobs — `LLM_REFINE_MODEL` for `/quotes/{id}/refine` and
 timeout/retry settings; empty inherits `LLM_MODEL`). `LLM_VISION_MODEL` covers
 photo captioning (above), and `INTAKE_TRIAGE_MODEL` the portal form's inline
 triage check.
+- **K3 migration, response integrity and privacy (issues #461/#465/#532):**
+  production uses `openai/kimi-k3.1-pro` for flagship generation and
+  `openai/kimi-k3.2-flash` for chat, forwarded-message extraction and refinement.
+  K3 always reasons, so routine routes explicitly use `low` reasoning and vision
+  uses `high`; do not inherit Moonshot's `max` default. Every non-streaming call
+  checks `finish_reason` through `app/rag/response.py`; length/max-token JSON is
+  discarded with `llm_response_truncated`. Usage telemetry records reasoning
+  tokens separately, and `app/ai_pricing.py` carries current K3 and historical K2
+  price lists. Direct identifiers are redacted before prompts and Langfuse.
+  Customer photos are blocked unless `LLM_VISION_API_BASE` is a non-Moonshot
+  endpoint and `LLM_VISION_PROCESSING_REGION=uk_eu`; the first-party Moonshot
+  vision route can never satisfy that guard.
 - `services/api/evals/` is a golden-set eval harness: 15 representative UK
 domestic jobs scored on kind coverage, keyword hit-rate, guide price band, and
 line-count sanity. It is line-style aware: `--line-style job_summary` scores
@@ -954,6 +966,10 @@ Key variables (see `.env.example` for the full template):
 - `LLM_REFINE_MODEL`, `LLM_FOLLOWUP_MODEL` (+ per-route timeout/retry knobs),
   `LLM_VISION_MODEL`, `INTAKE_TRIAGE_MODEL` — fast/vision model routes (empty
   inherits `LLM_MODEL`)
+- `LLM_REASONING_EFFORT`, `LLM_CHAT_REASONING_EFFORT`,
+  `LLM_EXTRACTION_REASONING_EFFORT`, `LLM_VISION_REASONING_EFFORT` — explicit K3
+  reasoning budgets; `LLM_VISION_API_BASE`, `LLM_VISION_API_KEY` and
+  `LLM_VISION_PROCESSING_REGION=uk_eu` control the separate photo route
 - `EMBEDDING_MODEL`, `EMBEDDING_API_BASE`, `EMBEDDING_API_KEY`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_CLIENT_ID`,
   `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express)

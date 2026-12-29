@@ -10,7 +10,7 @@ own knowledge so a plausible job never comes back empty.
 The chat call goes through LiteLLM against any OpenAI-compatible endpoint. To
 use Kimi / Moonshot, point ``LLM_API_BASE`` at ``https://api.moonshot.ai/v1``,
 set ``LLM_API_KEY`` and use an ``openai/``-prefixed ``LLM_MODEL`` (e.g.
-``openai/kimi-k2.6``); no code change is required.
+``openai/kimi-k3.1-pro``); no code change is required.
 """
 
 import json
@@ -26,12 +26,14 @@ from openai import APIError
 from app.ai_pricing import estimate_cost
 from app.ai_telemetry import AiCallContext, AiCallTracker
 from app.config import settings
+from app.llm_privacy import redact_customer_text
 from app.rag.errors import (
     LLM_AUTH_ERROR,
     LLMProviderError,
     log_llm_provider_error,
     provider_error_from,
 )
+from app.rag.response import reasoning_kwargs, response_content
 from app.rag.validation import QUOTE_LINE_STYLE_JOB_SUMMARY, resolve_quote_line_style
 
 logger = structlog.get_logger("api.rag")
@@ -176,6 +178,14 @@ def _extract_usage(response: Any) -> dict[str, int] | None:
     cached_tokens = getattr(details, "cached_tokens", None) if details is not None else None
     if cached_tokens:
         result["cached_tokens"] = int(cached_tokens)
+    completion_details = getattr(usage, "completion_tokens_details", None)
+    reasoning_tokens = (
+        getattr(completion_details, "reasoning_tokens", None)
+        if completion_details is not None
+        else None
+    )
+    if reasoning_tokens is not None:
+        result["reasoning_tokens"] = int(reasoning_tokens)
     return result
 
 
@@ -732,7 +742,7 @@ def resolve_refine_route() -> tuple[str, str, str]:
 
     A refine is a constrained edit of existing line items, so it defaults to
     the cheap/fast ``llm_refine_model``: on the flagship ``llm_model`` (e.g.
-    Kimi k2.6) a single chat completion reliably takes 60-120s, which races
+    Kimi K3.1 Pro) a single chat completion can race
     the 120s server-side refine budget even on a healthy provider. Set
     ``llm_refine_model`` empty (or to the flagship id) to opt back into the
     flagship. See :func:`_resolve_fast_route` for the routing rules.
@@ -745,6 +755,7 @@ async def generate_followup(
     prior_messages: list[dict[str, str]],
     final_turn: bool = False,
     telemetry: AiCallContext | None = None,
+    privacy_identifiers: list[str] | tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Call the configured LLM to produce the next chat turn for the homeowner.
 
@@ -769,6 +780,10 @@ async def generate_followup(
         raise LLMProviderError(LLM_AUTH_ERROR, "LLM API key is not configured")
 
     messages = _build_followup_messages(job_description, prior_messages, final_turn=final_turn)
+    messages = [
+        {**message, "content": redact_customer_text(message["content"], privacy_identifiers)}
+        for message in messages
+    ]
     completion_kwargs: dict[str, Any] = {
         "model": model,
         "messages": messages,
@@ -779,6 +794,7 @@ async def generate_followup(
         "timeout": settings.llm_followup_timeout_seconds,
         "num_retries": settings.llm_followup_max_retries,
         "max_tokens": settings.llm_followup_max_tokens,
+        **reasoning_kwargs(model, settings.llm_chat_reasoning_effort),
     }
     if settings.llm_temperature is not None and _model_allows_custom_temperature(model):
         completion_kwargs["temperature"] = settings.llm_temperature
@@ -821,7 +837,7 @@ async def generate_followup(
         )
         raise provider_error_from(exc) from exc
 
-    content = response.choices[0].message.content
+    content = response_content(response)
     if not content:
         logger.warning(
             "llm_followup_empty",
@@ -915,6 +931,7 @@ async def generate_quote_from_prompt(
     api_base: str | None = None,
     api_key: str | None = None,
     telemetry: AiCallContext | None = None,
+    privacy_identifiers: list[str] | tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Call the configured LLM and return parsed guide-priced line items.
 
@@ -970,6 +987,7 @@ async def generate_quote_from_prompt(
         knowledge_chunks=knowledge_chunks,
         image_observations=image_observations,
     )
+    prompt = redact_customer_text(prompt, privacy_identifiers)
     completion_kwargs: dict[str, Any] = {
         "model": resolved_model,
         "messages": [
@@ -980,6 +998,7 @@ async def generate_quote_from_prompt(
         "response_format": {"type": "json_object"},
         "timeout": settings.llm_timeout_seconds,
         "num_retries": settings.llm_max_retries,
+        **reasoning_kwargs(resolved_model, settings.llm_reasoning_effort),
     }
     # Kimi's kimi-k* models reject a custom temperature; omit it for them.
     if settings.llm_temperature is not None and _model_allows_custom_temperature(resolved_model):
@@ -1026,7 +1045,7 @@ async def generate_quote_from_prompt(
         )
         raise provider_error_from(exc) from exc
 
-    content = response.choices[0].message.content
+    content = response_content(response)
     if not content:
         logger.warning(
             "llm_quote_empty",
@@ -1057,7 +1076,9 @@ async def generate_quote_from_prompt(
 
 
 async def summarise_forwarded_messages(
-    forwarded_messages: list[str], telemetry: AiCallContext | None = None
+    forwarded_messages: list[str],
+    telemetry: AiCallContext | None = None,
+    privacy_identifiers: list[str] | tuple[str, ...] = (),
 ) -> str:
     """Summarise one or more forwarded customer messages into an editable job description."""
     cleaned = [message.strip() for message in forwarded_messages if message.strip()]
@@ -1085,6 +1106,10 @@ async def summarise_forwarded_messages(
             ),
         },
     ]
+    messages = [
+        {**message, "content": redact_customer_text(message["content"], privacy_identifiers)}
+        for message in messages
+    ]
     completion_kwargs: dict[str, Any] = {
         "model": model,
         "messages": messages,
@@ -1092,6 +1117,7 @@ async def summarise_forwarded_messages(
         "timeout": settings.llm_followup_timeout_seconds,
         "num_retries": settings.llm_followup_max_retries,
         "max_tokens": settings.llm_followup_max_tokens,
+        **reasoning_kwargs(model, settings.llm_extraction_reasoning_effort),
     }
     if settings.llm_temperature is not None and _model_allows_custom_temperature(model):
         completion_kwargs["temperature"] = settings.llm_temperature
@@ -1113,7 +1139,7 @@ async def summarise_forwarded_messages(
     except (httpx.HTTPError, ConnectionError, OSError) as exc:
         raise RuntimeError(f"LLM service unavailable: {exc}") from exc
 
-    content = response.choices[0].message.content
+    content = response_content(response)
     summary = content.strip() if content else ""
     if not summary:
         raise RuntimeError("LLM returned an empty job description")

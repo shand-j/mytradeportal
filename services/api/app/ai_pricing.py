@@ -24,7 +24,18 @@ from decimal import Decimal
 PriceEntry = tuple[date, Decimal, Decimal, Decimal | None]
 
 PRICE_LISTS: dict[str, list[PriceEntry]] = {
-    # Moonshot Kimi K2.6 (list-price estimates).
+    # Moonshot current K3 catalogue, USD per 1K tokens. Keep K2 below for
+    # historical reconciliation after its planned December 2026 retirement.
+    "kimi-k3.1-pro-highspeed": [
+        (date(2026, 10, 31), Decimal("0.004"), Decimal("0.020"), Decimal("0.0002")),
+    ],
+    "kimi-k3.1-pro": [
+        (date(2026, 10, 31), Decimal("0.002"), Decimal("0.010"), Decimal("0.0002")),
+    ],
+    "kimi-k3.2-flash": [
+        (date(2026, 12, 29), Decimal("0.0003"), Decimal("0.0012"), Decimal("0.000006")),
+    ],
+    # Moonshot Kimi K2.6 (historical list-price estimates).
     "kimi-k2.6": [
         (date(2025, 1, 1), Decimal("0.0008"), Decimal("0.0030"), None),
         (date(2025, 9, 1), Decimal("0.0006"), Decimal("0.0025"), None),
