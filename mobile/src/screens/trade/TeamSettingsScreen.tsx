@@ -9,6 +9,7 @@ import { Screen } from "../../components/ui/Screen";
 import { SelectableChip } from "../../components/ui/SelectableChip";
 import { Text } from "../../components/ui/Text";
 import { inviteUser, useTeamUsers } from "../../api/users";
+import { resolvePlanKey, useSubscription } from "../../api/billing";
 import { ApiError, NetworkError } from "../../lib/apiClient";
 
 export type TeamSettingsScreenProps = {
@@ -32,6 +33,10 @@ export function TeamSettingsScreen({ onClose }: TeamSettingsScreenProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { users, isLoading } = useTeamUsers();
+  const { data: subscription } = useSubscription();
+  const canChooseRoles = subscription?.planKey
+    ? resolvePlanKey(subscription.planKey) === "team"
+    : false;
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -153,22 +158,29 @@ export function TeamSettingsScreen({ onClose }: TeamSettingsScreenProps) {
             keyboardType="email-address"
             autoCapitalize="none"
           />
-          <View className="gap-1">
-            <Text variant="body" weight="semibold">
-              Role
-            </Text>
-            <View className="flex-row flex-wrap gap-2">
-              {ROLE_OPTIONS.map((option) => (
-                <SelectableChip
-                  key={option.key}
-                  testID={`team-invite-role-${option.key}`}
-                  label={option.label}
-                  selected={role === option.key}
-                  onPress={() => setRole(option.key)}
-                />
-              ))}
+          {canChooseRoles ? (
+            <View className="gap-1">
+              <Text variant="body" weight="semibold">
+                Role
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {ROLE_OPTIONS.map((option) => (
+                  <SelectableChip
+                    key={option.key}
+                    testID={`team-invite-role-${option.key}`}
+                    label={option.label}
+                    selected={role === option.key}
+                    onPress={() => setRole(option.key)}
+                  />
+                ))}
+              </View>
             </View>
-          </View>
+          ) : (
+            <Text variant="caption" color="secondary">
+              New members join as engineers. Team includes role selection for office managers and
+              admins.
+            </Text>
+          )}
           {error ? (
             <Text testID="team-invite-error" variant="caption" color="warning">
               {error}

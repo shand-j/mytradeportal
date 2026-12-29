@@ -50,7 +50,13 @@ from app.calculations import (
 )
 from app.config import settings
 from app.database import get_db
-from app.dependencies import AiAllowanceDep, CurrentUserDep, TenantDep, single_active_user
+from app.dependencies import (
+    AiAllowanceDep,
+    CurrentUserDep,
+    TenantDep,
+    single_active_user,
+    tenant_has_feature,
+)
 from app.dispatch import enforce_assignment_guardrails
 from app.email import resolve_customer_magic_link, send_customer_email, tenant_reply_to
 from app.email_templates import quote_ready as quote_ready_template
@@ -1492,21 +1498,22 @@ async def _load_quote_request_image_refs(
 
 async def _caption_quote_request_media(
     db: AsyncSession,
-    tenant_id: UUID,
+    tenant: Tenant,
     quote_request: QuoteRequest | None,
     telemetry: AiCallContext | None,
 ) -> list[str]:
     """Caption the lead's photos so generation is conditioned on what they show.
 
-    Returns the vision-step observations (empty when the lead has no photos or
-    captioning failed — generation then proceeds exactly as before). Caption
-    calls are tracked under the ``media_observation`` feature so their cost is
-    attributable separately from the draft generation itself.
+    Returns the vision-step observations (empty when the lead has no photos,
+    the tier excludes drawing analysis, or captioning failed — generation then
+    proceeds exactly as before). Caption calls are tracked under the
+    ``media_observation`` feature so their cost is attributable separately from
+    the draft generation itself.
     """
     if quote_request is None:
         return []
-    image_refs = await _load_quote_request_image_refs(db, tenant_id, quote_request.id)
-    if not image_refs:
+    image_refs = await _load_quote_request_image_refs(db, tenant.id, quote_request.id)
+    if not image_refs or not await tenant_has_feature(tenant, db, "drawing_analysis"):
         return []
     caption_context = (
         replace(telemetry, feature=FEATURE_MEDIA_OBSERVATION, parent_event_id=None)
@@ -1527,7 +1534,7 @@ async def _generate_rag_quote(
     """Populate a quote using the faster RAG path (retrieval + LLM)."""
     started = time.perf_counter()
     retrieved, retrieval_status = await search_cost_items_with_status(data.description)
-    image_observations = await _caption_quote_request_media(db, tenant.id, quote_request, telemetry)
+    image_observations = await _caption_quote_request_media(db, tenant, quote_request, telemetry)
     generated = await generate_quote_from_prompt(
         job_description=data.description,
         cost_items=retrieved,

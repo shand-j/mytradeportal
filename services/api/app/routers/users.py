@@ -21,6 +21,7 @@ from app.dependencies import (
     RequireManagerDep,
     TenantDep,
     _tenant_plan,
+    ensure_tier_feature,
     seats_in_use,
 )
 from app.email import send_event_email, tenant_reply_to
@@ -628,6 +629,8 @@ async def invite_user(
     plan = await _tenant_plan(tenant, db)
     if await seats_in_use(db, tenant.id) >= plan.seats:
         raise _seat_limit_error(plan)
+    if data.role != "engineer":
+        await ensure_tier_feature(tenant, db, "roles_permissions")
 
     user = User(
         tenant_id=tenant.id,

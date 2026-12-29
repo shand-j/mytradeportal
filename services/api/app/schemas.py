@@ -57,6 +57,8 @@ class TenantCreate(BaseModel):
     # Public contact email (portal "Email us" chip, quote/invoice Reply-To).
     # Defaults to the admin's work email when not given explicitly.
     email: EmailStr | None = None
+    # Selected launch tier; older native clients omit it and retain Sole Trader.
+    plan_key: str = "sole_trader"
 
     # Optional atomic bootstrap of the tenant's first admin user. All three
     # fields must be provided together; when omitted only the tenant is

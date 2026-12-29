@@ -3,9 +3,12 @@
 from decimal import Decimal
 from typing import Any
 from unittest.mock import AsyncMock, patch
+from uuid import UUID
 
 import pytest
+from app.models import Subscription
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 pytestmark = pytest.mark.asyncio
 
@@ -82,6 +85,30 @@ async def test_dashboard_kpis_reflect_data(admin_client: AsyncClient) -> None:
     # Bootstrap tenant has not answered the onboarding Tax step, so it is not
     # VAT registered: £100 x 4 at 0% VAT.
     assert Decimal(str(data["kpi"]["revenue_this_month"])) == Decimal("400.00")
+
+
+@pytest.mark.parametrize(
+    ("plan_key", "expected_status"),
+    [("sole_trader", 403), ("pro", 403), ("team", 200)],
+)
+async def test_ai_insights_requires_team_reporting(
+    uncomped_admin_client: AsyncClient,
+    db: AsyncSession,
+    plan_key: str,
+    expected_status: int,
+) -> None:
+    tenant_id = UUID(uncomped_admin_client.headers["X-Tenant-ID"])
+    db.add(Subscription(tenant_id=tenant_id, plan_key=plan_key, status="active"))
+    await db.commit()
+
+    response = await uncomped_admin_client.get("/analytics/ai-insights")
+
+    assert response.status_code == expected_status, response.text
+    if expected_status == 403:
+        detail = response.json()["detail"]
+        assert detail["detail"] == "feature_not_in_plan"
+        assert detail["feature"] == "team_reporting"
+        assert "Team" in detail["upgrade_hint"]
 
 
 async def test_ai_insights_returns_expected_structure(admin_client: AsyncClient) -> None:

@@ -7,7 +7,8 @@ from uuid import UUID
 
 import httpx
 import pytest
-from app.models import Subscription, Tenant
+from app.models import Subscription, Tenant, User
+from fastapi import HTTPException
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -678,14 +679,14 @@ async def test_price_id_falls_back_to_legacy_vars(clean_price_env: pytest.Monkey
     assert _price_id_for_plan("sole_trader") == "pri_legacy_starter"
     assert _price_id_for_plan("pro") == "pri_legacy_pro"
     assert _price_id_for_plan("team") == "pri_legacy_business"
-    # Annual interval with only legacy (monthly) prices configured still falls
-    # back so existing subscriptions keep working with the current catalogue.
-    assert _price_id_for_plan("pro", "year") == "pri_legacy_pro"
+    # Annual checkout must never substitute a monthly legacy price.
+    with pytest.raises(HTTPException) as excinfo:
+        _price_id_for_plan("pro", "year")
+    assert excinfo.value.status_code == 400
 
 
 async def test_price_id_rejects_unconfigured_plan(clean_price_env: pytest.MonkeyPatch) -> None:
     from app.routers.billing import _price_id_for_plan
-    from fastapi import HTTPException
 
     clean_price_env.setattr("app.routers.billing.settings.paddle_price_id_pro", "")
 
@@ -696,7 +697,6 @@ async def test_price_id_rejects_unconfigured_plan(clean_price_env: pytest.Monkey
 
 async def test_price_id_rejects_unknown_plan(clean_price_env: pytest.MonkeyPatch) -> None:
     from app.routers.billing import _price_id_for_plan
-    from fastapi import HTTPException
 
     with pytest.raises(HTTPException) as excinfo:
         _price_id_for_plan("enterprise")
@@ -708,7 +708,7 @@ async def test_checkout_ignores_seats_and_sends_flat_subscription(
     clean_price_env: pytest.MonkeyPatch,
     paddle_customer: AsyncMock,
 ) -> None:
-    """Flat pricing: one subscription per business, unlimited users. A stale
+    """Flat pricing: one subscription per business with the plan's seat cap. A stale
     client may still POST ``seats`` (the schema field lingers) — it must be
     accepted and ignored, with no quantity reaching the Paddle client."""
     clean_price_env.setenv("PADDLE_PRICE_ID_TEAM_MONTH", "pri_new_team_m")
@@ -1074,6 +1074,72 @@ async def test_plan_change_prorates_and_mirrors_new_plan(
     assert sub is not None
     assert sub.plan_key == "team"
     assert sub.paddle_price_id == "pri_new_team_m"
+
+
+async def test_downgrade_preserves_staff_but_blocks_new_invites_above_cap(
+    admin_client: AsyncClient,
+    db: AsyncSession,
+    clean_price_env: pytest.MonkeyPatch,
+) -> None:
+    clean_price_env.setenv("PADDLE_PRICE_ID_PRO_MONTH", "pri_new_pro_m")
+    tenant_id = UUID(admin_client.headers["X-Tenant-ID"])
+    db.add(
+        Subscription(
+            tenant_id=tenant_id,
+            plan_key="team",
+            status="active",
+            paddle_subscription_id="sub_downgrade_1",
+            paddle_customer_id="ctm_test_1",
+        )
+    )
+    for index in range(5):
+        db.add(
+            User(
+                tenant_id=tenant_id,
+                email=f"existing-{index}@test.local",
+                full_name=f"Existing Staff {index}",
+                role="engineer",
+                is_active=True,
+            )
+        )
+    await db.commit()
+
+    fake = AsyncMock(
+        return_value=_paddle_subscription_entity(
+            subscription_id="sub_downgrade_1",
+            tenant_id=str(tenant_id),
+            price_id="pri_new_pro_m",
+            product_id="pro_mtp_pro",
+        )
+    )
+
+    async def fake_upsert(event_type: str, event_data: dict[str, Any]) -> None:
+        assert event_type == "subscription.updated"
+        row = await db.scalar(select(Subscription).where(Subscription.tenant_id == tenant_id))
+        assert row is not None
+        row.paddle_price_id = event_data["items"][0]["price"]["id"]
+        row.plan_key = "pro"
+        await db.commit()
+
+    with (
+        patch("app.routers.billing.update_subscription", new=fake),
+        patch("app.routers.billing._upsert_subscription", new=fake_upsert),
+    ):
+        response = await admin_client.post("/billing/plan-change", json={"plan_key": "pro"})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["seats"] == 5
+    assert response.json()["seats_in_use"] == 6
+    users = await admin_client.get("/users")
+    assert users.status_code == 200
+    assert len([user for user in users.json() if not user["invite_pending"]]) == 6
+
+    invited = await admin_client.post(
+        "/users/invite",
+        json={"email": "after-downgrade@test.local", "full_name": "After Downgrade"},
+    )
+    assert invited.status_code == 403
+    assert invited.json()["detail"]["detail"] == "seat_limit_reached"
 
 
 async def test_plan_change_404_without_subscription(admin_client: AsyncClient) -> None:

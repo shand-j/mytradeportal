@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 import pytest
-from app.models import Communication, Contact, QuoteRequest, User
+from app.models import Communication, Contact, QuoteRequest, Subscription, User
 from app.rag.errors import LLM_RATE_LIMIT, LLMProviderError
 from app.rls import set_tenant_in_session
 from app.security import get_password_hash
@@ -113,6 +113,40 @@ async def _create_lead(db: AsyncSession, tenant_id: UUID) -> QuoteRequest:
     db.add(quote_request)
     await db.flush()
     return quote_request
+
+
+@pytest.mark.parametrize(
+    ("plan_key", "expected_status"),
+    [("sole_trader", 403), ("pro", 200), ("team", 200)],
+)
+async def test_ai_followup_requires_customer_chat_assistant(
+    uncomped_admin_client: AsyncClient,
+    db: AsyncSession,
+    plan_key: str,
+    expected_status: int,
+) -> None:
+    tenant_id = UUID(uncomped_admin_client.headers["X-Tenant-ID"])
+    db.add(Subscription(tenant_id=tenant_id, plan_key=plan_key, status="active"))
+    quote_request = await _create_lead(db, tenant_id)
+    await db.commit()
+    generate = AsyncMock(
+        return_value={"confidence": 40, "complete": False, "message": "Where is the board?"}
+    )
+
+    with patch("app.routers.communications.generate_followup", new=generate):
+        response = await uncomped_admin_client.post(
+            f"/communications/{quote_request.id}/ai-followup"
+        )
+
+    assert response.status_code == expected_status, response.text
+    if expected_status == 403:
+        detail = response.json()["detail"]
+        assert detail["detail"] == "feature_not_in_plan"
+        assert detail["feature"] == "customer_chat_assistant"
+        assert "Pro" in detail["upgrade_hint"]
+        generate.assert_not_awaited()
+    else:
+        generate.assert_awaited_once()
 
 
 async def test_ai_followup_merges_extracted_facts(

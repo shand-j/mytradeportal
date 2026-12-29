@@ -603,7 +603,7 @@ async def requote_after_triage_close(tenant_id: UUID, quote_request_id: UUID) ->
             # Same photo conditioning as the initial draft: the lead's photos
             # still apply to the regenerated quote.
             image_observations = await quotes_router._caption_quote_request_media(
-                db, tenant_id, quote_request, requote_telemetry
+                db, tenant, quote_request, requote_telemetry
             )
             generated = await quotes_router.generate_quote_from_prompt(  # type: ignore[attr-defined]
                 job_description=description,

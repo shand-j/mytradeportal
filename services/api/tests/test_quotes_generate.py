@@ -19,6 +19,7 @@ from app.models import (
     Quote,
     QuoteLineItem,
     QuoteRequest,
+    Subscription,
     Tenant,
 )
 from app.rag.errors import LLM_TIMEOUT, LLMProviderError
@@ -1894,10 +1895,17 @@ async def test_generate_records_unpriced_usage_when_model_unknown(
 
 
 @pytest.mark.asyncio
-async def test_generate_quote_from_lead_surfaces_photo_observations(client: AsyncClient) -> None:
-    """A lead with photos: the vision captions reach the generation call and
-    the observations are exposed on the quote as ai_observations."""
+async def test_generate_quote_from_lead_surfaces_photo_observations(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """A Pro lead with photos exposes the resulting AI observations."""
     tenant = await _create_tenant(client, f"sparky-{uuid4().hex[:8]}")
+    await db.execute(
+        sa_update(Subscription)
+        .where(Subscription.tenant_id == UUID(tenant["id"]))
+        .values(plan_key="pro")
+    )
+    await db.commit()
 
     submit = await client.post(
         f"/businesses/{tenant['slug']}/quote-requests",

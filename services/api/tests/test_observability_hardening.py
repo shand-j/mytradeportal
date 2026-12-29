@@ -54,6 +54,7 @@ from app.models import (
     Customer,
     Invoice,
     QuoteRequest,
+    Subscription,
     Tenant,
 )
 from app.quote_automation import start_ai_triage
@@ -257,6 +258,8 @@ async def test_intake_chat_customer_token_records_customer_actor(
     """Wired call site: the intake chat driven by a CUSTOMER token builds its
     telemetry context with actor_type=customer (and no entry channel)."""
     tenant, customer, quote_request = await _make_lead_for_actor_tests(db)
+    db.add(Subscription(tenant_id=tenant.id, plan_key="pro", status="active"))
+    await db.commit()
     captured: dict[str, Any] = {}
     token = create_access_token(
         user_id=customer.id,

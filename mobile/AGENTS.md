@@ -29,7 +29,7 @@ pnpm test:unit    # Vitest unit tests
 - `src/theme/` — theme provider + business branding override hooks (backed by Zustand `businessStore`).
 - `src/contexts/` — thin compatibility wrappers around Zustand stores (keeps existing `useAuth` hook).
 - `src/stores/` — Zustand stores (`authStore`, `businessStore`).
-- `src/store/subscriptionStore.ts` — StoreKit products, entitlement, purchase and restore state; see `README.md` for launch configuration and mocked tests. The final onboarding plan step can open the StoreKit paywall directly, with prices supplied by Apple.
+- `src/store/subscriptionStore.ts` — StoreKit products, entitlement, purchase and restore state; see `README.md` for launch configuration and mocked tests. The onboarding plan step requires an explicit tier before tenant registration, persists it with the trial/legal record, and can open the StoreKit paywall after setup with prices supplied by Apple.
 - `src/hooks/` — reusable hooks including `useNavigationAdapter` (React Navigation-compatible API over Expo Router).
 - `src/components/navigation/` — custom bottom tab bar used by trade and customer route groups.
 - `src/components/ui/` — reusable themed components (`Text`, `Button`, `Screen`, `Header`, `CodeInput`).

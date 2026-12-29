@@ -6,6 +6,7 @@ import re
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
+import pytest
 import pytest_asyncio
 from app.models import Subscription, Tenant, User, UserInviteToken
 from app.rls import set_tenant_in_session
@@ -13,7 +14,6 @@ from app.security import get_password_hash
 from sqlalchemy import select
 
 if TYPE_CHECKING:
-    import pytest
     from httpx import AsyncClient
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -102,6 +102,32 @@ async def test_invite_enforces_seat_limit_default_plan(
     assert sent_emails == []
 
 
+async def test_team_seat_limit_allows_exactly_fifteen(
+    admin_client: AsyncClient, db: AsyncSession, sent_emails: list[dict[str, Any]]
+) -> None:
+    tenant_id = await _tenant_id(admin_client)
+    await _subscribe(db, tenant_id, "team")
+
+    for i in range(14):
+        response = await admin_client.post(
+            "/users/invite",
+            json={"email": f"team{i}@test.local", "full_name": f"Team Member {i}"},
+        )
+        assert response.status_code == 201, response.text
+
+    overflow = await admin_client.post(
+        "/users/invite",
+        json={"email": "team-overflow@test.local", "full_name": "Team Overflow"},
+    )
+
+    assert overflow.status_code == 403, overflow.text
+    detail = overflow.json()["detail"]
+    assert detail["detail"] == "seat_limit_reached"
+    assert detail["current_plan"] == "team"
+    assert detail["seats"] == 15
+    assert len(sent_emails) == 14
+
+
 async def test_seat_limit_counts_pending_invites(
     admin_client: AsyncClient, db: AsyncSession, sent_emails: list[dict[str, Any]]
 ) -> None:
@@ -126,6 +152,41 @@ async def test_seat_limit_counts_pending_invites(
     assert detail["current_plan"] == "pro"
     assert detail["seats"] == 5
     assert "Team" in detail["upgrade_hint"]
+
+
+@pytest.mark.parametrize(
+    ("plan_key", "expected_status"),
+    [("pro", 403), ("team", 201)],
+)
+async def test_role_selection_requires_team_plan(
+    uncomped_admin_client: AsyncClient,
+    db: AsyncSession,
+    sent_emails: list[dict[str, Any]],
+    plan_key: str,
+    expected_status: int,
+) -> None:
+    tenant_id = await _tenant_id(uncomped_admin_client)
+    await _subscribe(db, tenant_id, plan_key)
+
+    response = await uncomped_admin_client.post(
+        "/users/invite",
+        json={
+            "email": f"{plan_key}-role@test.local",
+            "full_name": "Role Test",
+            "role": "office_manager",
+        },
+    )
+
+    assert response.status_code == expected_status, response.text
+    if expected_status == 403:
+        detail = response.json()["detail"]
+        assert detail["detail"] == "feature_not_in_plan"
+        assert detail["feature"] == "roles_permissions"
+        assert "Team" in detail["upgrade_hint"]
+        assert sent_emails == []
+    else:
+        assert response.json()["role"] == "office_manager"
+        assert len(sent_emails) == 1
 
 
 async def test_invite_conflict_on_existing_email(

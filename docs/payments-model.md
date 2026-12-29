@@ -119,9 +119,19 @@ Stripe Connect.
 
 ## 3. Tradesperson → platform subscription (Paddle and App Store)
 
-- New businesses receive a 14-day no-card trial. Sending 3 AI-drafted quotes
-  during the trial extends app access to 30 days in total. No paid subscription
-  starts automatically.
+- New businesses receive a 14-day no-card trial of the tier selected during
+  web or native signup. Sending 3 AI-drafted quotes during the trial extends
+  app access to 30 days in total. No paid subscription starts automatically.
+- Sole Trader (£39/£390), Pro (£59/£590) and Team (£119/£1,190) include 1/5/15
+  staff seats. Pro adds photo analysis, customer AI follow-up and multi-user
+  scheduling; Team adds role selection and team reporting.
+- The latest active Paddle or App Store entitlement controls staff access,
+  effective plan and seats, including after the original trial expires. Comped
+  reviewer/demo tenants retain their explicit access exception.
+- Paddle annual checkout requires an annual price ID; a monthly legacy price
+  is never substituted. Paddle plan changes apply immediately with proration.
+- Downgrades never deactivate staff or delete assignments. Existing staff stay
+  active, and new invitations are blocked until usage fits the new seat cap.
 - Web purchases are billed by **Paddle as merchant of record**. Paddle is the
   seller for VAT and consumer-law purposes; Paddle's checkout, invoicing and
   dunning apply. The `paddle_billing` flag suppresses Paddle checkout, plan

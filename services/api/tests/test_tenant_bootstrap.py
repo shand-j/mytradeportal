@@ -3,7 +3,7 @@
 from uuid import UUID, uuid4
 
 import pytest
-from app.models import Tenant, User
+from app.models import Subscription, Tenant, User
 from app.rls import set_tenant_in_session
 from app.security import verify_password
 from httpx import AsyncClient
@@ -67,6 +67,44 @@ async def test_native_bootstrap_persists_b2b_legal_acceptance(
     assert acceptance["price_gbp"] == 39
     assert acceptance["terms_version"]
     assert acceptance["dpa_version"] == acceptance["terms_version"]
+
+
+async def test_native_bootstrap_persists_selected_trial_tier(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    slug = f"native-{uuid4().hex[:8]}"
+    payload = {
+        **_bootstrap_payload(slug),
+        "terms_accepted": True,
+        "plan_key": "team",
+    }
+
+    response = await client.post("/tenants", json=payload)
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    tenant = await db.get(Tenant, UUID(body["id"]))
+    assert tenant is not None
+    acceptance = tenant.settings["legal_acceptance"]
+    assert acceptance["plan_key"] == "team"
+    assert acceptance["price_gbp"] == 119
+    subscription = await db.scalar(
+        select(Subscription).where(Subscription.tenant_id == UUID(body["id"]))
+    )
+    assert subscription is not None
+    assert subscription.plan_key == "team"
+    assert subscription.status == "trialing"
+
+
+async def test_native_bootstrap_rejects_unknown_plan(client: AsyncClient) -> None:
+    slug = f"native-{uuid4().hex[:8]}"
+
+    response = await client.post(
+        "/tenants", json={**_bootstrap_payload(slug), "plan_key": "enterprise"}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Unknown plan"
 
 
 async def test_native_bootstrap_rejects_unchecked_b2b_terms(client: AsyncClient) -> None:

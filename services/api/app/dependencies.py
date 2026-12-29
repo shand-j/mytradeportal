@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import config as app_config
 from app.alerting import send_alert
 from app.database import get_db
+from app.entitlements import latest_active_entitlement
 from app.models import AiAlertState, AiCallEvent, Contact, Customer, Subscription, Tenant, User
 from app.plans import (
     DEFAULT_PLAN_KEY,
@@ -302,7 +303,17 @@ PlatformStaffDep = Annotated[User, Depends(get_current_platform_staff)]
 
 
 async def _tenant_plan(tenant: Tenant, db: AsyncSession) -> Plan:
-    """Resolve the tenant's subscription plan; no subscription → sole_trader."""
+    """Resolve the active provider plan, falling back to the legacy subscription row."""
+    entitlement = await latest_active_entitlement(db, tenant.id)
+    if entitlement is not None and entitlement.plan_key:
+        try:
+            return get_plan(entitlement.plan_key)
+        except KeyError:
+            logger.warning(
+                "entitlement_plan_unknown",
+                tenant_id=str(tenant.id),
+                plan_key=entitlement.plan_key,
+            )
     sub = await db.scalar(select(Subscription).where(Subscription.tenant_id == tenant.id))
     return get_plan(sub.plan_key) if sub is not None else get_plan(DEFAULT_PLAN_KEY)
 
@@ -334,36 +345,47 @@ async def single_active_user(db: AsyncSession, tenant_id: UUID) -> User | None:
     return users[0] if len(users) == 1 else None
 
 
+async def tenant_has_feature(tenant: Tenant, db: AsyncSession, feature: str) -> bool:
+    """Return plan capability; controlled comped/demo tenants can review every feature."""
+    if bool((tenant.settings or {}).get("beta_comped")):
+        return True
+    return feature in (await _tenant_plan(tenant, db)).features
+
+
+async def ensure_tier_feature(tenant: Tenant, db: AsyncSession, feature: str) -> None:
+    """Reject a capability outside the effective plan with a consistent upgrade hint."""
+    if bool((tenant.settings or {}).get("beta_comped")):
+        return
+    plan = await _tenant_plan(tenant, db)
+    if feature in plan.features:
+        return
+    upgrade = lowest_plan_with_feature(feature)
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "detail": "feature_not_in_plan",
+            "feature": feature,
+            "current_plan": plan.key,
+            "upgrade_hint": (
+                f"Upgrade to {upgrade.name} to unlock this feature."
+                if upgrade is not None
+                else "This feature is not available on any current plan."
+            ),
+        },
+    )
+
+
 def require_tier_feature(feature: str) -> Callable[[Tenant, AsyncSession], Awaitable[Tenant]]:
     """Dependency factory gating an endpoint on a plan capability.
 
-    Tiers differ by capability and seat count (flat pricing, unmetered AI),
-    so this is the only capability enforcement dependency (seats are enforced
-    by ``POST /users/invite``). A tenant without a
-    subscription row defaults to ``sole_trader``. Missing capability → HTTP
-    403 with a structured ``feature_not_in_plan`` payload and an upgrade hint
-    naming the cheapest tier that unlocks the feature. Wire in as::
-
-        Depends(require_tier_feature("drawing_analysis"))
+    Tiers differ by capability and seat count (flat pricing, unmetered AI).
+    Active App Store and Paddle entitlements override the legacy plan row;
+    without either, the legacy row or ``sole_trader`` applies. Missing
+    capability → HTTP 403 with a structured ``feature_not_in_plan`` payload.
     """
 
     async def _enforce(tenant: TenantDep, db: DbDep) -> Tenant:
-        plan = await _tenant_plan(tenant, db)
-        if feature not in plan.features:
-            upgrade = lowest_plan_with_feature(feature)
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={
-                    "detail": "feature_not_in_plan",
-                    "feature": feature,
-                    "current_plan": plan.key,
-                    "upgrade_hint": (
-                        f"Upgrade to {upgrade.name} to unlock this feature."
-                        if upgrade is not None
-                        else "This feature is not available on any current plan."
-                    ),
-                },
-            )
+        await ensure_tier_feature(tenant, db, feature)
         return tenant
 
     return _enforce

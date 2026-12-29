@@ -849,6 +849,18 @@ test.describe.serial("G — Fresh business signup", () => {
     await page.getByTestId("branding-review-url").fill("");
     await tap(page, "branding-continue");
 
+    // Select the trial tier before registration so the tenant and legal
+    // acceptance record are created with the same plan.
+    await waitText(page, "Choose your plan", 60000);
+    await page.locator('[data-testid="plan-sole_trader"]').waitFor({ state: "visible", timeout: 30000 });
+    await page.locator('[data-testid="plan-pro"]').waitFor({ state: "visible", timeout: 30000 });
+    await page.locator('[data-testid="plan-team"]').waitFor({ state: "visible", timeout: 30000 });
+    await waitText(page, "Subscription options are available after account setup.", 30000);
+    await expect(page.getByTestId("plan-store-options")).toBeVisible();
+    await expect(page.getByTestId("plan-continue")).toHaveAttribute("aria-disabled", "true");
+    await tap(page, "plan-pro");
+    await tap(page, "plan-continue");
+
     // Review & launch — this provisions the tenant (finishRegistration).
     await waitText(page, "Review & launch");
     await waitText(page, "Continue");
@@ -864,20 +876,10 @@ test.describe.serial("G — Fresh business signup", () => {
     // Card-payments gate (#188) — skip Stripe; it stays activatable in Settings.
     await waitText(page, "Will you take card payments?", 60000);
     await tap(page, "onboarding-card-payments-no");
-    await tap(page, "onboarding-card-payments-continue");
-
-    // The plan step presents the current catalogue and trial without starting
-    // a checkout during account setup.
-    await waitText(page, "Choose your plan", 60000);
-    await page.locator('[data-testid="plan-sole_trader"]').waitFor({ state: "visible", timeout: 30000 });
-    await page.locator('[data-testid="plan-pro"]').waitFor({ state: "visible", timeout: 30000 });
-    await page.locator('[data-testid="plan-team"]').waitFor({ state: "visible", timeout: 30000 });
-    await waitText(page, "Subscription options are available after account setup.", 30000);
-    await expect(page.getByTestId("plan-store-options")).toBeVisible();
     expect(await bodyText(page)).not.toMatch(/internal server error|\b500\b|payment setup failed/i);
     // Final continue must be idempotent: rapid double activation should still
     // complete onboarding once and land on Dashboard (not Customers).
-    await page.locator('[data-testid="plan-continue"]').dblclick({ delay: 25 });
+    await page.locator('[data-testid="onboarding-card-payments-continue"]').dblclick({ delay: 25 });
     // The signup trial takes the new business straight to the dashboard.
     await page.waitForURL(/\/dashboard(?:$|[?#/])/, { timeout: 60000 });
     expect(page.url()).not.toMatch(/\/customers(?:$|[?#/])/);

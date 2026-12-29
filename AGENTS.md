@@ -163,8 +163,10 @@ electrician lands on the 2nd/3rd choice when the 1st doesn't fit.
 ### Team gating, invites and sole-staff auto-assignment (issues #190/#191/#192)
 
 Plan tiers cap staff seats (`Plan.seats`: sole_trader 1, pro 5, team 15 —
-enforced by `POST /users/invite`). Admins invite staff via
-`POST /users/invite` (409 when the seat cap is reached); the invitee sets
+enforced by `POST /users/invite`). Pro adds photo analysis, customer AI
+follow-up and multi-user scheduling; Team adds role selection and team
+reporting. Admins invite staff via `POST /users/invite` (403 when the seat cap
+is reached); the invitee sets
 their password from a single-use emailed link (`POST /users/accept-invite`,
 links built on `PASSWORD_RESET_BASE_URL`, TTL `INVITE_TOKEN_TTL_DAYS`, and
 requesting a fresh link via `POST /users/invite/magic-link` revokes earlier
@@ -177,8 +179,9 @@ tenant's ONLY active user when none is supplied
 always win. Seat context reaches clients via `GET /billing/subscription`,
 which now carries `seats` (plan catalog, legacy keys resolved) and
 `seats_in_use` (active users + pending invites — the same count the invite
-endpoint gates on). The mobile app gates its assignee pickers on the simpler
-equivalent signal: the pickers (job create, job detail) render only when
+endpoint gates on). Downgrades never deactivate existing staff or assignments;
+new invitations block until usage fits the new cap. The mobile app gates its
+assignee pickers on the simpler equivalent signal: the pickers (job create, job detail) render only when
 `GET /users` returns more than one active user, and the calendar shows its
 All/Me assignee filter only on multi-seat plans ("Me" narrows server-side).
 
@@ -272,7 +275,10 @@ Cross-channel subscription access (#453) is mirrored into the RLS-scoped
 `subscription_entitlements` table (one current row per tenant and channel, latest event
 per channel wins). `POST /webhooks/paddle` and `POST /webhooks/app-store` ingest Paddle
 and App Store Server Notifications V2; `GET /billing/entitlement` derives effective
-access from all channel rows and returns each channel's state. Auto-renew OFF remains
+access from all channel rows and returns each channel's state. The staff paywall,
+tenant-status endpoint, plan/seat lookup and feature gates use the latest active
+provider entitlement too, so App Store access survives legacy trial expiry and
+Pro/Team purchases apply the correct capabilities. Auto-renew OFF remains
 active through the Apple expiry date. Apple notifications require the tenant UUID as
 StoreKit `appAccountToken`, verify the outer and each nested JWS against its own x5c
 chain with PyJWT, and use `APP_STORE_BUNDLE_ID`, `APP_STORE_ENVIRONMENT`,

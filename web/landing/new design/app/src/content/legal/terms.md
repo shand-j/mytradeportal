@@ -41,7 +41,7 @@ My Trade Portal Limited (“we”, “us”) and the business subscribing to the
 
 **3.5 Failed payments.** If a payment fails, we will retry and notify you. You have a grace period of 7 days to fix payment. After that we may move your account to read-only mode, then suspend it, before any deletion under clause 16.2. We will not delete your data without first giving you the export window in clause 16.1.
 
-**3.6 Free trial.** Every new business receives a 14-day full-feature trial with no card required. Generating and sending three AI-drafted quotes extends the trial to 30 days in total from the original trial start. A paid plan starts only after you explicitly complete web or App Store checkout. Clause 13.3 sets the liability cap that applies during free use.
+**3.6 Free trial.** Every new business receives a 14-day trial with all features of its selected plan and no card required. Generating and sending three AI-drafted quotes extends the trial to 30 days in total from the original trial start. A paid plan starts only after you explicitly complete web or App Store checkout. Clause 13.3 sets the liability cap that applies during free use.
 
 **3.7 App-store purchases.** If you subscribe through Apple or another app store, that store's terms govern billing, renewal, cancellation and refunds for that subscription, and you must cancel through the store. These terms still govern your use of the service.
 

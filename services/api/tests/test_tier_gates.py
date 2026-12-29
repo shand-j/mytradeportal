@@ -23,6 +23,7 @@ Exhaustive coverage of ``app.plans``'s capability vocabulary x every tier:
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
@@ -31,7 +32,7 @@ from app import config as app_config
 from app import plans as plans_module
 from app.dependencies import require_tier_feature
 from app.main import app
-from app.models import Subscription, Tenant
+from app.models import QuoteRequest, Subscription, Tenant
 from app.plans import (
     PLAN_CATALOG,
     PRO_EXTRA_FEATURES,
@@ -39,7 +40,9 @@ from app.plans import (
     TEAM_EXTRA_FEATURES,
     lowest_plan_with_feature,
 )
+from app.rag.vision import ImageRef
 from app.rls import set_tenant_in_session
+from app.routers.quotes import _caption_quote_request_media
 from fastapi import Depends, HTTPException
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -213,17 +216,13 @@ def gated_route() -> Iterator[str]:
 
 
 async def test_gated_endpoint_403_without_subscription_then_200_on_pro(
-    admin_client: AsyncClient, db: AsyncSession, gated_route: str
+    uncomped_admin_client: AsyncClient, db: AsyncSession, gated_route: str
 ) -> None:
-    """No subscription row (paywall lets it through) → gate 403s as
-    sole_trader; upgrading the row to pro flips the same request to 200."""
+    """The paywall rejects a missing row; Pro then reaches the feature gate."""
+    admin_client = uncomped_admin_client
     denied = await admin_client.get(gated_route)
-    assert denied.status_code == 403, denied.text
-    body = denied.json()["detail"]
-    assert body["detail"] == "feature_not_in_plan"
-    assert body["feature"] == "drawing_analysis"
-    assert body["current_plan"] == "sole_trader"
-    assert "Pro" in body["upgrade_hint"]
+    assert denied.status_code == 402, denied.text
+    assert denied.json()["detail"] == "subscription_required"
 
     from uuid import UUID
 
@@ -237,13 +236,12 @@ async def test_gated_endpoint_403_without_subscription_then_200_on_pro(
 
 
 async def test_gated_endpoint_403_for_sole_trader_row(
-    admin_client: AsyncClient, db: AsyncSession, gated_route: str
+    uncomped_admin_client: AsyncClient, db: AsyncSession, gated_route: str
 ) -> None:
-    """An explicit sole_trader subscription is still 403 on a pro-only gate —
-    and the paywall must not interfere (row is active, so only the gate can
-    block)."""
+    """An active Sole Trader row remains 403 on a Pro-only gate."""
     from uuid import UUID
 
+    admin_client = uncomped_admin_client
     tenant_id = UUID(admin_client.headers["X-Tenant-ID"])
     await set_tenant_in_session(db, tenant_id)
     db.add(Subscription(tenant_id=tenant_id, plan_key="sole_trader", status="active"))
@@ -252,6 +250,30 @@ async def test_gated_endpoint_403_for_sole_trader_row(
     response = await admin_client.get(gated_route)
     assert response.status_code == 403, response.text
     assert response.json()["detail"]["detail"] == "feature_not_in_plan"
+
+
+@pytest.mark.parametrize("tier", sorted(TIER_FEATURES))
+async def test_photo_analysis_runs_only_for_pro_and_team(
+    db: AsyncSession, tenant: Tenant, tier: str
+) -> None:
+    db.add(Subscription(tenant_id=tenant.id, plan_key=tier, status="active"))
+    await db.flush()
+    quote_request = QuoteRequest(tenant_id=tenant.id, raw_text="Replace the consumer unit")
+    caption = AsyncMock(return_value=["Old rewireable-fuse board"])
+    load_refs = AsyncMock(return_value=[ImageRef(url="https://example.com/board.jpg")])
+
+    with (
+        patch("app.routers.quotes._load_quote_request_image_refs", new=load_refs),
+        patch("app.routers.quotes.caption_images", new=caption),
+    ):
+        observations = await _caption_quote_request_media(db, tenant, quote_request, None)
+
+    if tier == "sole_trader":
+        assert observations == []
+        caption.assert_not_awaited()
+    else:
+        assert observations == ["Old rewireable-fuse board"]
+        caption.assert_awaited_once()
 
 
 # --- Regression guard: the hybrid quota model must not creep back --------------

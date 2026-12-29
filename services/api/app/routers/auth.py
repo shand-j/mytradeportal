@@ -271,9 +271,10 @@ async def tenant_status(current_user: ActiveUserDep, db: DbDep) -> dict[str, Any
 
     Access rules (mirrors the middleware):
     - ``beta_comped`` in tenant settings → explicitly comped: "active".
-    - Live states (trialing within trial, active, past_due dunning grace) pass.
+    - Live legacy states and active Paddle/App Store entitlements pass.
     - Missing and inactive subscriptions get ``payment_required``.
     """
+    from app.entitlements import latest_active_entitlement
     from app.models import Subscription
     from app.routers.billing import is_subscription_active
 
@@ -283,9 +284,14 @@ async def tenant_status(current_user: ActiveUserDep, db: DbDep) -> dict[str, Any
         select(Subscription).where(Subscription.tenant_id == current_user.tenant_id)
     )
 
+    entitlement = await latest_active_entitlement(db, current_user.tenant_id)
     settings_comped = bool(tenant.settings.get("beta_comped")) if tenant else False
     beta_comped = settings_comped
-    access = "active" if beta_comped or is_subscription_active(subscription) else "payment_required"
+    access = (
+        "active"
+        if beta_comped or is_subscription_active(subscription) or entitlement is not None
+        else "payment_required"
+    )
 
     return {
         "tenant_id": str(current_user.tenant_id),

@@ -7,7 +7,6 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.analytics import track
@@ -17,7 +16,7 @@ from app.email import send_event_email
 from app.email_templates import signup_welcome
 from app.legal import record_legal_acceptance
 from app.limiter import limiter
-from app.models import Subscription, Tenant
+from app.models import Tenant
 from app.plans import get_plan
 from app.routers.tenants import create_tenant
 from app.schemas import PublicBusinessSignupCreate, TenantCreate, TokenResponse
@@ -61,6 +60,7 @@ async def signup_business(
                     admin_email=data.email,
                     admin_password=data.password,
                     admin_name=data.full_name.strip(),
+                    plan_key=plan.key,
                 ),
                 db,
                 x_setup_token=settings.setup_token or None,
@@ -75,10 +75,6 @@ async def signup_business(
             status_code=status.HTTP_409_CONFLICT,
             detail="Could not create a unique business portal. Please try again.",
         )
-
-    trial = await db.scalar(select(Subscription).where(Subscription.tenant_id == result.id))
-    if trial is not None:
-        trial.plan_key = plan.key
 
     admin = result.admin_user
     price_gbp = plan.monthly_price_gbp if data.interval == "month" else plan.annual_price_gbp

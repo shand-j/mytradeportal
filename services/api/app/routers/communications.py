@@ -13,7 +13,7 @@ from sqlalchemy.orm import selectinload
 from app.ai_telemetry import ACTOR_CUSTOMER, ACTOR_STAFF, AiCallContext
 from app.config import settings as settings
 from app.database import get_db
-from app.dependencies import TenantDep, _extract_token
+from app.dependencies import TenantDep, _extract_token, ensure_tier_feature
 from app.email import send_customer_email, tenant_reply_to
 from app.email_templates import chat_message as chat_message_template
 from app.models import Communication, Contact, Customer, QuoteRequest, Tenant, User
@@ -408,6 +408,7 @@ async def ai_followup(
     after each customer reply.
     """
     await set_tenant_in_session(db, tenant.id)
+    await ensure_tier_feature(tenant, db, "customer_chat_assistant")
 
     quote_request = await _get_quote_request(db, tenant.id, quote_request_id)
     _ensure_actor_can_access_quote_request(actor, quote_request)

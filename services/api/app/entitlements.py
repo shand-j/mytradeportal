@@ -129,6 +129,24 @@ def select_effective_entitlement(
     return max(active or entitlements, key=recency)
 
 
+async def latest_active_entitlement(
+    db: AsyncSession, tenant_id: UUID, *, now: datetime | None = None
+) -> SubscriptionEntitlement | None:
+    """Resolve the latest live provider entitlement for access and plan capabilities."""
+    await set_tenant_in_session(db, tenant_id)
+    rows = list(
+        (
+            await db.scalars(
+                select(SubscriptionEntitlement).where(
+                    SubscriptionEntitlement.tenant_id == tenant_id
+                )
+            )
+        ).all()
+    )
+    active = [row for row in rows if entitlement_is_active(row, now=now)]
+    return select_effective_entitlement(active, now=now)
+
+
 async def upsert_entitlement(
     db: AsyncSession,
     *,
