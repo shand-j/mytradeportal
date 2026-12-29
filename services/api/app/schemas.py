@@ -1282,6 +1282,9 @@ class AccountingProviderRead(BaseModel):
     last_sync_at: datetime | None
     last_sync_status: str | None
     last_sync_error: str | None
+    payment_account_id: str | None = None
+    payment_account_code: str | None = None
+    payment_account_name: str | None = None
 
 
 class AccountingAuthorizeRead(BaseModel):
@@ -1305,8 +1308,129 @@ class AccountingMappingRead(BaseModel):
     provider: str
     local_id: UUID
     provider_id: str | None
+    sync_status: str = "synced"
+    sync_error: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class AccountingConflictResolve(BaseModel):
+    direction: Literal["local", "remote"]
+
+
+class AccountingPaymentAccountRead(BaseModel):
+    id: str
+    code: str | None
+    name: str
+    currency_code: str | None = None
+
+
+class AccountingPaymentAccountUpdate(BaseModel):
+    account_id: str
+    account_code: str | None = None
+
+
+class SupplierInvoiceLineCreate(BaseModel):
+    description: str = Field(min_length=1, max_length=4000)
+    category: Literal["materials", "labour", "plant", "waste", "other"] = "materials"
+    quantity: Decimal = Field(default=Decimal("1"), gt=0)
+    unit_cost: Decimal = Field(ge=0)
+
+    @field_validator("description")
+    @classmethod
+    def _normalise_description(cls, value: str) -> str:
+        return _strip_non_empty(value, field="description")
+
+    @field_validator("quantity", "unit_cost", mode="after")
+    @classmethod
+    def _finite_cost_numbers(cls, value: Decimal) -> Decimal:
+        finite = _finite_decimal(value, field="supplier line numeric value")
+        assert finite is not None
+        return finite
+
+
+class SupplierInvoiceLineRead(SupplierInvoiceLineCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    total: Decimal
+
+
+class SupplierInvoiceCreate(BaseModel):
+    supplier_name: str = Field(min_length=1, max_length=255)
+    invoice_number: str = Field(min_length=1, max_length=100)
+    issue_date: date = Field(default_factory=date.today)
+    due_date: date | None = None
+    status: Literal["draft", "authorised", "paid"] = "authorised"
+    currency_code: str = Field(default="GBP", pattern="^[A-Z]{3}$")
+    vat_rate: Decimal = Field(default=Decimal("0.20"), ge=0, le=1)
+    notes: str | None = None
+    lines: list[SupplierInvoiceLineCreate] = Field(min_length=1)
+
+    @field_validator("supplier_name", "invoice_number")
+    @classmethod
+    def _normalise_required(cls, value: str) -> str:
+        return _strip_non_empty(value, field="supplier invoice field")
+
+    @field_validator("vat_rate", mode="after")
+    @classmethod
+    def _finite_vat(cls, value: Decimal) -> Decimal:
+        finite = _finite_decimal(value, field="vat_rate")
+        assert finite is not None
+        return finite
+
+
+class SupplierInvoiceUpdate(BaseModel):
+    job_id: UUID | None = None
+    status: Literal["draft", "authorised", "paid", "voided"] | None = None
+    notes: str | None = None
+
+
+class SupplierInvoiceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    job_id: UUID | None
+    supplier_name: str
+    invoice_number: str
+    issue_date: date
+    due_date: date | None
+    status: str
+    currency_code: str
+    subtotal: Decimal
+    vat_rate: Decimal
+    vat_amount: Decimal
+    total: Decimal
+    source: str
+    notes: str | None
+    lines: list[SupplierInvoiceLineRead]
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobMarginRead(BaseModel):
+    job_id: UUID
+    job_title: str
+    job_status: str
+    currency_code: str = "GBP"
+    quoted_revenue: Decimal
+    invoiced_revenue: Decimal
+    margin_revenue: Decimal
+    revenue_basis: Literal["invoiced", "quoted", "none"]
+    supplier_cost: Decimal
+    margin_amount: Decimal
+    margin_percent: Decimal | None
+    projected_margin: Decimal | None
+    supplier_invoice_count: int
+    cost_by_category: dict[str, Decimal]
+
+
+class JobMarginReportRead(BaseModel):
+    jobs: list[JobMarginRead]
+    total_invoiced_revenue: Decimal
+    total_supplier_cost: Decimal
+    total_margin: Decimal
+    margin_percent: Decimal | None
 
 
 class PaddleCheckoutCreate(BaseModel):

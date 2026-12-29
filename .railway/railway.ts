@@ -316,6 +316,18 @@ export default defineRailway(() => {
       STRIPE_WEBHOOK_SECRET: preserve(),
       STRIPE_CONNECT_WEBHOOK_SECRET: preserve(),
       STRIPE_CONNECT_CLIENT_ID: preserve(),
+      // Xero two-way accounting + wholesaler bills (#24). OAuth/webhook/token
+      // secrets stay in Railway; the payment account is chosen per tenant.
+      XERO_CLIENT_ID: preserve(),
+      XERO_CLIENT_SECRET: preserve(),
+      XERO_WEBHOOK_KEY: preserve(),
+      XERO_REDIRECT_URI: "https://api.mytradeportal.co.uk/accounting/xero/callback",
+      ACCOUNTING_TOKEN_ENCRYPTION_KEY: preserve(),
+      ACCOUNTING_SYNC_ENABLED: "true",
+      ACCOUNTING_SYNC_TICK_SECONDS: "300",
+      QUICKBOOKS_CLIENT_ID: preserve(),
+      QUICKBOOKS_CLIENT_SECRET: preserve(),
+      QUICKBOOKS_REDIRECT_URI: "https://api.mytradeportal.co.uk/accounting/quickbooks/callback",
       // Publishable key (pk_live_...) served to clients that init Stripe.js /
       // Stripe mobile SDKs — public by design. Lives in the dashboard.
       STRIPE_PUBLISHABLE_KEY: preserve(),

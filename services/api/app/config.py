@@ -208,6 +208,11 @@ PUSH_RECEIPT_CHECK_DELAY_SECONDS: float = float(
 ACCOUNTING_TOKEN_ENCRYPTION_KEY: str = os.environ.get("ACCOUNTING_TOKEN_ENCRYPTION_KEY", "").strip()
 XERO_CLIENT_ID: str = os.environ.get("XERO_CLIENT_ID", "").strip()
 XERO_CLIENT_SECRET: str = os.environ.get("XERO_CLIENT_SECRET", "").strip()
+XERO_WEBHOOK_KEY: str = os.environ.get("XERO_WEBHOOK_KEY", "").strip()
+ACCOUNTING_SYNC_ENABLED: bool = os.environ.get(
+    "ACCOUNTING_SYNC_ENABLED", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+ACCOUNTING_SYNC_TICK_SECONDS: int = int(os.environ.get("ACCOUNTING_SYNC_TICK_SECONDS", "300"))
 XERO_REDIRECT_URI: str = os.environ.get(
     "XERO_REDIRECT_URI", "https://api.mytradeportal.co.uk/accounting/xero/callback"
 ).strip()

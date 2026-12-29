@@ -1866,6 +1866,7 @@ class AccountingContact(Base, TimestampMixin):
         index=True,
     )
     provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    sync_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class AccountingInvoice(Base, TimestampMixin):
@@ -1894,6 +1895,7 @@ class AccountingInvoice(Base, TimestampMixin):
         index=True,
     )
     provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    sync_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
 class AccountingPayment(Base, TimestampMixin):
@@ -1922,6 +1924,121 @@ class AccountingPayment(Base, TimestampMixin):
         index=True,
     )
     provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    sync_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+class SupplierInvoice(TenantScopedBase):
+    """An itemised wholesaler bill allocated to a job or awaiting allocation."""
+
+    __tablename__ = "supplier_invoices"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "job_id",
+            "supplier_name",
+            "invoice_number",
+            name="uq_supplier_invoice_natural_key",
+        ),
+    )
+
+    job_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("jobs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    supplier_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    invoice_number: Mapped[str] = mapped_column(String(100), nullable=False)
+    issue_date: Mapped[date] = mapped_column(Date, nullable=False)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(30), default="authorised", nullable=False)
+    currency_code: Mapped[str] = mapped_column(String(3), default="GBP", nullable=False)
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    vat_rate: Mapped[Decimal] = mapped_column(Numeric(6, 4), nullable=False)
+    vat_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    source: Mapped[str] = mapped_column(String(30), default="manual", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    lines: Mapped[list[SupplierInvoiceLine]] = relationship(
+        "SupplierInvoiceLine", back_populates="supplier_invoice", cascade="all, delete-orphan"
+    )
+
+
+class SupplierInvoiceLine(Base, TimestampMixin):
+    """A cost category and ex-VAT amount on a wholesaler invoice."""
+
+    __tablename__ = "supplier_invoice_lines"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    supplier_invoice_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("supplier_invoices.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(String(30), default="materials", nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    unit_cost: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+
+    supplier_invoice: Mapped[SupplierInvoice] = relationship(
+        "SupplierInvoice", back_populates="lines"
+    )
+
+
+class AccountingSupplierInvoice(Base, TimestampMixin):
+    """Maps a local wholesaler invoice to a provider purchase bill."""
+
+    __tablename__ = "accounting_supplier_invoices"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "provider", "supplier_invoice_id", name="uq_accounting_supplier_local"
+        ),
+        UniqueConstraint(
+            "tenant_id", "provider", "provider_id", name="uq_accounting_supplier_remote"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    supplier_invoice_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("supplier_invoices.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    provider_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    sync_state: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+
+
+class AccountingWebhookEvent(TenantScopedBase):
+    """Durable provider event receipt used for replay-safe webhook processing."""
+
+    __tablename__ = "accounting_webhook_events"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_event_id", name="uq_accounting_webhook_event"),
+    )
+
+    provider: Mapped[str] = mapped_column(String(50), nullable=False)
+    provider_event_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="pending", nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class ElectricalCertificate(TenantScopedBase):

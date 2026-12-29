@@ -62,3 +62,12 @@ def encrypt_token(value: str) -> str:
 def decrypt_token(value: str) -> str:
     """Decrypt a ciphertext token."""
     return _fernet().decrypt(value.encode("utf-8")).decode("utf-8")
+
+
+def safe_token_payload(payload: dict[str, object] | None) -> dict[str, object]:
+    """Keep provider metadata without duplicating bearer credentials into JSONB."""
+    return {
+        key: value
+        for key, value in (payload or {}).items()
+        if key.lower() not in {"access_token", "refresh_token", "id_token"}
+    }

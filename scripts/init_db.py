@@ -380,6 +380,15 @@ def run_data_migrations(conn: Connection) -> None:
             f"{deduped.rowcount} duplicate invoice(s) from job/quote links"
         )
 
+    # Remove bearer credentials historically duplicated into provider metadata.
+    conn.execute(
+        text(
+            "UPDATE accounting_providers SET token_payload = "
+            "token_payload - 'access_token' - 'refresh_token' - 'id_token' "
+            "WHERE token_payload ?| ARRAY['access_token', 'refresh_token', 'id_token']"
+        )
+    )
+
     conn.execute(
         text(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_invoices_tenant_job_quote "

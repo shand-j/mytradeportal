@@ -178,7 +178,7 @@ export function SettingsScreen() {
         },
         {
           title: "Accounting",
-          subtitle: "Xero & QuickBooks connections",
+          subtitle: "Xero, QuickBooks, wholesaler costs & job margins",
           onPress: () => router.push("/(trade)/accounting"),
         },
       ],
