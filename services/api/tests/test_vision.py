@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 from app import config as generation_config
 from app.rag.generation import _build_user_prompt, generate_quote_from_prompt
+from app.rag.ovhcloud import PhotoBatchNotAllowedError, is_ovhcloud_endpoint
 from app.rag.vision import ImageRef, build_data_url, caption_images
 from app.schemas import QuoteRead
 
@@ -198,3 +199,86 @@ async def test_caption_images_drops_truncated_observation() -> None:
         generation_config.settings.openai_api_key = "sk-test"
         observations = await caption_images([ImageRef(url="data:image/jpeg;base64,AAAA")])
     assert observations == []
+
+
+@pytest.mark.asyncio
+async def test_caption_images_rejects_batch_mode() -> None:
+    with pytest.raises(PhotoBatchNotAllowedError):
+        await caption_images([], batch=True)
+
+
+def test_is_ovhcloud_endpoint_recognises_ovh_host() -> None:
+    assert is_ovhcloud_endpoint("https://qwen.example.endpoints.ai.cloud.ovh.net/api/openai/v1")
+    assert not is_ovhcloud_endpoint("https://api.moonshot.ai/v1")
+    assert not is_ovhcloud_endpoint("")
+
+
+@pytest.fixture
+def _ovh_vision_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Configure OVHcloud as the active photo-AI route and clear generic vision overrides."""
+    monkeypatch.setattr(generation_config.settings, "llm_vision_api_base", "")
+    monkeypatch.setattr(generation_config.settings, "llm_vision_api_key", "")
+    monkeypatch.setattr(generation_config.settings, "llm_vision_model", "")
+    monkeypatch.setattr(
+        generation_config.settings, "ovhcloud_ai_endpoint_url", "https://qwen.gra.endpoints.ai.cloud.ovh.net/api/openai/v1"
+    )
+    monkeypatch.setattr(generation_config.settings, "ovhcloud_ai_endpoint_token", "ovh-token")
+    monkeypatch.setattr(generation_config.settings, "ovhcloud_vision_model", "Qwen/Qwen2.5-VL-7B-Instruct")
+    monkeypatch.setattr(generation_config.settings, "ovhcloud_vision_timeout_seconds", 60)
+    monkeypatch.setattr(generation_config.settings, "ovhcloud_vision_max_retries", 2)
+
+
+@pytest.mark.asyncio
+async def test_caption_images_routes_to_ovhcloud_when_configured(
+    _ovh_vision_route: None,
+) -> None:
+    mock_response = _mock_vision_response("OVH observation")
+    with patch("app.rag.vision.acompletion", new=AsyncMock(return_value=mock_response)) as call:
+        observations = await caption_images([ImageRef(url="data:image/jpeg;base64,AAAA")])
+
+    assert observations == ["OVH observation"]
+    kwargs = call.call_args.kwargs
+    assert kwargs["model"] == "Qwen/Qwen2.5-VL-7B-Instruct"
+    assert kwargs["api_base"] == "https://qwen.gra.endpoints.ai.cloud.ovh.net/api/openai/v1"
+    assert kwargs["api_key"] == "ovh-token"
+    assert kwargs["timeout"] == 60
+    assert kwargs["num_retries"] == 2
+
+
+@pytest.mark.asyncio
+async def test_caption_images_ovhcloud_fail_open(_ovh_vision_route: None) -> None:
+    with patch("app.rag.vision.acompletion", new=AsyncMock(side_effect=RuntimeError("OVH down"))):
+        observations = await caption_images([ImageRef(url="data:image/jpeg;base64,AAAA")])
+    assert observations == []
+
+
+@pytest.mark.asyncio
+async def test_caption_images_ovhcloud_skips_without_uk_eu_region(
+    _ovh_vision_route: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(generation_config.settings, "llm_vision_processing_region", "")
+    with patch("app.rag.vision.acompletion", new=AsyncMock()) as call:
+        observations = await caption_images([ImageRef(url="data:image/jpeg;base64,AAAA")])
+    assert observations == []
+    call.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_caption_images_sends_one_call_per_image(_ovh_vision_route: None) -> None:
+    mock_response = _mock_vision_response("observation")
+    with patch("app.rag.vision.acompletion", new=AsyncMock(return_value=mock_response)) as call:
+        observations = await caption_images(
+            [
+                ImageRef(url="data:image/jpeg;base64,AAAA"),
+                ImageRef(url="data:image/jpeg;base64,BBBB"),
+            ]
+        )
+    assert len(observations) == 2
+    assert call.await_count == 2
+    # Each call carries exactly one image.
+    for kwargs in call.call_args_list:
+        image_blocks = [
+            block for block in kwargs.kwargs["messages"][0]["content"] if block.get("type") == "image_url"
+        ]
+        assert len(image_blocks) == 1

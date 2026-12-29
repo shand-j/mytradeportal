@@ -220,6 +220,13 @@ export default defineRailway(() => {
       // #198). Empty = fall back to LLM_MODEL; must be a vision-capable model
       // or photo captioning silently skips (fail-open by design).
       LLM_VISION_MODEL: preserve(),
+      // OVHcloud AI Endpoints (France, Gravelines) — optional UK/EEA photo-AI.
+      // Empty disables the route; credentials are set in Railway only.
+      OVHCLOUD_AI_ENDPOINT_URL: preserve(),
+      OVHCLOUD_AI_ENDPOINT_TOKEN: preserve(),
+      OVHCLOUD_VISION_MODEL: preserve(),
+      OVHCLOUD_VISION_TIMEOUT_SECONDS: "60",
+      OVHCLOUD_VISION_MAX_RETRIES: "2",
       LLM_TEMPERATURE: "",
       LLM_MAX_RETRIES: "3",
       LLM_TIMEOUT_SECONDS: "300",

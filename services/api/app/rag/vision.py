@@ -26,6 +26,11 @@ from app.ai_telemetry import AiCallContext, AiCallTracker
 from app.config import settings
 from app.llm_privacy import vision_processing_allowed
 from app.rag.generation import _extract_usage, _model_allows_custom_temperature
+from app.rag.ovhcloud import (
+    PhotoBatchNotAllowedError,
+    is_ovhcloud_configured,
+    resolve_ovhcloud_vision_route,
+)
 from app.rag.response import reasoning_kwargs, response_content
 
 logger = structlog.get_logger("api.rag")
@@ -79,6 +84,7 @@ async def caption_images(
     api_base: str | None = None,
     api_key: str | None = None,
     telemetry: AiCallContext | None = None,
+    batch: bool = False,
 ) -> list[str]:
     """Caption each photo with one vision call per image; fail-open per image.
 
@@ -91,16 +97,38 @@ async def caption_images(
     :func:`app.rag.generation.generate_quote_from_prompt`; the default model is
     ``llm_vision_model`` when configured, otherwise the quote pipeline's
     ``llm_model``.
+
+    ``batch`` is always rejected: customer photos are processed in real time,
+    one image per API call.
     """
-    resolved_model = model or settings.llm_vision_model or settings.llm_model
-    if api_base is None:
-        resolved_api_base = settings.llm_vision_api_base or settings.llm_api_base
+    if batch:
+        raise PhotoBatchNotAllowedError()
+
+    # Explicit caller overrides win over the optional OVHcloud route.
+    use_ovh = (
+        is_ovhcloud_configured()
+        and model is None
+        and api_base is None
+        and api_key is None
+    )
+    timeout: int | None = None
+    num_retries: int | None = None
+    if use_ovh:
+        route = resolve_ovhcloud_vision_route()
+        if route is None:
+            return []
+        resolved_model, resolved_api_key, resolved_api_base, timeout, num_retries = route
     else:
-        resolved_api_base = api_base
+        resolved_model = model or settings.llm_vision_model or settings.llm_model
+        if api_base is None:
+            resolved_api_base = settings.llm_vision_api_base or settings.llm_api_base
+        else:
+            resolved_api_base = api_base
+        resolved_api_key = api_key or settings.resolved_llm_vision_api_key
+
     if not vision_processing_allowed(resolved_api_base, settings.llm_vision_processing_region):
         logger.warning("media_observation_skipped", reason="uk_eea_processing_not_configured")
         return []
-    resolved_api_key = api_key or settings.resolved_llm_vision_api_key
     if not resolved_api_key:
         logger.warning("media_observation_skipped", reason="no_api_key")
         return []
@@ -113,6 +141,8 @@ async def caption_images(
             api_key=resolved_api_key,
             api_base=resolved_api_base,
             telemetry=telemetry,
+            timeout=timeout,
+            num_retries=num_retries,
         )
         if observation:
             observations.append(observation)
@@ -128,6 +158,8 @@ async def _caption_one(
     api_key: str,
     api_base: str,
     telemetry: AiCallContext | None,
+    timeout: int | None = None,
+    num_retries: int | None = None,
 ) -> str | None:
     """Run one vision call for one photo; ``None`` on any failure."""
     messages = [
@@ -143,8 +175,8 @@ async def _caption_one(
         "model": model,
         "messages": messages,
         "api_key": api_key,
-        "timeout": settings.llm_timeout_seconds,
-        "num_retries": settings.llm_max_retries,
+        "timeout": timeout if timeout is not None else settings.llm_timeout_seconds,
+        "num_retries": num_retries if num_retries is not None else settings.llm_max_retries,
         "max_tokens": _MAX_OBSERVATION_TOKENS,
         **reasoning_kwargs(model, settings.llm_vision_reasoning_effort),
     }
