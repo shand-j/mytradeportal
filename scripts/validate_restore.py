@@ -133,6 +133,8 @@ def validate_postgres(
     database_url: str,
     tenant_a: str | None,
     tenant_b: str | None,
+    *,
+    allow_superuser: bool = False,
 ) -> dict[str, Any]:
     engine = create_engine(database_url)
     inspector = inspect(engine)
@@ -155,6 +157,7 @@ def validate_postgres(
     counts: dict[str, int] = {}
     checksums: dict[str, str] = {}
     isolation: dict[str, Any] = {}
+    role_check: dict[str, Any] = {}
     with engine.begin() as connection:
         role = connection.execute(
             text(
@@ -162,11 +165,19 @@ def validate_postgres(
                 "FROM pg_roles WHERE rolname = current_user"
             )
         ).one()
-        if role.bypassrls or role.rolsuper:
-            raise RuntimeError(
-                "database validation role must not be superuser or BYPASSRLS; "
-                "use the isolated app role"
-            )
+        role_check = {
+            "current_user": role._mapping["current_user"],
+            "rolsuper": role._mapping["rolsuper"],
+            "rolbypassrls": role._mapping["rolbypassrls"],
+        }
+        if role._mapping["rolbypassrls"] or role._mapping["rolsuper"]:
+            if allow_superuser:
+                role_check["allowed"] = True
+            else:
+                raise RuntimeError(
+                    "database validation role must not be superuser or BYPASSRLS; "
+                    "use the isolated app role"
+                )
         connection.execute(text("SET app.bypass_rls = 'off'"))
 
         for table_name in sorted(table_names):
@@ -229,6 +240,7 @@ def validate_postgres(
         "checksums": checksums,
         "rls": "ok",
         "tenant_isolation": isolation,
+        "role_check": role_check,
     }
 
 
@@ -247,8 +259,20 @@ def validate_qdrant(qdrant_url: str, collections: list[str]) -> dict[str, Any]:
     return results
 
 
+LOCAL_DEFAULTS = {
+    "api_base": "http://localhost:8000",
+    "database_url": "postgresql://mtp:mtp@localhost:5432/mtp",
+    "qdrant_url": "http://localhost:6333",
+}
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Use local Docker-stack defaults (localhost:8000, local Postgres/Qdrant)",
+    )
     parser.add_argument("--api-base", default=os.getenv("RESTORE_API_BASE_URL"))
     parser.add_argument("--database-url", default=os.getenv("RESTORE_DATABASE_URL"))
     parser.add_argument("--tenant-id")
@@ -269,17 +293,32 @@ def parse_args() -> argparse.Namespace:
         help="Expected Qdrant collection; repeat for multiple collections",
     )
     parser.add_argument("--evidence-json")
+    parser.add_argument(
+        "--allow-superuser",
+        action="store_true",
+        help="Allow a superuser/BYPASSRLS role (local dry-run only; production restore "
+        "evidence must use the isolated app role)",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    if args.local:
+        args.api_base = args.api_base or LOCAL_DEFAULTS["api_base"]
+        args.database_url = args.database_url or LOCAL_DEFAULTS["database_url"]
+        args.qdrant_url = args.qdrant_url or LOCAL_DEFAULTS["qdrant_url"]
     if not args.api_base:
         raise SystemExit("--api-base or RESTORE_API_BASE_URL is required")
     report: dict[str, Any] = {"ready": validate_ready(args.api_base)}
 
     if args.database_url:
-        report["postgres"] = validate_postgres(args.database_url, args.tenant_a, args.tenant_b)
+        report["postgres"] = validate_postgres(
+            args.database_url,
+            args.tenant_a,
+            args.tenant_b,
+            allow_superuser=args.allow_superuser,
+        )
     if args.auth_token and args.tenant_id:
         report["api_reads"] = validate_api_reads(
             args.api_base,
