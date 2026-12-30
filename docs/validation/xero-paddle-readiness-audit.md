@@ -21,7 +21,7 @@ All required variable names are declared in `.env.example` and preserved in `.ra
 - `PADDLE_API_KEY`
 - `PADDLE_WEBHOOK_SECRET`
 - `PADDLE_CLIENT_TOKEN`
-- `PADDLE_SANDBOX` (default `true` in `.env.example` and IaC)
+- `PADDLE_SANDBOX` (default `true` in `.env.example`; IaC sets `true` in staging and `false` in production)
 - `PADDLE_DEFAULT_CURRENCY_CODE` (default `GBP`)
 - Per-interval tier price IDs: `PADDLE_PRICE_ID_SOLE_TRADER_MONTH`, `PADDLE_PRICE_ID_SOLE_TRADER_YEAR`, `PADDLE_PRICE_ID_PRO_MONTH`, `PADDLE_PRICE_ID_PRO_YEAR`, `PADDLE_PRICE_ID_TEAM_MONTH`, `PADDLE_PRICE_ID_TEAM_YEAR`
 - Legacy monthly price IDs: `PADDLE_PRICE_ID_STARTER`, `PADDLE_PRICE_ID_PRO`, `PADDLE_PRICE_ID_BUSINESS`
