@@ -162,21 +162,57 @@ jobs:
 
       - name: Build iOS simulator app
         if: env.SKIP_E2E != 'true'
+        id: eas_build
         run: |
-          npx eas-cli build \
+          build_json=$(eas build \
             --platform ios \
             --profile "$MAESTRO_EAS_PROFILE" \
             --message "maestro-smoke: ${{ env.RUN_REASON }} (run ${{ github.run_id }})" \
             --non-interactive \
-            --wait
+            --wait \
+            --json)
+          build_id=$(echo "$build_json" | jq -r 'if type == "array" then .[0].id else .id end')
+          echo "build_id=$build_id" >> "$GITHUB_OUTPUT"
 
-      - name: Download latest iOS simulator build
+      - name: Download iOS simulator build
         if: env.SKIP_E2E != 'true'
         run: |
-          npx eas-cli build:download \
-            --platform ios \
-            --latest \
-            --output ./MyTradePortal.app
+          mkdir -p build-artifact
+          cd build-artifact
+          eas build:download \
+            --build-id "${{ steps.eas_build.outputs.build_id }}" \
+            --non-interactive
+          ls -la
+          # EAS may deliver a .app bundle or an archive containing one.
+          app_path=$(find . -maxdepth 2 -name "*.app" -type d | head -1)
+          if [ -z "$app_path" ]; then
+            for archive in *.tar.gz *.zip; do
+              [ -f "$archive" ] || continue
+              case "$archive" in
+                *.tar.gz) tar -xzf "$archive" ;;
+                *.zip) unzip -q "$archive" ;;
+              esac
+            done
+            app_path=$(find . -maxdepth 2 -name "*.app" -type d | head -1)
+          fi
+          if [ -z "$app_path" ]; then
+            echo "Could not locate a .app bundle after download"
+            exit 1
+          fi
+          echo "APP_PATH=$(pwd)/$app_path" >> "$GITHUB_ENV"
+          echo "Downloaded app: $(pwd)/$app_path"
+
+      - name: Boot simulator and install app
+        if: env.SKIP_E2E != 'true'
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r 'to_entries[] | select(.key | contains("iOS")) | .value[] | select(.isAvailable) | .udid' | head -1)
+          if [ -z "$udid" ]; then
+            echo "No available iOS simulator found"
+            exit 1
+          fi
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl install "$udid" "$APP_PATH"
 
       - name: Install Maestro
         if: env.SKIP_E2E != 'true'
@@ -200,6 +236,7 @@ jobs:
             flow_path="maestro/flows/$MAESTRO_FLOW_FILTER"
           fi
           maestro test "$flow_path" \
+            --udid "$SIMULATOR_UDID" \
             --format junit \
             --output maestro-artefacts/maestro-test-report.xml
         env:
