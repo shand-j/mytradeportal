@@ -74,8 +74,9 @@ etc. The button is hidden on web builds.
 `maestro/` holds YAML black-box flows for the PR smoke gate on the iOS
 simulator. The spike flows are `01-login.yaml`, `02-create-quote.yaml`,
 `03-create-invoice.yaml`, `04-tool-kit.yaml`, `05-create-certificate.yaml`,
-`06-share-in-quote.yaml` and `07-share-out-quote.yaml`. Flows use deep links
-(`mtp://...`) where possible so they do not depend on prior navigation state.
+`06-share-in-quote.yaml`, `07-share-out-quote.yaml` and
+`08-vision-photo-quote.yaml`. Flows use deep links (`mtp://...`) where possible
+so they do not depend on prior navigation state.
 
 The settings **Tool Kit** row navigates directly to the inline Tool Kit menu.
 Items are enabled when the menu is opened from a job with the right context
@@ -91,6 +92,31 @@ The target API should use `LLM_PROVIDER_MODE=staging_double` so quote and
 certificate generation is deterministic, quota-free and safe for PR gates.
 The `05-create-certificate.yaml` flow requires a Pro or Team-tier tenant
 because certificates are a Pro capability.
+
+### Agent EAS cloud-simulator QA
+
+`.github/workflows/agent-eas-simulator-qa.yml` is the agent entry point for EAS
+cloud-simulator validation. It is `workflow_dispatch` only, uses the
+`staging-simulator` EAS profile (a simulator-only internal build pointing at the
+staging API), and calls `mobile-maestro-smoke.yml` with cost-tracking metadata.
+A `flow_filter` input lets agents run a single Maestro journey instead of the
+whole suite. Concurrency is set to cancel superseded runs so only one simulator
+build is in flight at a time.
+
+Invoke it from the GitHub CLI:
+
+```bash
+gh workflow run agent-eas-simulator-qa.yml \
+  --ref main \
+  -f reason="verify share extension after #641" \
+  -f flow_filter=06-share-in-quote.yaml
+```
+
+Required repository config: `EXPO_TOKEN` (secret), `MAESTRO_API_BASE`
+(variable), and synthetic trade credentials via `MAESTRO_TRADE_EMAIL` /
+`MAESTRO_TRADE_PASSWORD` (secrets). The full invocation runbook, evidence
+capture rules and cost guardrails are in the `mtp-qa-eas-simulator` skill
+(`.agents/skills/mtp-qa-eas-simulator/SKILL.md`).
 
 ### Adding a Maestro flow when shipping a journey
 

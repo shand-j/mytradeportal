@@ -564,7 +564,7 @@ export function QuoteIntakeScreen({
           <Text variant="body" weight="semibold">
             Photos
           </Text>
-          <PhotoPicker photos={photos} onChange={setPhotos} />
+          <PhotoPicker testID="intake-photo-picker" photos={photos} onChange={setPhotos} />
         </View>
 
         {error && (

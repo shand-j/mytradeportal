@@ -44,6 +44,15 @@
         "image": "latest"
       }
     },
+    "staging-simulator": {
+      "extends": "staging",
+      "distribution": "internal",
+      "channel": "staging-simulator",
+      "ios": {
+        "simulator": true,
+        "image": "latest"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "distribution": "store",

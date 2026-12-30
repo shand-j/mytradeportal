@@ -1,0 +1,42 @@
+---
+# Maestro smoke flow: quote intake photo / vision UI affordance is reachable.
+# Preconditions: 01-login.yaml has run earlier in the same suite and the app
+# retains the trade auth session; MAESTRO_CONTACT_ID is seeded by
+# mobile/maestro/scripts/seed.mjs before the suite runs.
+#
+# This flow intentionally verifies the photo/vision attachment UI is reachable.
+# A full end-to-end vision-generation test needs a configured non-Moonshot
+# vision endpoint and a test image seeded on the simulator; run that locally
+# against a dev-client build when those prerequisites are available.
+appId: com.mytradeportal.mobile
+name: Vision photo quote intake
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+
+- openLink: "mtp://quote-intake?contactId=${MAESTRO_CONTACT_ID}"
+
+- assertVisible: "Quote intake"
+
+# The contact should be pre-selected from the deep link.
+- assertVisible:
+    id: "intake-selected-customer"
+
+- scrollUntilVisible:
+    element:
+      text: "Photos"
+    direction: DOWN
+
+- assertVisible:
+    id: "intake-photo-picker"
+
+- assertVisible:
+    id: "photo-add"
+
+- scrollUntilVisible:
+    element:
+      id: "intake-generate-quote"
+    direction: DOWN
+
+- assertVisible:
+    id: "intake-generate-quote"

@@ -44,6 +44,7 @@ Profiles in `eas.json`:
 | `development-simulator` | Dev client on the iOS Simulator | Internal |
 | `preview` | Release-mode QA build | Internal (QR install) |
 | `staging` | TestFlight build pointing at the staging API (`https://api-staging-402432f9.up.railway.app`); shows as **My Trade Portal Staging** on the home screen | Store |
+| `staging-simulator` | Simulator-only build pointing at the staging API; used by agent EAS cloud-simulator QA | Internal |
 | `production` | App Store / TestFlight | Store |
 
 EAS iOS builds are deliberately conservative (issue #633). `.github/workflows/mobile-build.yml`
@@ -157,7 +158,8 @@ Notes:
 
 `maestro/` holds YAML black-box flows for the iOS simulator smoke gate. Spike
 flows cover login, create quote, create invoice, tool kit, create EICR
-certificate, share-in to quote intake and quote share-out.
+certificate, share-in to quote intake, quote share-out and vision/photo picker
+affordance.
 
 ```bash
 # Validate flow YAML syntax
@@ -182,6 +184,25 @@ The E2E steps only run when `EXPO_TOKEN`, `MAESTRO_API_BASE` and
 `MAESTRO_EAS_PROFILE` are configured so the simulator app points at the seeded
 API rather than production. The seeded API should run with
 `LLM_PROVIDER_MODE=staging_double` for deterministic, quota-free quote generation.
+
+### Agent EAS cloud-simulator QA
+
+`.github/workflows/agent-eas-simulator-qa.yml` is the agent entry point for EAS
+cloud-simulator validation. It is `workflow_dispatch` only, uses the
+`staging-simulator` EAS profile (simulator-only, internal distribution, staging
+API), and calls `mobile-maestro-smoke.yml`. A `flow_filter` input lets agents
+run a single Maestro journey instead of the whole suite, and concurrency cancels
+superseded runs so only one simulator build is in flight at a time.
+
+```bash
+gh workflow run agent-eas-simulator-qa.yml \
+  --ref main \
+  -f reason="verify share extension after #641" \
+  -f flow_filter=06-share-in-quote.yaml
+```
+
+See `.agents/skills/mtp-qa-eas-simulator/SKILL.md` for the full runbook,
+required repository config and evidence capture rules.
 
 ## StoreKit subscriptions and region steering
 
