@@ -128,7 +128,12 @@ jobs:
             cat "$RUNNER_TEMP/kimi-summary.md"
             printf '\nHuman review and required CI checks are required before merge.\n'
           } > "$RUNNER_TEMP/pr-body.md"
-          PR_URL="$(gh pr create --base "$BASE_REF" --head "$BRANCH" --title "Kimi: ${ISSUE_TITLE}" --body-file "$RUNNER_TEMP/pr-body.md")"
+          PR_URL="$(gh pr create \
+            --base "$BASE_REF" \
+            --head "$BRANCH" \
+            --title "Kimi: ${ISSUE_TITLE}" \
+            --body-file "$RUNNER_TEMP/pr-body.md" \
+            --draft)"
           gh issue edit "$ISSUE_NUMBER" --remove-label agent:running --add-label agent:needs-review
           gh issue comment "$ISSUE_NUMBER" --body "Kimi runner opened ${PR_URL}. Review the diff and required checks before merging."
 
