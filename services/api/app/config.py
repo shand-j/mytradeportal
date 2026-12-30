@@ -80,6 +80,27 @@ AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM: int = int(
     os.environ.get("AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM", "1500")
 )
 
+# --- AI overage billing (#621) -------------------------------------------------
+# Optional metered billing for AI usage above the plan's fair-use threshold.
+# Master switch: when false (default) the system records a pending charge and
+# alerts ops, but never calls Paddle. John must approve the proposed rate and
+# cost floor before this is flipped on in production.
+AI_OVERAGE_BILLING_ENABLED: bool = os.environ.get(
+    "AI_OVERAGE_BILLING_ENABLED", "false"
+).strip().lower() in {"1", "true", "yes", "on"}
+# Proposed per-action overage rate in GBP. This is a placeholder; the actual
+# Paddle price ID must be configured with the same unit amount before live use.
+AI_OVERAGE_RATE_GBP: str = os.environ.get("AI_OVERAGE_RATE_GBP", "0.06").strip()
+# Minimum charge per monthly overage invoice (cost floor). If the computed
+# overage amount is lower, one full block at the floor is charged instead.
+AI_OVERAGE_MIN_CHARGE_GBP: str = os.environ.get("AI_OVERAGE_MIN_CHARGE_GBP", "5.00").strip()
+# Hard monthly cap on the overage charge in GBP. Empty means no cap.
+AI_OVERAGE_MONTHLY_CAP_GBP: str = os.environ.get("AI_OVERAGE_MONTHLY_CAP_GBP", "").strip()
+# 80% warning threshold: internal ops alert fires once per tenant per month.
+AI_OVERAGE_WARNING_ENABLED: bool = os.environ.get(
+    "AI_OVERAGE_WARNING_ENABLED", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+
 # LLM/embedding list prices moved to ``app.ai_pricing`` (date-versioned price
 # lists; ``estimate_llm_cost_usd`` in ``app.rag.generation`` delegates there).
 

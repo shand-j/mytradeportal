@@ -60,6 +60,7 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from sqlalchemy import delete, func, select, text
 
+from app.ai_overage import charge_monthly_overages
 from app.alerting import fetch_usd_gbp_rate, send_alert
 from app.appointment_reminders import process_appointment_reminders
 from app.audit import Actions, write_audit_log
@@ -1334,6 +1335,10 @@ async def _run_rollup_tick(db: AsyncSession, now: datetime) -> dict[str, Any]:
         next_day = yesterday + timedelta(days=1)
         if (next_day.year, next_day.month) != (yesterday.year, yesterday.month):
             summary["cost_drift_alerts"] = await _check_cost_drift_alerts(db, yesterday)
+        # AI overage billing runs once per period; it is gated by consent and
+        # the AI_OVERAGE_BILLING_ENABLED switch, so it is safe to call every
+        # tick (pending rows are created while billing is off).
+        summary["overage_charges"] = await charge_monthly_overages(db, now)
     except Exception as exc:
         # Alert evaluation must not be lost with the fold — the rollup rows
         # are already committed; log and continue.

@@ -417,6 +417,70 @@ async def get_payment_method_update_transaction(subscription_id: str) -> dict[st
     }
 
 
+async def get_customer_address_id(customer_id: str, postal_code: str | None = None) -> str | None:
+    """Return an existing Paddle address id for a customer, optionally matching
+    a postcode. Used when creating one-off charges so we do not mint a new
+    address for every overage invoice.
+    """
+    if not settings.paddle_api_key:
+        raise RuntimeError("Paddle API key is not configured")
+    async with httpx.AsyncClient(base_url=_paddle_base_url(), headers=_headers()) as client:
+        response = await client.get(f"/customers/{customer_id}/addresses")
+        _raise_for_status(response, "list_customer_addresses")
+        addresses = response.json().get("data") or []
+    if not addresses:
+        return None
+    if postal_code:
+        for address in addresses:
+            if str(address.get("postal_code") or "").strip().upper() == postal_code.upper():
+                return str(address["id"])
+    return str(addresses[0]["id"])
+
+
+async def create_overage_transaction(
+    *,
+    price_id: str,
+    customer_id: str,
+    tenant_id: str,
+    period: str,
+    quantity: int,
+    postal_code: str | None = None,
+) -> str:
+    """Create a one-off Paddle transaction for AI overage usage.
+
+    The transaction carries the overage price and the computed chargeable
+    quantity. Paddle's invoice appears in the customer portal and is charged
+    to the stored payment method when ``collection_mode`` is automatic.
+    ``custom_data`` lets webhooks tie the completed transaction back to the
+    local ``ai_overage_charges`` row.
+    """
+    if not settings.paddle_api_key:
+        raise RuntimeError("Paddle API key is not configured")
+    if not price_id:
+        raise RuntimeError("Paddle overage price id is not configured")
+
+    address_id = await get_customer_address_id(customer_id, postal_code=postal_code)
+    if address_id is None:
+        address_id = await create_customer_address(customer_id, postal_code=postal_code)
+
+    payload: dict[str, Any] = {
+        "items": [{"price_id": price_id, "quantity": quantity}],
+        "customer_id": customer_id,
+        "address_id": address_id,
+        "collection_mode": "automatic",
+        "custom_data": {
+            "tenant_id": tenant_id,
+            "period": period,
+            "overage": True,
+        },
+    }
+    async with httpx.AsyncClient(base_url=_paddle_base_url(), headers=_headers()) as client:
+        response = await client.post("/transactions", json=payload)
+        _raise_for_status(response, "create_overage_transaction")
+        data = response.json()["data"]
+    return str(data["id"])
+
+
 def verify_webhook_signature(
     body: bytes,
     signature_header: str,
