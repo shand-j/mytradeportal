@@ -170,6 +170,7 @@ jobs:
             --message "maestro-smoke: ${{ env.RUN_REASON }} (run ${{ github.run_id }})" \
             --non-interactive \
             --wait \
+            --verbose-logs \
             --json)
           build_id=$(echo "$build_json" | jq -r 'if type == "array" then .[0].id else .id end')
           echo "build_id=$build_id" >> "$GITHUB_OUTPUT"

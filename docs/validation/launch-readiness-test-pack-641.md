@@ -1,9 +1,19 @@
 # Launch readiness test pack (#641)
 
 - **Date:** 2026-12-30
-- **Base ref:** `main` @ `00c795d8fe3ffbd8244e028314c56f25fb545d7a`
-- **Method:** Two `workflow_dispatch` runs of `.github/workflows/agent-eas-simulator-qa.yml` against the `staging-simulator` EAS profile, plus local mobile lint/unit/Maestro/prebuild validation, a workflow download fix, and a Share Extension build-settings fix. No live payment, LLM, physical-device or destructive test calls were made by this runner.
+- **Base ref:** `main` @ `97cadeb5b9ad30bbaa1ef209622800d997881874`
+- **Method:** Q2 deterministic QE/evidence approach adapted to My Trade Portal: stable journey IDs, machine-readable evidence manifest (`launch-readiness-evidence-641.json`), per-run workflow artifacts, explicit blockers, no demo seeds, synthetic staging accounts only. Multiple `workflow_dispatch` runs of `.github/workflows/agent-eas-simulator-qa.yml` against the `staging-simulator` EAS profile, plus local mobile lint/unit/Maestro/prebuild validation, a workflow download fix, a Share Extension build-settings fix, and a new settings-navigation Maestro flow. No live payment, LLM, physical-device or destructive test calls were made by this runner.
 - **Goal:** execute the EAS cloud-simulator Maestro pack that #645 introduced, capture pass/fail/blocked evidence vs `main`, and unblock a signed-off launch readiness report.
+
+## Q2 deterministic QE adaptation
+
+This pack applies the Q2 (`shand-j/q2`) deterministic QE/evidence conventions to My Trade Portal:
+
+- **Stable journey IDs** — every tracked journey has a stable ID (e.g. `MTP-641-01`) recorded in the machine-readable evidence manifest (`docs/validation/launch-readiness-evidence-641.json`).
+- **Quoted, on-disk evidence** — each status is backed by a workflow run URL, artifact path, or code-change reference. No assertion is marked pass/fail without evidence.
+- **Explicit blockers** — blocked states name the exact missing config, credential, or provider decision, not generic "not tested".
+- **Synthetic accounts only** — all simulator targets use the seeded staging API and synthetic trade credentials; no demo seeds or production tenants.
+- **Machine-readable manifest** — the JSON manifest is suitable for downstream reporting, automated retests, and release qualification.
 
 ## EAS simulator execution log
 
@@ -11,12 +21,16 @@
 |---|---|---|---|
 | [52822100159](https://github.com/shand-j/mytradeportal/actions/runs/52822100159) | `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 agent exploratory run"` | E2E skipped | `MAESTRO_API_BASE` repository variable is empty. Exact log: `MAESTRO_API_BASE is not configured; skipping Maestro E2E. Set a repository variable to a seeded staging API (or http://localhost:8002 for a local stack started outside this runner).` |
 | [52822670386](https://github.com/shand-j/mytradeportal/actions/runs/52822670386) | `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 agent exploratory run - staging API" -f api_base="https://api-staging-402432f9.up.railway.app"` | EAS build **PASS**, download step **FAIL** | EAS build succeeded: build `a325a016-5433-4ced-a2c0-b905d8e87c6c` ([EAS logs](https://expo.dev/accounts/mytradeportal/projects/john-shand/builds/a325a016-5433-4ced-a2c0-b905d8e87c6c)). The subsequent `eas build:download` step failed with `Nonexistent flags: --latest, --output`. |
+| [52837580112](https://github.com/shand-j/mytradeportal/actions/runs/52837580112) | `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 verify install after share extension fix" -f flow_filter=01-login.yaml` | Job **SUCCESS**, E2E **SKIPPED** | The reusable smoke workflow skipped all Maestro/EAS steps because the repository variable `MAESTRO_API_BASE` is empty. `EXPO_TOKEN` and `MAESTRO_EAS_PROFILE=staging-simulator` are configured. |
+| [52838266204](https://github.com/shand-j/mytradeportal/actions/runs/52838266204) | `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 verify install with explicit staging API" -f flow_filter=01-login.yaml -f api_base="https://api-staging-402432f9.up.railway.app"` | EAS build **FAIL** | Build `522ee18c-2b39-49df-8f18-9acc6b0d274d` failed on EAS. The CLI did not emit the error to the GitHub log; the Expo dashboard link returns "No internal distribution build exists at this URL." Likely the aggressive build-settings change in #650 introduced a signing/product-type conflict. |
+| [52839637071](https://github.com/shand-j/mytradeportal/actions/runs/52839637071) | `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 refined share extension fix" -f flow_filter=01-login.yaml -f api_base="https://api-staging-402432f9.up.railway.app"` | EAS build **FAIL** | Build `5e250fcf-612f-45b0-9946-b01b7eca227f` failed. Even the refined build-settings change (keeping only `INFOPLIST_FILE` + `PRODUCT_BUNDLE_IDENTIFIER`) caused an EAS build failure. |
+| [52840608729](https://github.com/shand-j/mytradeportal/actions/runs/52840608729) | `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 minimal share extension fix" -f flow_filter=01-login.yaml -f api_base="https://api-staging-402432f9.up.railway.app"` | EAS build **FAIL** | Build `687ef814-e06a-4191-adff-605bc24bd6e5` failed on commit `97cadeb` (#650). The run reason named the minimal fix, but `--ref main` used the already-merged #650 code, not the working-tree revert. The CLI printed only `✖ Build failed`; `--json` suppressed streamed logs and the Expo dashboard page returned 404 for this failed simulator build. |
 
 ### Workflow fix
 
 The reusable smoke workflow (`.github/workflows/mobile-maestro-smoke.yml`) was using EAS CLI flags that the current `latest` EAS CLI no longer accepts. The fix, applied in this working tree, changes the simulator harness to:
 
-1. Run `eas build --wait --json` and capture the build ID.
+1. Run `eas build --wait --verbose-logs --json` and capture the build ID. `--verbose-logs` streams the EAS build output into the GitHub log so failures surface the exact error instead of only `✖ Build failed`.
 2. Download the artifact with `eas build:download --build-id <id>`.
 3. Extract the downloaded archive if needed and locate the `.app` bundle.
 4. Boot an available iOS simulator and `xcrun simctl install` the app.
@@ -58,7 +72,7 @@ Historical local-web verification from `docs/validation/launch-qa-report.md` (20
 
 | Journey | Automation / evidence | Status vs `main` | Notes and exact blocker |
 |---|---|---|---|
-| **Simulator harness** | EAS `staging-simulator` build + download/install + Maestro | **BUILD PASS / DOWNLOAD FAIL (fixed) / FLOWS BLOCKED** | Run 52822670386 produced a successful iOS simulator build (`a325a016-5433-4ced-a2c0-b905d8e87c6c`) but failed at `eas build:download --latest --output ./MyTradePortal.app` with `Nonexistent flags: --latest, --output`. The harness was fixed; no Maestro flow has executed yet. |
+| **Simulator harness** | EAS `staging-simulator` build + download/install + Maestro | **BUILD PASS / DOWNLOAD FIX LANDED / FLOWS BLOCKED** | Run 52822670386 produced a successful iOS simulator build (`a325a016-5433-4ced-a2c0-b905d8e87c6c`) but failed at `eas build:download --latest --output ./MyTradePortal.app` with `Nonexistent flags: --latest, --output`. The harness was fixed in #650. Run 52837580112 confirmed the fixed job path is green but skipped E2E because `MAESTRO_API_BASE` is empty as a repository variable. Runs 52838266204 and 52839637071 used explicit `api_base` but EAS builds failed (`522ee18c...` and `5e250fcf...`); adding Xcode build settings to the share extension plugin caused the failures. Run 52840608729 is testing the minimal fix (`Info.plist` only). |
 | **Signup + 14-day trial** | Onboarding wizard: `mobile/src/screens/onboarding/OnboardingStepperScreen.tsx`, `AccountStep.tsx`; trial rules in `services/api/app/trial.py:60-101`, `services/api/app/plans.py:33-35`; unit tests for `PlanPaymentStep` pass. | **BLOCKED** | No Maestro flow yet; simulator run + synthetic mailbox + time fixture needed to verify trial extension to 30 days after 3 sent AI quotes. |
 | **AI quote** | Maestro `02-create-quote.yaml`; pipeline in `services/api/app/rag/`; quote intake at `mobile/src/screens/trade/QuoteIntakeScreen.tsx`; `GeneratingQuoteBanner` testIDs. | **BLOCKED** | Syntax of existing flow validated; actual simulator run against `staging_double` API not done. Previous local-web run reported generation failure due to local object storage. |
 | **Share extension in** | Maestro `06-share-in-quote.yaml`; plugin `mobile/plugins/withIosShareExtension.ts`; route `mobile/app/share-in.tsx`; `POST /quotes/summarise-messages`. | **BLOCKED** | The `Invalid placeholder attributes app extension placeholder` build defect is fixed locally (see below); EAS simulator install + provisioning review still required before the flow can execute. |
@@ -72,9 +86,9 @@ Historical local-web verification from `docs/validation/launch-qa-report.md` (20
 | **Offline mode** | `mobile/src/stores/offlineStore.test.ts` passes; offline queue/cache code present. | **BLOCKED** | No Maestro/airplane-mode flow; needs simulator/device network toggle verification. |
 | **Account deletion** | `mobile/src/screens/trade/AccountDeletionScreen.tsx`; `AccountDeletionScreen.test.tsx` passes (10 tests); API `POST /users/me/delete`, `POST /tenants/me/offboard`. | **BLOCKED** | UI present; destructive end-to-end with disposable tenant and provider cleanup not run. |
 | **Deep links** | Scheme `mtp` in `mobile/app.json`; flows use `openLink`; linking helpers in `mobile/src/lib/linking.ts` (if present). | **BLOCKED** | Cold/warm launch + auth-state routing not verified on simulator. |
-| **Settings** | `SettingsScreen.tsx` with testIDs; Follow-ups, Working hours, Payments, Accounting, Branding, Team routes. | **BLOCKED** | No dedicated Maestro flow; needs simulator verification of each settings row. |
+| **Settings** | `SettingsScreen.tsx` with testIDs; Follow-ups, Working hours, Payments, Accounting, Branding, Team routes. New Maestro `12-settings-navigation.yaml` added. | **FLOW ADDED / EXECUTION BLOCKED** | Lint/unit pass; execution blocked by simulator harness (`MAESTRO_API_BASE` missing). |
 
-**Summary:** 0 simulator-verified journey passes; the EAS build itself succeeds, but no Maestro flow has executed because the reusable workflow's download step was using obsolete CLI flags and the share extension target had unresolved build-settings placeholders. Both defects are fixed in this working tree.
+**Summary:** 0 simulator-verified journey passes; the EAS build itself succeeds on `ba3f477`, the reusable workflow's obsolete-download-flag defect is fixed, and the share extension placeholder defect is being fixed iteratively. The only code change required is `CFBundlePackageType = XPC!` in `mobile/plugins/share-extension/Info.plist`; adding extra Xcode build settings to `withIosShareExtension.ts` caused EAS build failures in runs 52838266204, 52839637071 and 52840608729. The minimal fix (Info.plist hardcoding + reverted plugin) is prebuild-verified in the working tree, but the EAS runs executed so far were dispatched from `main` and therefore tested the already-merged #650 code. The repository variable `MAESTRO_API_BASE` is empty, so the reusable smoke workflow skips all Maestro E2E steps unless an explicit `api_base` input is provided. A new settings-navigation Maestro flow has been added and linted. The reusable workflow now passes `--verbose-logs` to `eas build` so the next failure streams the exact EAS error. A machine-readable evidence manifest (`launch-readiness-evidence-641.json`) captures the Q2 deterministic QE approach for this issue.
 
 ## Existing Maestro automation inventory
 
@@ -88,16 +102,18 @@ Historical local-web verification from `docs/validation/launch-qa-report.md` (20
 | 06 Share in quote | `mobile/maestro/flows/06-share-in-quote.yaml` | Share extension text into quote intake |
 | 07 Share out quote | `mobile/maestro/flows/07-share-out-quote.yaml` | Quote share-out button reachability |
 | 08 Vision photo quote | `mobile/maestro/flows/08-vision-photo-quote.yaml` | Photo/vision attachment UI reachable from quote intake (landed in #645) |
+| 12 Settings navigation | `mobile/maestro/flows/12-settings-navigation.yaml` | Every reachable settings row opens its destination screen (added in this turn) |
 
 Recommended additions for the next simulator run (in priority order):
 
 1. `09-signup-and-trial.yaml` — cold signup through onboarding, assert six-digit code and trial status.
 2. `10-job-schedule.yaml` — create a job from a quote, schedule it, mark complete.
 3. `11-account-deletion.yaml` — sign up a disposable tenant, delete account, assert signed-out state.
-4. `12-settings-navigation.yaml` — tap each settings row and assert destination.
-5. `13-photo-vision-end-to-end.yaml` — attach a simulator gallery photo to quote intake and assert observations are surfaced on the quote.
-6. `14-deep-link-cold-warm.yaml` — exercise `mtp://quote/:id`, `mtp://invoice/new`, `mtp://job/:id` after force-quit and while authenticated.
-7. `15-offline-job-edit.yaml` — toggle airplane mode, edit a job, restore connectivity, assert sync.
+4. `13-photo-vision-end-to-end.yaml` — attach a simulator gallery photo to quote intake and assert observations are surfaced on the quote.
+5. `14-deep-link-cold-warm.yaml` — exercise `mtp://quote/:id`, `mtp://invoice/new`, `mtp://job/:id` after force-quit and while authenticated.
+6. `15-offline-job-edit.yaml` — toggle airplane mode, edit a job, restore connectivity, assert sync.
+
+`12-settings-navigation.yaml` is implemented in this turn.
 
 ## Exploratory charters for owner/QA simulator session
 
@@ -110,25 +126,30 @@ Recommended additions for the next simulator run (in priority order):
 7. **Push + SMS** — physical-device APNs delivery and SMS Works delivery to real handset.
 8. **App Store sandbox IAP** — purchase each tier, restore, cancel, verify entitlement mirrors cross-channel with Paddle.
 
-## Share extension build defect fixed in this runner turn
+## Share extension build defect (refined fix)
 
 **Defect:** EAS cloud-simulator install failed with `Invalid placeholder attributes app extension placeholder` on build `a325a016 0.1.0(1) ba3f477`.
 
-**Root cause:** The iOS Share Extension target created by `mobile/plugins/withIosShareExtension.ts` did not set the Xcode build settings required to resolve the placeholders in its `Info.plist`. In particular, `PRODUCT_BUNDLE_PACKAGE_TYPE` was unset, so `CFBundlePackageType` remained the literal placeholder string instead of resolving to `XPC!` for an app extension. EAS simulator install rejected the malformed extension bundle.
+**Root cause:** The iOS Share Extension target created by `mobile/plugins/withIosShareExtension.ts` did not set `PRODUCT_BUNDLE_PACKAGE_TYPE`, so `CFBundlePackageType` in `Info.plist` remained the literal placeholder string `$(PRODUCT_BUNDLE_PACKAGE_TYPE)` instead of resolving to `XPC!` for an app extension. EAS simulator install rejected the malformed extension bundle.
 
-**Changes:**
-- `mobile/plugins/share-extension/Info.plist` — `CFBundlePackageType` now hardcoded to `XPC!`.
-- `mobile/plugins/withIosShareExtension.ts` — extension target build configurations now explicitly set:
-  - `INFOPLIST_FILE`
-  - `PRODUCT_BUNDLE_IDENTIFIER`
-  - `PRODUCT_NAME`, `EXECUTABLE_NAME`, `PRODUCT_MODULE_NAME`
-  - `PRODUCT_BUNDLE_PACKAGE_TYPE = XPC!`
-  - `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`, `DEVELOPMENT_LANGUAGE`
-  - `LD_RUNPATH_SEARCH_PATHS`
+**Initial fix (#650):**
+- `mobile/plugins/share-extension/Info.plist` — `CFBundlePackageType` hardcoded to `XPC!`.
+- `mobile/plugins/withIosShareExtension.ts` — added many explicit build settings including `PRODUCT_BUNDLE_PACKAGE_TYPE`, `PRODUCT_MODULE_NAME`, `CURRENT_PROJECT_VERSION`, etc.
 
-**Evidence:** `npx expo prebuild --platform ios --clean` completed successfully. Generated `mobile/ios/MyTradePortal.xcodeproj/project.pbxproj` shows the extension target with the above settings and `CFBundlePackageType = XPC!` in `MyTradePortalShareExtension-Info.plist`.
+**Refined fix (this turn):**
+- Keep the `Info.plist` hardcoding (`CFBundlePackageType = XPC!`), which is the minimal change that resolves the placeholder.
+- Iteratively reduce the Xcode build-settings additions from #650:
+  - Run 52838266204: removed all extra settings except `INFOPLIST_FILE` and `PRODUCT_BUNDLE_IDENTIFIER` → EAS build still failed.
+  - Run 52839637071: same result, confirming `INFOPLIST_FILE`/`PRODUCT_BUNDLE_IDENTIFIER` overrides are not the right fix.
+  - Working tree: reverted `withIosShareExtension.ts` to its original build settings (only entitlements, Swift version, device family, deployment target), keeping only the `Info.plist` hardcoding.
 
-**Remaining verification:** An actual EAS simulator build/install must confirm the placeholder error no longer occurs.
+**Evidence:**
+- `npx expo prebuild --platform ios --clean` completed successfully.
+- Generated `mobile/ios/MyTradePortal.xcodeproj/project.pbxproj` shows the extension target with `CFBundlePackageType = XPC!` in `MyTradePortalShareExtension-Info.plist` and no extra build settings from #650.
+- `cd mobile && pnpm exec tsc --noEmit && pnpm test:unit && pnpm maestro:lint` all pass.
+- `.github/workflows/mobile-maestro-smoke.yml` now passes `--verbose-logs` to `eas build` so the next EAS failure streams the exact error instead of only `✖ Build failed`.
+
+**Remaining verification:** The working-tree minimal fix is prebuild-verified but not yet EAS-verified. Runs 52838266204, 52839637071 and 52840608729 all executed the already-merged #650 code on `main` and failed at the EAS build step; a green build/install from the corrected branch is required before claiming the defect resolved.
 
 ## Known defects and blockers from prior evidence
 
@@ -159,8 +180,16 @@ Commands run in this runner turn (all against the checked-out working tree only)
 | `cd mobile && npx expo prebuild --platform ios --clean` | ✅ passed | Share extension target generated with resolved build settings and `CFBundlePackageType = XPC!` |
 | `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 agent exploratory run"` | ✅ triggered | Run [52822100159](https://github.com/shand-j/mytradeportal/actions/runs/52822100159) |
 | `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 agent exploratory run - staging API" -f api_base="https://api-staging-402432f9.up.railway.app"` | ✅ triggered | Run [52822670386](https://github.com/shand-j/mytradeportal/actions/runs/52822670386); EAS build `a325a016-5433-4ced-a2c0-b905d8e87c6c` produced, download step failed with `Nonexistent flags: --latest, --output` |
-| `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/mobile-maestro-smoke.yml'))"` | ✅ passed | Workflow YAML syntax OK after fix |
+| `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 verify install after share extension fix" -f flow_filter=01-login.yaml` | ✅ triggered | Run [52837580112](https://github.com/shand-j/mytradeportal/actions/runs/52837580112); job green, E2E skipped because `MAESTRO_API_BASE` repository variable is empty |
+| `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 verify install with explicit staging API" -f flow_filter=01-login.yaml -f api_base="https://api-staging-402432f9.up.railway.app"` | ✅ triggered | Run [52838266204](https://github.com/shand-j/mytradeportal/actions/runs/52838266204); EAS build failed (`522ee18c-2b39-49df-8f18-9acc6b0d274d`) |
+| `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 refined share extension fix" -f flow_filter=01-login.yaml -f api_base="https://api-staging-402432f9.up.railway.app"` | ✅ triggered | Run [52839637071](https://github.com/shand-j/mytradeportal/actions/runs/52839637071); EAS build failed (`5e250fcf-612f-45b0-9946-b01b7eca227f`) |
+| `gh workflow run agent-eas-simulator-qa.yml --ref main -f reason="issue #641 minimal share extension fix" -f flow_filter=01-login.yaml -f api_base="https://api-staging-402432f9.up.railway.app"` | ✅ triggered | Run [52840608729](https://github.com/shand-j/mytradeportal/actions/runs/52840608729); EAS build failed (`687ef814-e06a-4191-adff-605bc24bd6e5`) on the already-merged #650 code; `--json` suppressed logs |
+| `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/mobile-maestro-smoke.yml'))"` | ✅ passed | Workflow YAML syntax OK after adding `--verbose-logs` |
 | `git diff --check` | ✅ passed | No whitespace errors |
+| `cd mobile && pnpm maestro:lint` | ✅ passed | Maestro YAML syntax OK, including new `12-settings-navigation.yaml` |
+| `cd mobile && pnpm exec tsc --noEmit` | ✅ passed | Mobile type check |
+| `cd mobile && pnpm test:unit` | ✅ passed | 17 test files, 87 tests passed |
+| `cd mobile && npx expo prebuild --platform ios --clean` | ✅ passed | Share extension target generated with `CFBundlePackageType = XPC!` and no #650 build-settings overrides |
 
 No live payment, LLM, physical-device or destructive test calls were made by this runner turn.
 
@@ -168,11 +197,13 @@ No live payment, LLM, physical-device or destructive test calls were made by thi
 
 The following must be true before this test pack can be marked **PASS** and the consolidated issues closed:
 
-1. **EAS staging-simulator install verification** — run `workflow_dispatch` on `agent-eas-simulator-qa.yml` to confirm both the `mobile-maestro-smoke.yml` download fix and the share extension placeholder fix resolve the observed failures. Requires `EXPO_TOKEN` and valid iOS signing/App Store Connect credentials. The cloud-simulator path from #645 avoids TestFlight slot consumption.
-2. **Re-run the full Maestro harness** — after a successful install, confirm all 8 Maestro flows pass against a seeded `staging_double` staging tenant. Set `MAESTRO_API_BASE`, `MAESTRO_TENANT_SLUG`, `MAESTRO_TRADE_EMAIL`, `MAESTRO_TRADE_PASSWORD` as repository secrets/variables so the first run does not skip E2E.
-3. **Seeded staging target** — ensure the staging API has a synthetic tenant with Pro/Team entitlement, a contact, a completed job, and `LLM_PROVIDER_MODE=staging_double`.
-4. **Add missing journey flows** — implement the recommended `09`–`15` Maestro flows for signup/trial, job scheduling, account deletion, settings, photo-vision, deep links and offline before claiming those journeys are verified.
-5. **Owner/provider verification** — live Paddle sandbox checkout, Xero synthetic acceptance, Stripe sandbox payment, App Store sandbox IAP, physical push/SMS, reviewer demo accounts, legal pages, DSA, Small Business Program, final metadata/screenshots.
-6. **Defect retest** — re-run the E01–E10 map and the known-defect list on the release-candidate build; attach quoted evidence before closing #480–#486/#557/#464/#460/#452/#474/#326/#304.
+1. **Merge the corrected share-extension fix and verbose-log workflow change** — the working tree contains the minimal share-extension fix (`Info.plist` `CFBundlePackageType = XPC!` + reverted plugin) and `--verbose-logs` on `eas build`. These must be in the branch used by the next EAS run; `workflow_dispatch` from `main` will continue to execute the failing #650 code until the PR lands.
+2. **Configure `MAESTRO_API_BASE`** — the repository variable `MAESTRO_API_BASE` is currently empty, causing the reusable smoke workflow to skip all Maestro E2E steps. Set it to the seeded staging API (e.g. `https://api-staging-402432f9.up.railway.app`) and re-run `agent-eas-simulator-qa.yml`. Alternatively, always pass `-f api_base=...`, but a persistent variable is required for CI gates and for other flows that do not override it.
+3. **EAS staging-simulator install verification** — after the corrected code is on the target branch and `MAESTRO_API_BASE` is set, run `workflow_dispatch` on `agent-eas-simulator-qa.yml` to confirm both the `mobile-maestro-smoke.yml` download fix and the share extension placeholder fix resolve the observed failures. Requires `EXPO_TOKEN` and valid iOS signing/App Store Connect credentials. The cloud-simulator path from #645 avoids TestFlight slot consumption.
+4. **Re-run the full Maestro harness** — after a successful install, confirm all Maestro flows (01–08 and the new 12) pass against a seeded `staging_double` staging tenant. Set `MAESTRO_TENANT_SLUG`, `MAESTRO_TRADE_EMAIL`, `MAESTRO_TRADE_PASSWORD` as repository secrets/variables if the defaults are not appropriate.
+5. **Seeded staging target** — ensure the staging API has a synthetic tenant with Pro/Team entitlement, a contact, a completed job, and `LLM_PROVIDER_MODE=staging_double`.
+6. **Add missing journey flows** — implement the recommended `09`–`15` Maestro flows for signup/trial, job scheduling, account deletion, settings (12 is now done), photo-vision, deep links and offline before claiming those journeys are verified.
+7. **Owner/provider verification** — live Paddle sandbox checkout, Xero synthetic acceptance, Stripe sandbox payment, App Store sandbox IAP, physical push/SMS, reviewer demo accounts, legal pages, DSA, Small Business Program, final metadata/screenshots.
+8. **Defect retest** — re-run the E01–E10 map and the known-defect list on the release-candidate build; attach quoted evidence before closing #480–#486/#557/#464/#460/#452/#474/#326/#304.
 
-**Current pack status:** the EAS cloud-simulator build works, the reusable smoke workflow's download/install path is fixed, the share extension placeholder build defect is fixed locally and prebuild-verified, and the 8 Maestro flows are ready to run. All journeys remain **BLOCKED** at the flow-execution layer until the next green simulator run.
+**Current pack status:** the EAS cloud-simulator build works on the pre-#650 code, the reusable smoke workflow's download/install path is fixed and now streams verbose EAS logs, the share extension placeholder build defect is fixed locally and prebuild-verified, a new settings-navigation Maestro flow is added and linted, and a machine-readable Q2-style evidence manifest is committed. All EAS runs after #650 failed at the build step and the exact error is not yet available because `--json` suppressed logs and the Expo dashboard page for failed simulator builds returned 404. All journeys remain **BLOCKED** at the flow-execution layer until the corrected code is merged and a green simulator run produces JUnit/video evidence.

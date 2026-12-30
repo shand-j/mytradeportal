@@ -74,9 +74,10 @@ etc. The button is hidden on web builds.
 `maestro/` holds YAML black-box flows for the PR smoke gate on the iOS
 simulator. The spike flows are `01-login.yaml`, `02-create-quote.yaml`,
 `03-create-invoice.yaml`, `04-tool-kit.yaml`, `05-create-certificate.yaml`,
-`06-share-in-quote.yaml`, `07-share-out-quote.yaml` and
-`08-vision-photo-quote.yaml`. Flows use deep links (`mtp://...`) where possible
-so they do not depend on prior navigation state.
+`06-share-in-quote.yaml`, `07-share-out-quote.yaml`,
+`08-vision-photo-quote.yaml`, and `12-settings-navigation.yaml`. Flows use deep
+links (`mtp://...`) where possible so they do not depend on prior navigation
+state.
 
 The settings **Tool Kit** row navigates directly to the inline Tool Kit menu.
 Items are enabled when the menu is opened from a job with the right context
