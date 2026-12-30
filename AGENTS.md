@@ -691,6 +691,11 @@ pnpm test:e2e
 
 Distribution via EAS (profiles in `mobile/eas.json`):
 
+On push to `main` that touches mobile paths, `.github/workflows/mobile-build.yml`
+runs the mobile quality gates and then builds/submits the iOS `production` profile
+via EAS using `EXPO_TOKEN`. The EAS step is skipped gracefully when the secret is
+absent. Manual builds and submissions remain available:
+
 ```bash
 # Production build → TestFlight
 npx eas-cli build --platform ios --profile production
@@ -937,6 +942,7 @@ pytest -m security -v --no-cov
 | Workflow | Status | Notes |
 |---|---|---|
 | `ci.yml` | Active | Python (ruff/mypy/pytest) + mobile typecheck and unit-test gates, schema-sync job, Railway IaC deploy on push to main; hard rules in `docs/ci-hard-rules.md` |
+| `mobile-build.yml` | Active | EAS iOS production build + TestFlight submit on mobile-affecting pushes to `main`; also supports `workflow_dispatch` for `preview`/`production`; skips EAS steps when `EXPO_TOKEN` is absent |
 | `pr-verify.yml` | Active | Spins up a Railway PR preview env and smokes it (health, landing token pages, quote-request submit); `pnpm audit --audit-level=high` is a hard gate here |
 | `staging-e2e.yml` | Active | Staging E2E suites; the write suite signs Paddle webhook payloads locally with the sandbox secret — never calls the live Paddle API |
 | `security-audit.yml` | Weekly cron + manual | Runs the security suite against live backend |

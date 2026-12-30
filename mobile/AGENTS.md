@@ -24,6 +24,10 @@ pnpm lint         # tsc --noEmit
 pnpm test:unit    # Vitest unit tests
 ```
 
+CI: `.github/workflows/mobile-build.yml` runs the same lint + unit-test gates on
+mobile-affecting pushes to `main`, then builds the iOS `production` profile and
+auto-submits to TestFlight via EAS when `EXPO_TOKEN` is configured.
+
 ## Architecture conventions
 
 - `src/theme/` — theme provider + business branding override hooks (backed by Zustand `businessStore`).
