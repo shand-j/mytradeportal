@@ -1,10 +1,10 @@
 /**
  * Seed / reset helper for the Maestro smoke suite.
  *
- * Idempotent: safe to run repeatedly. It ensures a single test contact exists
- * for the demo tenant and prints environment variables that the Maestro flows
- * consume. Old data created by previous Maestro runs is soft-cleaned so the
- * suite does not accumulate noise.
+ * Idempotent: safe to run repeatedly. It ensures a single test contact and a
+ * completed test job exist for the demo tenant and prints environment variables
+ * that the Maestro flows consume. Old data created by previous Maestro runs is
+ * soft-cleaned so the suite does not accumulate noise.
  */
 
 const API_BASE = process.env.MAESTRO_API_BASE ?? "http://localhost:8002";
@@ -76,6 +76,41 @@ async function cleanupOldSmokeData(auth) {
   }
 }
 
+async function assertCertificatePlan(auth) {
+  const subscription = await api("/billing/subscription", { auth });
+  const planKey = subscription.plan_key ?? subscription.planKey ?? "";
+  if (!["pro", "team", "business"].includes(planKey)) {
+    throw new Error(
+      `Maestro certificate flow requires a Pro/Team plan; demo tenant is on ${planKey}. ` +
+        "Set SEED_PLAN_KEY=pro when seeding the demo tenant, or upgrade via billing."
+    );
+  }
+}
+
+async function findTestJob(auth, contactId) {
+  const jobs = await api("/jobs", { auth });
+  return jobs.find((j) => j.contact_id === contactId || j.contactId === contactId);
+}
+
+async function createCompletedJob(auth, contact) {
+  const start = new Date();
+  start.setMinutes(0, 0, 0);
+  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  const job = await api("/jobs", {
+    method: "POST",
+    auth,
+    body: {
+      contact_id: contact.id,
+      title: "Maestro EICR inspection",
+      description: "Completed job for certificate smoke flow.",
+      scheduled_start: start.toISOString(),
+      scheduled_end: end.toISOString(),
+    },
+  });
+  await api(`/jobs/${job.id}/complete`, { method: "POST", auth });
+  return job;
+}
+
 async function main() {
   const auth = await login();
   await cleanupOldSmokeData(auth);
@@ -95,11 +130,26 @@ async function main() {
     });
   }
 
+  await assertCertificatePlan(auth);
+  let job = await findTestJob(auth, contact.id);
+  if (!job || job.status !== "completed") {
+    // Clean up a stale non-completed job before creating a fresh completed one.
+    if (job) {
+      try {
+        await api(`/jobs/${job.id}`, { method: "DELETE", auth });
+      } catch {
+        // ignore
+      }
+    }
+    job = await createCompletedJob(auth, contact);
+  }
+
   // Print shell-compatible exports for the GitHub Actions workflow to source.
   console.log(`MAESTRO_API_BASE=${API_BASE}`);
   console.log(`MAESTRO_TENANT_SLUG=${auth.tenantSlug}`);
   console.log(`MAESTRO_CONTACT_ID=${contact.id}`);
   console.log(`MAESTRO_CUSTOMER_NAME=${encodeURIComponent(contact.name)}`);
+  console.log(`MAESTRO_JOB_ID=${job.id}`);
 }
 
 main().catch((err) => {

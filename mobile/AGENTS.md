@@ -35,8 +35,8 @@ screen.
 ## Maestro smoke E2E
 
 `maestro/` holds YAML black-box flows for the PR smoke gate on the iOS
-simulator. The three spike flows are `01-login.yaml`, `02-create-quote.yaml`
-and `03-create-invoice.yaml`. Flows use deep links (`mtp://...`) where
+simulator. The spike flows are `01-login.yaml`, `02-create-quote.yaml`,
+`03-create-invoice.yaml` and `04-create-certificate.yaml`. Flows use deep links (`mtp://...`) where
 possible so they do not depend on prior navigation state.
 
 `.github/workflows/mobile-maestro-smoke.yml` runs the flows in CI: lint +

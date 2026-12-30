@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, Share, View } from "react-native";
+import { ToolKitSheet } from "../../components/trade/ToolKitSheet";
 import { Button } from "../../components/ui/Button";
 import { Header } from "../../components/ui/Header";
 import { Screen } from "../../components/ui/Screen";
@@ -66,6 +67,7 @@ export function SettingsScreen() {
   const [showQrSheet, setShowQrSheet] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [toolKitOpen, setToolKitOpen] = useState(false);
   const { allowExternalPurchase } = useSteeringFlag();
 
   const handleCalendarSubscription = async () => {
@@ -135,6 +137,16 @@ export function SettingsScreen() {
           title: "Share your booking page",
           subtitle: "QR code + link for customers",
           onPress: () => setShowQrSheet(true),
+        },
+      ],
+    },
+    {
+      title: "Tool Kit",
+      items: [
+        {
+          title: "EICR & certificates",
+          subtitle: "AI-assisted certificates and testing tools",
+          onPress: () => setToolKitOpen(true),
         },
       ],
     },
@@ -327,6 +339,7 @@ export function SettingsScreen() {
       </ScrollView>
 
       <PortalQrSheet visible={showQrSheet} onClose={() => setShowQrSheet(false)} />
+      <ToolKitSheet open={toolKitOpen} onClose={() => setToolKitOpen(false)} />
     </Screen>
   );
 }

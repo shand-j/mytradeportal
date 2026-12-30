@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ToolKitSheet } from "../../components/trade/ToolKitSheet";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useQuery } from "@tanstack/react-query";
 import { AuthenticatedImage } from "../../components/ui/AuthenticatedImage";
@@ -190,6 +191,7 @@ export function JobDetailScreen({
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [photoKind, setPhotoKind] = useState<JobPhotoKind>("general");
   const [addingPhoto, setAddingPhoto] = useState(false);
+  const [toolKitOpen, setToolKitOpen] = useState(false);
 
   // The job record loads asynchronously — adopt server notes until the user
   // starts editing.
@@ -800,10 +802,10 @@ export function JobDetailScreen({
 
         {status === "completed" && onCreateCertificate && (
           <Button
-            testID="job-create-certificate"
-            title="Draft EICR with AI"
+            testID="job-tool-kit"
+            title="Tool Kit"
             variant="outline"
-            onPress={onCreateCertificate}
+            onPress={() => setToolKitOpen(true)}
           />
         )}
         {onManageCosts && (
@@ -1026,6 +1028,13 @@ export function JobDetailScreen({
         )}
       </View>
       </KeyboardAvoidingView>
+
+      <ToolKitSheet
+        open={toolKitOpen}
+        onClose={() => setToolKitOpen(false)}
+        jobId={job.id}
+        onCreateCertificate={onCreateCertificate}
+      />
 
       {Platform.OS === "web" ? (
         <Modal
