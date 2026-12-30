@@ -92,8 +92,10 @@ from app.rag.validation import build_quote_from_validation
 from app.rag.vision import (
     MAX_OBSERVED_IMAGES,
     ImageRef,
+    PhotoObservation,
     build_data_url,
-    caption_images,
+    observe_images,
+    redact_observations,
 )
 from app.rls import set_tenant_in_session
 from app.routers.files import s3_client
@@ -1504,14 +1506,14 @@ async def _caption_quote_request_media(
     tenant: Tenant,
     quote_request: QuoteRequest | None,
     telemetry: AiCallContext | None,
-) -> list[str]:
+) -> list[PhotoObservation]:
     """Caption the lead's photos so generation is conditioned on what they show.
 
-    Returns the vision-step observations (empty when the lead has no photos,
-    the tier excludes drawing analysis, or captioning failed — generation then
-    proceeds exactly as before). Caption calls are tracked under the
-    ``media_observation`` feature so their cost is attributable separately from
-    the draft generation itself.
+    Returns structured vision-step observations (empty when the lead has no
+    photos, the tier excludes drawing analysis, or captioning failed —
+    generation then proceeds exactly as before). Caption calls are tracked
+    under the ``media_observation`` feature so their cost is attributable
+    separately from the draft generation itself.
     """
     if quote_request is None:
         return []
@@ -1523,7 +1525,7 @@ async def _caption_quote_request_media(
         if telemetry is not None
         else None
     )
-    return await caption_images(image_refs, telemetry=caption_context)
+    return await observe_images(image_refs, telemetry=caption_context)
 
 
 async def _generate_rag_quote(
@@ -1537,25 +1539,30 @@ async def _generate_rag_quote(
     """Populate a quote using the faster RAG path (retrieval + LLM)."""
     started = time.perf_counter()
     retrieved, retrieval_status = await search_cost_items_with_status(data.description)
-    image_observations = await _caption_quote_request_media(db, tenant, quote_request, telemetry)
+    structured_observations = await _caption_quote_request_media(
+        db, tenant, quote_request, telemetry
+    )
     privacy_contact = (
         await db.get(Contact, quote_request.contact_id)
         if quote_request is not None and quote_request.contact_id is not None
         else None
     )
+    privacy_identifiers = direct_identifiers(
+        quote_request.structured_data if quote_request is not None else None,
+        privacy_contact,
+        tenant,
+    )
+    redacted_observations = redact_observations(structured_observations, privacy_identifiers)
+    image_observation_texts = [obs.to_text() for obs in redacted_observations]
     generated = await generate_quote_from_prompt(
         job_description=data.description,
         cost_items=retrieved,
         tenant_settings=tenant.settings,
         property_type=data.property_type,
         site_survey=data.site_survey,
-        image_observations=image_observations,
+        image_observations=image_observation_texts,
         telemetry=telemetry,
-        privacy_identifiers=direct_identifiers(
-            quote_request.structured_data if quote_request is not None else None,
-            privacy_contact,
-            tenant,
-        ),
+        privacy_identifiers=privacy_identifiers,
     )
     generation_seconds = round(time.perf_counter() - started, 2)
     completeness = _intake_completeness(
@@ -1570,6 +1577,7 @@ async def _generate_rag_quote(
         tenant_settings=tenant.settings,
         completeness=completeness,
         job_description=data.description,
+        image_observations=redacted_observations,
     )
     build_quote_from_validation(quote, validated, retrieval_status=retrieval_status)
     if not quote.line_items:
@@ -1597,10 +1605,21 @@ async def _generate_rag_quote(
     quote.extra_data = {**(quote.extra_data or {})}
     quote.extra_data["rag"]["generation_seconds"] = generation_seconds
     quote.extra_data["rag"]["completeness"] = completeness
-    if image_observations:
+    if image_observation_texts:
         # Surfaced on QuoteRead as ai_observations — the visible evidence that
         # the customer's photos informed the draft.
-        quote.extra_data["rag"]["observations"] = image_observations
+        quote.extra_data["rag"]["observations"] = image_observation_texts
+    if redacted_observations:
+        quote.extra_data["rag"]["observations_structured"] = [
+            {
+                "summary": obs.summary,
+                "equipment": obs.equipment,
+                "condition": obs.condition,
+                "safety_notes": obs.safety_notes,
+                "confidence": obs.confidence,
+            }
+            for obs in redacted_observations
+        ]
     llm_usage = _accumulate_llm_usage(
         quote.extra_data["rag"], generated.get("usage"), generated.get("model")
     )

@@ -115,14 +115,26 @@ endpoint (Kimi/Moonshot via `LLM_API_BASE`). Recent additions:
 - `QuoteRead` now exposes AI metadata: `ai_generated`, `ai_confidence`,
 `ai_warnings`, `ai_assumptions`, `ai_notes`, and `retrieval_status`
 (derived from the per-line flag and `quote.extra_data["rag"]`).
-- Photo observations (issue #186): photos attached to a quote request
+- Photo observations (issues #186/#551): photos attached to a quote request
 (`MediaAsset`) are captioned by a vision call in `services/api/app/rag/vision.py`
 (fail-open, model = `LLM_VISION_MODEL` or `LLM_MODEL`; MinIO objects are fetched
 server-side and inlined as base64 data URLs since MinIO is private-network-only).
-The captions are rendered into the generation prompt as confirmed site facts —
-so the draft's assumptions must not contradict them — and stored on
-`quote.extra_data["rag"]["observations"]`, surfaced on `QuoteRead` as
-`ai_observations`.
+When the OVHcloud route is configured, the vision model returns structured
+`PhotoObservation` objects (`summary`, `equipment`, `condition`, `safety_notes`,
+`confidence`); observations are redacted for direct identifiers before they are
+stored or passed to the quote generator. The captions are rendered into the
+generation prompt as confirmed site facts — so the draft's assumptions must not
+contradict them — and stored on `quote.extra_data["rag"]["observations"]`
+(and `observations_structured`), surfaced on `QuoteRead` as `ai_observations`.
+The mechanical confidence rubric adds a small `photo_evidence` bonus when usable
+observations are present.
+- Job-page vision draft aid (issue #551): `POST /jobs/{id}/vision/diagnostics`
+and `POST /jobs/{id}/vision/testing` use the OVHcloud vision route to produce
+labelled draft-aid output from job photos. Both endpoints are gated by the
+`drawing_analysis` plan feature and fail open when the vision route is
+unavailable; the competent electrician must review and confirm every suggestion
+or reading. Existing `/certificates/draft` continues to provide BS 7671 EICR
+drafting support from job photos.
 - `POST /quotes/{id}/refine` accepts electrician instructions and regenerates the
 AI-drafted line items, preserving any manually added/edited lines. Rate limited
 like `/generate`.
@@ -1065,6 +1077,12 @@ Key variables (see `.env.example` for the full template):
   `LLM_EXTRACTION_REASONING_EFFORT`, `LLM_VISION_REASONING_EFFORT` — explicit K3
   reasoning budgets; `LLM_VISION_API_BASE`, `LLM_VISION_API_KEY` and
   `LLM_VISION_PROCESSING_REGION=uk_eu` control the separate photo route
+- `OVHCLOUD_AI_ENDPOINT_URL`, `OVHCLOUD_AI_ENDPOINT_TOKEN`,
+  `OVHCLOUD_VISION_MODEL` — optional OVHcloud AI Endpoints (EU datacentres;
+  not France-guaranteed and no region choice) photo-AI route; when all three are
+  set, vision calls route here instead of `LLM_VISION_*`.
+  `OVHCLOUD_VISION_TIMEOUT_SECONDS` (default 60) and
+  `OVHCLOUD_VISION_MAX_RETRIES` (default 2) bound the per-image call.
 - `EMBEDDING_MODEL`, `EMBEDDING_API_BASE`, `EMBEDDING_API_KEY`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_CLIENT_ID`,
   `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express);

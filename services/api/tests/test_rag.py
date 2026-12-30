@@ -1311,6 +1311,7 @@ def test_mechanical_confidence_high_for_complete_grounded_quote() -> None:
         "catalogue_grounding": 1.0,
         "estimated_hours": 1.0,
         "intake_completeness": 1.0,
+        "photo_evidence": 0.0,
     }
 
 
@@ -1361,6 +1362,39 @@ def test_validate_generated_quote_confidence_legacy_without_completeness() -> No
     # validity 1.0, coverage 0.5, plausibility 1.0, grounding 1.0,
     # hours 0.0, intake 0.5 (unknown) → 0.30 + 0.125 + 0.15 + 0.15 + 0 + 0.025.
     assert result["confidence"] == 0.75
+
+
+def test_photo_evidence_boosts_confidence() -> None:
+    """When image_observations are supplied the confidence rubric records a
+    photo_evidence check and applies a small bonus capped at 1.0."""
+    from app.rag.vision import PhotoObservation
+
+    generated = {
+        "line_items": [
+            {
+                "description": "Install two double sockets (labour)",
+                "kind": "labour",
+                "quantity": 2,
+                "unit": "hour",
+                "unit_price": 65.00,
+            }
+        ],
+        "estimated_hours": 2.0,
+        "notes": "",
+    }
+    without = validate_generated_quote(generated=generated, retrieved_items=[], tenant_settings={})
+    with_obs = validate_generated_quote(
+        generated=generated,
+        retrieved_items=[],
+        tenant_settings={},
+        image_observations=[PhotoObservation(summary="Two double sockets visible")],
+    )
+    checks_without = {c["check"]: c["score"] for c in without["confidence_checks"]}
+    checks_with = {c["check"]: c["score"] for c in with_obs["confidence_checks"]}
+    assert checks_without["photo_evidence"] == 0.0
+    assert checks_with["photo_evidence"] == 1.0
+    assert with_obs["confidence"] > without["confidence"]
+    assert with_obs["confidence"] <= 1.0
 
 
 def test_compute_retrieval_quality_flags_thin_retrieval() -> None:

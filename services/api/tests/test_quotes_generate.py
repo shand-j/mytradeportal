@@ -1943,7 +1943,14 @@ async def test_generate_quote_from_lead_surfaces_photo_observations(
         }
     ]
     generated = {"line_items": [{"code": "ELEC-CU-UPGRADE", "quantity": 1}], "notes": ""}
-    observations = ["The photo shows a rewireable-fuse consumer unit with no RCD protection."]
+    from app.rag.vision import PhotoObservation
+
+    observations = [
+        PhotoObservation(
+            summary="The photo shows a rewireable-fuse consumer unit with no RCD protection."
+        )
+    ]
+    observation_texts = [obs.to_text() for obs in observations]
 
     captured: dict[str, Any] = {}
 
@@ -1956,7 +1963,7 @@ async def test_generate_quote_from_lead_surfaces_photo_observations(
             "app.routers.quotes.search_cost_items_with_status",
             new=AsyncMock(return_value=(retrieved, "grounded")),
         ),
-        patch("app.routers.quotes.caption_images", new=AsyncMock(return_value=observations)),
+        patch("app.routers.quotes.observe_images", new=AsyncMock(return_value=observations)),
         patch(
             "app.routers.quotes.generate_quote_from_prompt",
             new=AsyncMock(side_effect=_fake_generate),
@@ -1970,7 +1977,7 @@ async def test_generate_quote_from_lead_surfaces_photo_observations(
 
     assert response.status_code == 201, response.text
     quote = response.json()
-    # The vision observations conditioned the generation call...
-    assert captured["image_observations"] == observations
+    # The vision observations conditioned the generation call as redacted text...
+    assert captured["image_observations"] == observation_texts
     # ...and are visible on the quote as evidence the photo was used.
-    assert quote["ai_observations"] == observations
+    assert quote["ai_observations"] == observation_texts
