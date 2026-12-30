@@ -71,6 +71,7 @@ export default function TradeLayout() {
         <Stack.Screen name="follow-ups" />
         <Stack.Screen name="manual-lead" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="toolkit" />
         <Stack.Screen name="account-deletion" />
         <Stack.Screen name="notifications" />
       </Stack>

@@ -43,7 +43,8 @@ test("quoted job records itemised wholesaler costs, updates margin and exports r
 
   await loginAsTradeOwner(page, tenant);
   await page.goto(`/(trade)/job/${job.id}`, { waitUntil: "networkidle" });
-  await tap(page, "job-manage-costs");
+  await tap(page, "job-tool-kit-button");
+  await tap(page, "tool-kit-costs");
   await waitText(page, "Job costs & margin");
   await expect(page.locator('[data-testid="job-margin-value"]')).toHaveText("£500.00");
 

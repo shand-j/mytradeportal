@@ -23,7 +23,8 @@ test("completed job drafts and issues a reviewed Amendment 4 EICR with remedial 
 
   await loginAsTradeOwner(page, tenant);
   await page.goto(`/(trade)/job/${scheduled.id}`, { waitUntil: "networkidle" });
-  await tap(page, "job-create-certificate");
+  await tap(page, "job-tool-kit-button");
+  await tap(page, "tool-kit-eicr");
 
   await fill(
     page,

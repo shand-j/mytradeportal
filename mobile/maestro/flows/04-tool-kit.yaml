@@ -1,0 +1,37 @@
+---
+# Maestro smoke flow: open the global Tool Kit from settings and verify the menu.
+# Preconditions: 01-login.yaml has run earlier in the same suite and the app
+# retains the trade auth session.
+appId: com.mytradeportal.mobile
+name: Tool Kit menu
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+
+- tapOn:
+    id: "tab-more"
+
+- assertVisible: "Tool Kit"
+
+- scrollUntilVisible:
+    element:
+      id: "more-browse-tools"
+    direction: DOWN
+
+- tapOn:
+    id: "more-browse-tools"
+
+- assertVisible: "Tool Kit"
+
+- tapOn:
+    id: "tool-kit-open-menu"
+
+- assertVisible: "EICR / certificates"
+- assertVisible: "Job costs & live margin"
+- assertVisible: "Testing aids"
+
+- tapOn:
+    id: "tool-kit-cancel"
+
+# Closing the menu leaves the Tool Kit screen visible.
+- assertVisible: "Tool Kit"
