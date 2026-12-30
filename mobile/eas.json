@@ -32,6 +32,18 @@
         "image": "latest"
       }
     },
+    "staging": {
+      "autoIncrement": true,
+      "distribution": "store",
+      "channel": "staging",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api-staging-402432f9.up.railway.app",
+        "EXPO_PUBLIC_APP_ENV": "staging"
+      },
+      "ios": {
+        "image": "latest"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "distribution": "store",
@@ -46,6 +58,11 @@
   },
   "submit": {
     "production": {
+      "ios": {
+        "ascAppId": "6809771299"
+      }
+    },
+    "staging": {
       "ios": {
         "ascAppId": "6809771299"
       }

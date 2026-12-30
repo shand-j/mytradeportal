@@ -26,7 +26,11 @@ pnpm test:unit    # Vitest unit tests
 
 CI: `.github/workflows/mobile-build.yml` runs the same lint + unit-test gates on
 mobile-affecting pushes to `main`, then builds the iOS `production` profile and
-auto-submits to TestFlight via EAS when `EXPO_TOKEN` is configured.
+auto-submits to TestFlight via EAS when `EXPO_TOKEN` is configured. Use
+`workflow_dispatch` to request a `preview`, `staging` or `production` build; the
+`staging` profile points the app at `https://api-staging-402432f9.up.railway.app`,
+submits to TestFlight, and displays as **My Trade Portal Staging** on the home
+screen.
 
 ## Maestro smoke E2E
 
