@@ -86,9 +86,20 @@ function withShareExtensionXcodeProject(config: any) {
       project,
       target.pbxNativeTarget.buildConfigurationList
     );
+    const appVersion = config.version ?? "1.0.0";
+    const buildNumber = config.ios?.buildNumber ?? "1";
     for (const [, buildConfig] of configs) {
       buildConfig.buildSettings = {
         ...buildConfig.buildSettings,
+        INFOPLIST_FILE: path.join(EXTENSION_NAME, `${EXTENSION_NAME}-Info.plist`),
+        PRODUCT_BUNDLE_IDENTIFIER: extensionBundleId,
+        PRODUCT_NAME: EXTENSION_NAME,
+        EXECUTABLE_NAME: EXTENSION_NAME,
+        PRODUCT_MODULE_NAME: EXTENSION_NAME,
+        PRODUCT_BUNDLE_PACKAGE_TYPE: "XPC!",
+        MARKETING_VERSION: appVersion,
+        CURRENT_PROJECT_VERSION: buildNumber,
+        DEVELOPMENT_LANGUAGE: "en",
         CODE_SIGN_ENTITLEMENTS: path.join(
           EXTENSION_NAME,
           `${EXTENSION_NAME}.entitlements`
@@ -96,6 +107,11 @@ function withShareExtensionXcodeProject(config: any) {
         SWIFT_VERSION: "5.0",
         TARGETED_DEVICE_FAMILY: ["1", "2"],
         IPHONEOS_DEPLOYMENT_TARGET: "15.0",
+        LD_RUNPATH_SEARCH_PATHS: [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
       };
     }
 
