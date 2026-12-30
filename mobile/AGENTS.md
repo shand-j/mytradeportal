@@ -39,6 +39,11 @@ simulator. The spike flows are `01-login.yaml`, `02-create-quote.yaml`,
 `03-create-invoice.yaml`, `04-tool-kit.yaml` and `05-create-certificate.yaml`. Flows use deep
 links (`mtp://...`) where possible so they do not depend on prior navigation state.
 
+The settings **Tool Kit** row navigates directly to the inline Tool Kit menu.
+Items are enabled when the menu is opened from a job with the right context
+(EICR requires a completed job; costs require a job); from settings they are
+clearly labelled as unavailable.
+
 `.github/workflows/mobile-maestro-smoke.yml` runs the flows in CI: lint +
 unit tests, an EAS iOS simulator build, Maestro install, API data seed, then
 `maestro test maestro/flows`. It skips the E2E steps gracefully when

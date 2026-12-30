@@ -52,4 +52,12 @@ describe("ToolKitMenu", () => {
     fireEvent.click(screen.getByTestId("tool-kit-costs"));
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("shows clear unavailable labels when tools are not available", () => {
+    render(<ToolKitMenu visible onClose={vi.fn()} />);
+
+    expect(screen.getByText("Open from a completed job")).toBeTruthy();
+    expect(screen.getByText("Open from a job")).toBeTruthy();
+    expect(screen.getByText("Testing aids")).toBeTruthy();
+  });
 });
