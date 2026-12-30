@@ -21,17 +21,14 @@ name: Tool Kit menu
 - tapOn:
     id: "more-browse-tools"
 
-- assertVisible: "Tool Kit"
-
-- tapOn:
-    id: "tool-kit-open-menu"
-
 - assertVisible: "EICR / certificates"
 - assertVisible: "Job costs & live margin"
 - assertVisible: "Testing aids"
+- assertVisible: "Open from a completed job"
+- assertVisible: "Open from a job"
 
 - tapOn:
-    id: "tool-kit-cancel"
+    id: "back-button"
 
-# Closing the menu leaves the Tool Kit screen visible.
+# Returning to settings leaves the Tool Kit section visible.
 - assertVisible: "Tool Kit"
