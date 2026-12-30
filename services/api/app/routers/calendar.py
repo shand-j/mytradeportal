@@ -3,7 +3,7 @@
 The feed is public-by-token (calendar apps can't send auth headers): each
 tenant gets an opaque feed token in ``tenant.settings["calendar_feed_token"]``,
 minted on first request of the link endpoint. Appointments stream out as
-VEVENTs. This is one-way (app → calendar); true two-way sync is post-beta.
+VEVENTs. This is one-way (app → calendar); true two-way sync is a future enhancement.
 """
 
 import logging

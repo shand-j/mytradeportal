@@ -2,7 +2,7 @@
 
 ## Gate
 
-This runbook provides evidence for beta gate G4. It is not complete until a
+This runbook provides evidence for launch gate G4. It is not complete until a
 human has selected and restored a real production restore point into an
 isolated, access-controlled estate, and recorded actual RPO and RTO.
 Code inspection or a successful application startup is not proof.
@@ -253,7 +253,7 @@ Stop the drill and preserve evidence if any of these occur:
 - Re-anonymisation of offboarded tenants fails
 - Measured RTO exceeds 60 minutes
 
-File blockers for missing backup or recovery paths. Beta remains **NO-GO**
+File blockers for missing backup or recovery paths. Launch remains **NO-GO**
 until RPO and RTO targets are proven by live human evidence.
 
 ## 8. Isolated-estate teardown

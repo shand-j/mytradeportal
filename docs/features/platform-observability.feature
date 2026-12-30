@@ -57,13 +57,13 @@ Feature: AI observability, alerting, data export and email reminders
     # services/api/tests/test_analytics.py (8), test_analytics_shim.py (6).
 
   @automated-integration
-  Scenario: Client telemetry and staff beta funnel reads
+  Scenario: Client telemetry and staff product-analytics reads
     When authenticated mobile/web/portal clients batch product events
     Then POST /analytics/events stores sanitised screen/action/error/performance/
       session rows with staff or customer attribution
     And public document events require POST /public/{kind}/{token}/analytics
     And platform staff read activation, activity, errors and performance through
-      /staff/ops/beta-analytics and /staff/ops/beta-events
+      /staff/ops/product-analytics and /staff/ops/product-events
     # services/api/tests/test_client_analytics.py (7), test_staff_ops.py,
     # test_public_docs.py; web/app/src/lib/analytics.test.ts.
 

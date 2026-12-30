@@ -183,7 +183,7 @@ async def find_duplicate_contact(
 
     Match kinds: ``email`` (same email, case-insensitive) or ``name_phone``
     (same normalised name AND same phone digits). Guards against the repeat
-    sign-up / re-entry duplicates seen in beta tenants.
+    sign-up / re-entry duplicates seen in early tenants.
     """
     if email and email.strip():
         result = await db.execute(

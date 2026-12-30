@@ -502,10 +502,10 @@ routes/ids are normalised — no credentials, access tokens, free-text customer
 content or raw error messages. Anonymous calculator events use
 `POST /analytics/marketing-events` and the non-tenant `marketing_events` table;
 only allow-listed event names and scalar comparison metrics are stored, never IP
-addresses or free-text customer content. Platform staff can read cross-tenant beta
+addresses or free-text customer content. Platform staff can read cross-tenant
 funnels, DAU/sessions, screens, actions, errors, client performance and
-per-organisation activation via `GET /staff/ops/beta-analytics`, with raw-event
-drill-down at `GET /staff/ops/beta-events` (both gated by
+per-organisation activation via `GET /staff/ops/product-analytics`, with raw-event
+drill-down at `GET /staff/ops/product-events` (both gated by
 `PLATFORM_STAFF_EMAILS`).
 
 ### Deployment target
@@ -646,7 +646,7 @@ mytradeportal/
 ├── docs/                     # Active documentation
 │   ├── user-journeys.md      # Implemented user journeys map (per persona → screens + API)
 │   ├── prd-beta.md           # Beta scope PRD (historical spec — see banner)
-│   ├── beta-test-plan.md     # October-cohort verification map (current)
+│   ├── beta-test-plan.md     # October-cohort verification map (historical)
 │   ├── go-live-runbook.md    # Deploy/runbook for go-live and redeploys
 │   ├── testing-accounts.md   # Seeded demo estate + logins
 │   ├── payments-model.md     # Money-flow description (Stripe Connect + Paddle)

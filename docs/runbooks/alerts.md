@@ -23,7 +23,7 @@ interrupt the day.
 
 ## Fair-use-threshold alert (org crosses threshold)
 
-- **Means:** an org has crossed the fair-use threshold (~3–5× beta p95 AI actions/mo).
+- **Means:** an org has crossed the fair-use threshold (~3–5× observed pre-launch p95 AI actions/mo).
 - **Check first:** the org's usage pattern — legitimate heavy tradie or scripted/abnormal traffic?
 - **Likely causes:** genuine power user; automated misuse; a customer-side flow (intake/chat) generating volume the org didn't ask for.
 - **Action:** invisible guardrails only — cheaper-model routing + burst limits. Never block automatically; if restriction is warranted, human review and contact the tradie first (fair-use policy commitment).

@@ -13,7 +13,7 @@ catalog. Actual Paddle price IDs live in environment variables and are never
 invented or exposed here — each tier only references the env var NAMES
 (``monthly_price_env`` / ``annual_price_env``) that ops must set.
 
-Legacy keys: subscriptions created during beta carry ``plan_key`` values
+Legacy keys: older subscriptions carry ``plan_key`` values
 ``starter | pro | business``. ``resolve_plan_key`` maps them onto the current
 catalog (starter→sole_trader, pro→pro, business→team) so existing rows keep
 working unchanged.

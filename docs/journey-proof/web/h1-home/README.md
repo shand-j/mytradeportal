@@ -9,7 +9,7 @@
 
 | # | Step | Expected | Observed | Result |
 |---|------|----------|----------|--------|
-| 1 | Open `/` | Page loads, nav visible | 200, full nav bar with section anchors + JOIN THE BETA CTA (`00-nav.png`, mobile `00b-nav-mobile.png`) | PASS |
+| 1 | Open `/` | Page loads, nav visible | 200, full nav bar with section anchors + "Get the app" CTA (`00-nav.png`, mobile `00b-nav-mobile.png`) | PASS |
 | 2 | Hero (`#try-ai`) | Headline + embedded AI quote demo phone | Renders; demo phone shows "New quote" form (`01-hero-try-ai.png`) | PASS |
 | 3 | Marquee | Scrolling trades strip | Renders (`02-marquee.png`) | PASS |
 | 4 | TradesStrip | Trade icons/labels | Renders (`03-trades-strip.png`) | PASS |

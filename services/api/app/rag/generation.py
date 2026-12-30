@@ -1,6 +1,6 @@
 """LLM generation of quote line items from a job description.
 
-Beta "AI quote creation": the model takes an electrician's free text plus any
+AI quote creation: the model takes an electrician's free text plus any
 structured intake and returns guide-priced line items (labour + materials) that
 the electrician then reviews and edits. Supplier catalogue prices are provided
 as an *optional* reference — they ground material prices when a good match
