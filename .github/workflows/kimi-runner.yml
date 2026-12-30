@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.ACTIONS_PAT || github.token }}
       ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
       BASE_REF: ${{ inputs.base_ref || 'main' }}
       EVENT_NAME: ${{ github.event_name }}
@@ -57,6 +57,7 @@ jobs:
           ref: ${{ inputs.base_ref || 'main' }}
           fetch-depth: 0
 
+          token: ${{ secrets.ACTIONS_PAT || github.token }}
       - name: Set up the pinned Node runtime
         uses: actions/setup-node@v4
         with:
