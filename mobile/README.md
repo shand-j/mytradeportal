@@ -43,15 +43,21 @@ Profiles in `eas.json`:
 | `development` | Dev client on a physical device | Internal (QR install) |
 | `development-simulator` | Dev client on the iOS Simulator | Internal |
 | `preview` | Release-mode QA build | Internal (QR install) |
+| `staging` | TestFlight build pointing at the staging API (`https://api-staging-402432f9.up.railway.app`); shows as **My Trade Portal Staging** on the home screen | Store |
 | `production` | App Store / TestFlight | Store |
 
 On pushes to `main` that change `mobile/**`, `packages/shared/ts/**`,
 `services/api/**`, or the workflow itself, `.github/workflows/mobile-build.yml`
 runs the mobile type-check and unit-test gates, then builds the iOS `production`
 profile and auto-submits to TestFlight via EAS when `EXPO_TOKEN` is configured.
-Use `workflow_dispatch` to request a `preview` or `production` build manually.
+Use `workflow_dispatch` to request a `preview`, `staging` or `production` build
+manually.
 
 ```bash
+# Staging build + TestFlight submit (points at staging API)
+npx eas-cli build --platform ios --profile staging
+npx eas-cli submit --platform ios --profile staging
+
 # Production build + TestFlight submit
 npx eas-cli build --platform ios --profile production
 npx eas-cli submit --platform ios --profile production

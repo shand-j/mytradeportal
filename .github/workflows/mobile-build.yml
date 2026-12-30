@@ -19,6 +19,7 @@ on:  # yamllint disable-line rule:truthy
         type: choice
         options:
           - preview
+          - staging
           - production
         required: true
         default: production
@@ -90,6 +91,18 @@ jobs:
             --platform ios \
             --profile preview \
             --non-interactive \
+            --wait
+
+      - name: Build iOS staging and submit to TestFlight
+        if: |
+          env.EXPO_TOKEN != '' &&
+          (github.event.inputs.profile || 'production') == 'staging'
+        run: |
+          npx eas-cli build \
+            --platform ios \
+            --profile staging \
+            --non-interactive \
+            --auto-submit \
             --wait
 
       - name: Skip EAS build

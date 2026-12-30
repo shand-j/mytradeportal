@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "fs";
 import { join } from "path";
 
-const appConfig = JSON.parse(readFileSync(join(process.cwd(), "app.json"), "utf-8"));
+const appConfig = require(join(process.cwd(), "app.config.js"));
 
 const privacy = appConfig.expo.ios.privacyManifests;
 
