@@ -1,0 +1,560 @@
+[
+  {
+    "timestamp": "2026-12-30T11:01:08Z",
+    "method": "POST",
+    "path": "/auth/signup",
+    "status": 201,
+    "elapsed_ms": 519,
+    "request": {
+      "business_name": "Kimi Certificate Evidence Ltd",
+      "full_name": "Kimi Runner",
+      "email": "kimi-cert-evidence-1798628468@example.com",
+      "password": "<REDACTED>",
+      "phone": "07700900000",
+      "plan_key": "pro",
+      "interval": "month",
+      "terms_accepted": true
+    },
+    "response_preview": {
+      "access_token": "<REDACTED_BEARER_TOKEN>",
+      "token_type": "bearer",
+      "tenant_slug": "kimi-certificate-evidence-ltd-566c53",
+      "user": {
+        "id": "1f8ed80e-4f4e-4628-bd6b-d0d0b99dd051",
+        "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+        "email": "kimi-cert-evidence-1798628468@example.com",
+        "full_name": "Kimi Runner",
+        "role": "admin",
+        "is_active": true,
+        "phone": null,
+        "invite_pending": false,
+        "created_at": "2026-12-30T11:01:08.727472",
+        "updated_at": "2026-12-30T11:01:08.727484"
+      }
+    }
+  },
+  {
+    "timestamp": "2026-12-30T11:01:09Z",
+    "method": "POST",
+    "path": "/contacts",
+    "status": 201,
+    "elapsed_ms": 199,
+    "request": {
+      "name": "Synthetic Certificate Client",
+      "email": "synthetic-client@example.com",
+      "phone": "07700900001",
+      "address": "1 Synthetic Road, London, SW1A 1AA"
+    },
+    "response_preview": {
+      "id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+      "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+      "name": "Synthetic Certificate Client",
+      "email": "synthetic-client@example.com",
+      "phone": "07700900001",
+      "address": "1 Synthetic Road, London, SW1A 1AA",
+      "postcode": null,
+      "notes": null,
+      "preferred_contact_method": null,
+      "property_type": null,
+      "bedrooms": null,
+      "parking_notes": null,
+      "access_notes": null,
+      "avatar_url": null,
+      "created_at": "2026-12-30T11:01:08.989570",
+      "updated_at": "2026-12-30T11:01:08.989578",
+      "has_account": false,
+      "badges": [],
+      "auto_badges": [],
+      "badge_overrides": {},
+      "reminder_preferences": null,
+      "is_blocked": false,
+      "blocked_at": null,
+      "blocked_reason": null,
+      "first_name": "Synthetic",
+      "last_name": "Certificate Client"
+    }
+  },
+  {
+    "timestamp": "2026-12-30T11:01:09Z",
+    "method": "POST",
+    "path": "/jobs",
+    "status": 201,
+    "elapsed_ms": 228,
+    "request": {
+      "contact_id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+      "title": "EICR inspection",
+      "description": "Periodic inspection for synthetic staging evidence.",
+      "status": "completed"
+    },
+    "response_preview": {
+      "id": "7e0c6f82-96dc-45a3-9892-947fdc6c154d",
+      "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+      "contact_id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+      "quote_id": null,
+      "title": "EICR inspection",
+      "description": "Periodic inspection for synthetic staging evidence.",
+      "status": "scheduled",
+      "scheduled_start": null,
+      "scheduled_end": null,
+      "completed_at": null,
+      "notes": null,
+      "measurements": [],
+      "assigned_user_id": "1f8ed80e-4f4e-4628-bd6b-d0d0b99dd051",
+      "address": "1 Synthetic Road, London, SW1A 1AA",
+      "postcode": null,
+      "assigned_to": "Kimi Runner",
+      "photos": [],
+      "media_assets": [],
+      "created_at": "2026-12-30T11:01:09.176196",
+      "updated_at": "2026-12-30T11:01:09.176205",
+      "customer": {
+        "id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+        "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+        "name": "Synthetic Certificate Client",
+        "email": "synthetic-client@example.com",
+        "phone": "07700900001",
+        "address": "1 Synthetic Road, London, SW1A 1AA",
+        "postcode": null,
+        "notes": null,
+        "preferred_contact_method": null,
+        "property_type": null,
+        "bedrooms": null,
+        "parking_notes": null,
+        "access_notes": null,
+        "avatar_url": null,
+        "created_at": "2026-12-30T11:01:08.989570",
+        "updated_at": "2026-12-30T11:01:08.989578",
+        "has_account": false,
+        "badges": [],
+        "auto_badges": [],
+        "badge_overrides": {},
+        "reminder_preferences": null,
+        "is_blocked": false,
+        "blocked_at": null,
+        "blocked_reason": null,
+        "first_name": "Synthetic",
+        "last_name": "Certificate Client"
+      }
+    }
+  },
+  {
+    "timestamp": "2026-12-30T11:01:09Z",
+    "method": "POST",
+    "path": "/certificates/draft",
+    "status": 201,
+    "elapsed_ms": 441,
+    "request": {
+      "job_id": "7e0c6f82-96dc-45a3-9892-947fdc6c154d",
+      "transcript": "Circuit 1 has no RCD protection, code C2. Circuit 2 has exposed live parts, code C1."
+    },
+    "response_preview": {
+      "id": "dc46d649-d7d8-46eb-bb51-1a21aba95d5b",
+      "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+      "job_id": "7e0c6f82-96dc-45a3-9892-947fdc6c154d",
+      "contact_id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+      "source_media_id": null,
+      "remedial_quote_id": "2b65761a-6da4-4e66-8c67-30492f977faa",
+      "remedial_quote_error": null,
+      "certificate_number": null,
+      "standard": "BS 7671:2018+A4:2026",
+      "status": "draft",
+      "payload": {
+        "client_name": "",
+        "client_address": "",
+        "installation_address": "",
+        "inspection_date": null,
+        "inspector_name": "",
+        "qualification_reference": "",
+        "extent": "",
+        "limitations": "",
+        "overall_assessment": "unsatisfactory",
+        "next_inspection_date": null,
+        "supply_details": "",
+        "observations": [
+          {
+            "code": "C2",
+            "description": "Circuit 1 has no RCD protection, code C2.",
+            "circuit_reference": "Circuit 1",
+            "location": "",
+            "remedial_action": ""
+          },
+          {
+            "code": "C1",
+            "description": "Circuit 2 has exposed live parts, code C1.",
+            "circuit_reference": "Circuit 2",
+            "location": "",
+            "remedial_action": ""
+          }
+        ],
+        "circuits": [],
+        "notes": "Deterministic provider draft; all unconfirmed fields require review."
+      },
+      "ai_metadata": {
+        "model": "certificate-double",
+        "provider": "deterministic",
+        "review_required": true,
+        "source_transcript": "Circuit 1 has no RCD protection, code C2. Circuit 2 has exposed live parts, code C1.",
+        "photo_observations": [],
+        "remedial_pricing_review_required": true
+      },
+      "generation_error": null,
+      "issued_by_id": null,
+      "issued_by_name": null,
+      "issued_at": null,
+      "signature_attestation": null,
+      "created_at": "2026-12-30T11:01:09.445932",
+      "updated_at": "2026-12-30T11:01:09.665404"
+    }
+  },
+  {
+    "timestamp": "2026-12-30T11:01:09Z",
+    "method": "GET",
+    "path": "/quotes/2b65761a-6da4-4e66-8c67-30492f977faa",
+    "status": 200,
+    "elapsed_ms": 154,
+    "request": null,
+    "response_preview": {
+      "id": "2b65761a-6da4-4e66-8c67-30492f977faa",
+      "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+      "contact_id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+      "title": "Remedial work required from EICR observations:\nC2: Circuit 1 has no RCD protecti",
+      "description": "Remedial work required from EICR observations:\nC2: Circuit 1 has no RCD protection, code C2..\nC1: Circuit 2 has exposed live parts, code C1..",
+      "notes": null,
+      "status": "draft",
+      "subtotal": "620.00",
+      "vat_rate": "0.00",
+      "vat_amount": "0.00",
+      "total": "620.00",
+      "valid_until": null,
+      "approved_at": null,
+      "sent_at": null,
+      "accepted_dates": [],
+      "line_items": [
+        {
+          "id": "76c2d35a-411a-4245-9fa6-8126c56a84ed",
+          "description": "Complete the electrical installation work",
+          "quantity": "1.00",
+          "unit_price": "620.0000",
+          "unit": "ea",
+          "total": "620.0000",
+          "ai_generated": true
+        },
+        {
+          "id": "c29473fc-284c-4f2f-ae7b-3a16274fe281",
+          "description": "C1: Circuit 2 has exposed live parts, code C1. \u2014 pricing requires review",
+          "quantity": "1.00",
+          "unit_price": "0.0000",
+          "unit": "ea",
+          "total": "0.0000",
+          "ai_generated": false
+        }
+      ],
+      "bill_of_quantities": null,
+      "quote_request_id": null,
+      "created_at": "2026-12-30T11:01:09.595863",
+      "updated_at": "2026-12-30T11:01:09.671248",
+      "customer": {
+        "id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+        "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+        "name": "Synthetic Certificate Client",
+        "email": "synthetic-client@example.com",
+        "phone": "07700900001",
+        "address": "1 Synthetic Road, London, SW1A 1AA",
+        "postcode": null,
+        "notes": null,
+        "preferred_contact_method": null,
+        "property_type": null,
+        "bedrooms": null,
+        "parking_notes": null,
+        "access_notes": null,
+        "avatar_url": null,
+        "created_at": "2026-12-30T11:01:08.989570",
+        "updated_at": "2026-12-30T11:01:08.989578",
+        "has_account": false,
+        "badges": [],
+        "auto_badges": [],
+        "badge_overrides": {},
+        "reminder_preferences": null,
+        "is_blocked": false,
+        "blocked_at": null,
+        "blocked_reason": null,
+        "first_name": "Synthetic",
+        "last_name": "Certificate Client"
+      },
+      "ai_generated": true,
+      "ai_confidence": 0.71,
+      "ai_warnings": [],
+      "ai_assumptions": [
+        "Staging deterministic provider double"
+      ],
+      "ai_observations": [],
+      "ai_notes": "Generated by the staging provider double.",
+      "retrieval_status": "no_index",
+      "ai_refine_summary": null,
+      "ai_refine_rating": null,
+      "rounding_adjustment": "0.00",
+      "estimated_hours": "4.00",
+      "is_multi_day": false
+    }
+  },
+  {
+    "timestamp": "2026-12-30T11:01:10Z",
+    "method": "PATCH",
+    "path": "/certificates/dc46d649-d7d8-46eb-bb51-1a21aba95d5b",
+    "status": 200,
+    "elapsed_ms": 217,
+    "request": {
+      "payload": {
+        "client_name": "Synthetic Certificate Client",
+        "client_address": "1 Synthetic Road, London, SW1A 1AA",
+        "installation_address": "1 Synthetic Road, London, SW1A 1AA",
+        "inspection_date": "2026-12-29",
+        "inspector_name": "Kimi Runner",
+        "qualification_reference": "CPS-STAGING-001",
+        "extent": "Whole installation, all final circuits",
+        "limitations": "No access above fixed loft insulation",
+        "overall_assessment": "unsatisfactory",
+        "next_inspection_date": null,
+        "supply_details": "TN-C-S, 100A supply",
+        "observations": [
+          {
+            "code": "C2",
+            "description": "Circuit 1 has no RCD protection in a location requiring supplementary earthing.",
+            "circuit_reference": "Circuit 1",
+            "location": "Kitchen",
+            "remedial_action": "Install RCD protection to circuit 1."
+          },
+          {
+            "code": "C1",
+            "description": "Exposed live parts present on circuit 2 accessory.",
+            "circuit_reference": "Circuit 2",
+            "location": "Hallway",
+            "remedial_action": "Isolate supply and replace damaged accessory immediately."
+          }
+        ],
+        "circuits": [
+          {
+            "circuit_reference": "Circuit 1",
+            "description": "Kitchen sockets",
+            "protective_device": "RCBO",
+            "rating_amps": "32",
+            "zs_ohms": "0.45",
+            "insulation_resistance_megohms": "500",
+            "polarity_verified": true,
+            "rcd_trip_ms": "22",
+            "notes": "Verified by reviewer"
+          }
+        ],
+        "notes": "Synthetic staging evidence; all values must be verified on site."
+      }
+    },
+    "response_preview": {
+      "id": "dc46d649-d7d8-46eb-bb51-1a21aba95d5b",
+      "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+      "job_id": "7e0c6f82-96dc-45a3-9892-947fdc6c154d",
+      "contact_id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+      "source_media_id": null,
+      "remedial_quote_id": "2b65761a-6da4-4e66-8c67-30492f977faa",
+      "remedial_quote_error": null,
+      "certificate_number": null,
+      "standard": "BS 7671:2018+A4:2026",
+      "status": "draft",
+      "payload": {
+        "client_name": "Synthetic Certificate Client",
+        "client_address": "1 Synthetic Road, London, SW1A 1AA",
+        "installation_address": "1 Synthetic Road, London, SW1A 1AA",
+        "inspection_date": "2026-12-29",
+        "inspector_name": "Kimi Runner",
+        "qualification_reference": "CPS-STAGING-001",
+        "extent": "Whole installation, all final circuits",
+        "limitations": "No access above fixed loft insulation",
+        "overall_assessment": "unsatisfactory",
+        "next_inspection_date": null,
+        "supply_details": "TN-C-S, 100A supply",
+        "observations": [
+          {
+            "code": "C2",
+            "description": "Circuit 1 has no RCD protection in a location requiring supplementary earthing.",
+            "circuit_reference": "Circuit 1",
+            "location": "Kitchen",
+            "remedial_action": "Install RCD protection to circuit 1."
+          },
+          {
+            "code": "C1",
+            "description": "Exposed live parts present on circuit 2 accessory.",
+            "circuit_reference": "Circuit 2",
+            "location": "Hallway",
+            "remedial_action": "Isolate supply and replace damaged accessory immediately."
+          }
+        ],
+        "circuits": [
+          {
+            "circuit_reference": "Circuit 1",
+            "description": "Kitchen sockets",
+            "protective_device": "RCBO",
+            "rating_amps": "32",
+            "zs_ohms": "0.45",
+            "insulation_resistance_megohms": "500",
+            "polarity_verified": true,
+            "rcd_trip_ms": "22",
+            "notes": "Verified by reviewer"
+          }
+        ],
+        "notes": "Synthetic staging evidence; all values must be verified on site."
+      },
+      "ai_metadata": {
+        "model": "certificate-double",
+        "provider": "deterministic",
+        "review_required": true,
+        "source_transcript": "Circuit 1 has no RCD protection, code C2. Circuit 2 has exposed live parts, code C1.",
+        "photo_observations": [],
+        "manual_review_edited": true,
+        "remedial_pricing_review_required": true
+      },
+      "generation_error": null,
+      "issued_by_id": null,
+      "issued_by_name": null,
+      "issued_at": null,
+      "signature_attestation": null,
+      "created_at": "2026-12-30T11:01:09.445932",
+      "updated_at": "2026-12-30T11:01:10.022522"
+    }
+  },
+  {
+    "timestamp": "2026-12-30T11:01:10Z",
+    "method": "POST",
+    "path": "/certificates/dc46d649-d7d8-46eb-bb51-1a21aba95d5b/issue",
+    "status": 200,
+    "elapsed_ms": 188,
+    "request": {
+      "signer_name": "Kimi Runner",
+      "attestation": "I have verified this report against the inspection, test results and current BS 7671 requirements."
+    },
+    "response_preview": {
+      "id": "dc46d649-d7d8-46eb-bb51-1a21aba95d5b",
+      "tenant_id": "dc2084b8-841a-46a1-b76d-c6dda7e591fe",
+      "job_id": "7e0c6f82-96dc-45a3-9892-947fdc6c154d",
+      "contact_id": "726e9a96-5cee-4d25-b3ec-3d24b2b591b8",
+      "source_media_id": null,
+      "remedial_quote_id": "2b65761a-6da4-4e66-8c67-30492f977faa",
+      "remedial_quote_error": null,
+      "certificate_number": "EICR-E8EE33BB",
+      "standard": "BS 7671:2018+A4:2026",
+      "status": "issued",
+      "payload": {
+        "client_name": "Synthetic Certificate Client",
+        "client_address": "1 Synthetic Road, London, SW1A 1AA",
+        "installation_address": "1 Synthetic Road, London, SW1A 1AA",
+        "inspection_date": "2026-12-29",
+        "inspector_name": "Kimi Runner",
+        "qualification_reference": "CPS-STAGING-001",
+        "extent": "Whole installation, all final circuits",
+        "limitations": "No access above fixed loft insulation",
+        "overall_assessment": "unsatisfactory",
+        "next_inspection_date": null,
+        "supply_details": "TN-C-S, 100A supply",
+        "observations": [
+          {
+            "code": "C2",
+            "description": "Circuit 1 has no RCD protection in a location requiring supplementary earthing.",
+            "circuit_reference": "Circuit 1",
+            "location": "Kitchen",
+            "remedial_action": "Install RCD protection to circuit 1."
+          },
+          {
+            "code": "C1",
+            "description": "Exposed live parts present on circuit 2 accessory.",
+            "circuit_reference": "Circuit 2",
+            "location": "Hallway",
+            "remedial_action": "Isolate supply and replace damaged accessory immediately."
+          }
+        ],
+        "circuits": [
+          {
+            "circuit_reference": "Circuit 1",
+            "description": "Kitchen sockets",
+            "protective_device": "RCBO",
+            "rating_amps": "32",
+            "zs_ohms": "0.45",
+            "insulation_resistance_megohms": "500",
+            "polarity_verified": true,
+            "rcd_trip_ms": "22",
+            "notes": "Verified by reviewer"
+          }
+        ],
+        "notes": "Synthetic staging evidence; all values must be verified on site."
+      },
+      "ai_metadata": {
+        "model": "certificate-double",
+        "provider": "deterministic",
+        "review_required": true,
+        "source_transcript": "Circuit 1 has no RCD protection, code C2. Circuit 2 has exposed live parts, code C1.",
+        "photo_observations": [],
+        "manual_review_edited": true,
+        "remedial_pricing_review_required": true
+      },
+      "generation_error": null,
+      "issued_by_id": "1f8ed80e-4f4e-4628-bd6b-d0d0b99dd051",
+      "issued_by_name": "Kimi Runner",
+      "issued_at": "2026-12-30T11:01:10.223713",
+      "signature_attestation": "I have verified this report against the inspection, test results and current BS 7671 requirements.",
+      "created_at": "2026-12-30T11:01:09.445932",
+      "updated_at": "2026-12-30T11:01:10.224067"
+    }
+  },
+  {
+    "timestamp": "2026-12-30T11:01:10Z",
+    "method": "GET",
+    "path": "/certificates/dc46d649-d7d8-46eb-bb51-1a21aba95d5b/pdf",
+    "status": 200,
+    "elapsed_ms": 188,
+    "request": null,
+    "response_preview": "<2888 bytes binary>"
+  },
+  {
+    "timestamp": "2026-12-30T11:01:11Z",
+    "method": "POST",
+    "path": "/auth/signup",
+    "status": 201,
+    "elapsed_ms": 595,
+    "request": {
+      "business_name": "Kimi Isolation Check Ltd",
+      "full_name": "Kimi Isolator",
+      "email": "kimi-cert-isolation-1798628470@example.com",
+      "password": "<REDACTED>",
+      "phone": "07700900002",
+      "plan_key": "pro",
+      "interval": "month",
+      "terms_accepted": true
+    },
+    "response_preview": {
+      "access_token": "<REDACTED_BEARER_TOKEN>",
+      "token_type": "bearer",
+      "tenant_slug": "kimi-isolation-check-ltd-dbcc3c",
+      "user": {
+        "id": "57a39e58-7538-4c0e-a4f7-591ad6ac9ef9",
+        "tenant_id": "0331eea6-19c6-4b09-8d67-18eb3adb0af3",
+        "email": "kimi-cert-isolation-1798628470@example.com",
+        "full_name": "Kimi Isolator",
+        "role": "admin",
+        "is_active": true,
+        "phone": null,
+        "invite_pending": false,
+        "created_at": "2026-12-30T11:01:10.801691",
+        "updated_at": "2026-12-30T11:01:10.801699"
+      }
+    }
+  },
+  {
+    "timestamp": "2026-12-30T11:01:11Z",
+    "method": "GET",
+    "path": "/certificates/dc46d649-d7d8-46eb-bb51-1a21aba95d5b",
+    "status": 404,
+    "elapsed_ms": null,
+    "request": null,
+    "response_preview": {
+      "detail": "Certificate not found"
+    },
+    "note": "Tenant isolation check from a separate synthetic tenant"
+  }
+]
