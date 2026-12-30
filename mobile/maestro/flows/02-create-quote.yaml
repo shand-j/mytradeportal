@@ -1,13 +1,13 @@
 ---
 # Maestro smoke flow: create an AI-drafted quote for an existing contact.
-# Preconditions: MAESTRO_CONTACT_ID is seeded by mobile/maestro/scripts/seed.mjs
-# before the suite runs.
+# Preconditions: 01-login.yaml has run earlier in the same suite and the app
+# retains the trade auth session; MAESTRO_CONTACT_ID is seeded by
+# mobile/maestro/scripts/seed.mjs before the suite runs.
 appId: com.mytradeportal.mobile
 name: Create quote
 ---
 - launchApp:
     appId: com.mytradeportal.mobile
-    clearState: true
 
 - openLink: "mtp://quote-intake?contactId=${MAESTRO_CONTACT_ID}"
 
