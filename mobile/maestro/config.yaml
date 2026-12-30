@@ -1,0 +1,14 @@
+---
+# Maestro configuration for the My Trade Portal mobile E2E smoke suite.
+# See mobile/AGENTS.md "Adding a Maestro flow" for the agent runbook.
+extensions:
+  - react-native
+
+# Fail fast on missing selectors so artefacts capture the actual failure point.
+executionOrder:
+  continueOnFailure: false
+
+# Default timeouts are generous because the dev-client build cold-boots Metro.
+# Individual flows can override these with explicit `timeout` keys.
+defaults:
+  timeout: 30000

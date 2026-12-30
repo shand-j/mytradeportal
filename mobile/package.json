@@ -21,7 +21,9 @@
     "test:e2e": "bash e2e/run.sh",
     "test:e2e:regression": "playwright test --config=playwright.config.regression.ts",
     "test:e2e:demo": "playwright test --config=playwright.config.demo.ts",
-    "e2e:install": "playwright install chromium"
+    "e2e:install": "playwright install chromium",
+    "maestro:lint": "node maestro/scripts/lint.mjs",
+    "maestro:test": "maestro test maestro/flows"
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.19",
@@ -73,6 +75,7 @@
     "@types/react": "~19.2.2",
     "@vitejs/plugin-react": "^5.2.0",
     "babel-preset-expo": "~57.0.7",
+    "js-yaml": "^4.3.2",
     "jsdom": "^31.3.0",
     "react-test-renderer": "^19.3.1",
     "typescript": "~6.0.3",

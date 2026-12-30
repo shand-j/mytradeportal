@@ -1,0 +1,130 @@
+---
+name: Mobile Maestro smoke
+
+permissions:
+  contents: read
+
+on:  # yamllint disable-line rule:truthy
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'packages/shared/ts/**'
+      - 'services/api/**'
+      - '.github/workflows/mobile-maestro-smoke.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-maestro-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+  # Override these via repository secrets/variables to point at a seeded
+  # staging environment. Defaults target the local docker-compose.mobile.yml
+  # stack for agent/local verification.
+  MAESTRO_API_BASE: ${{ vars.MAESTRO_API_BASE || 'http://localhost:8002' }}
+  MAESTRO_TRADE_EMAIL: ${{ secrets.MAESTRO_TRADE_EMAIL || 'owner@demo.trade' }}
+  MAESTRO_TRADE_PASSWORD: ${{ secrets.MAESTRO_TRADE_PASSWORD || 'demo123' }}
+
+jobs:
+  smoke:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared TS tokens
+        working-directory: packages/shared/ts
+        run: pnpm build
+
+      - name: Type check
+        run: pnpm exec tsc --noEmit
+
+      - name: Unit tests
+        run: pnpm test:unit
+
+      - name: Set up EAS
+        if: env.EXPO_TOKEN != ''
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build iOS simulator app
+        if: env.EXPO_TOKEN != ''
+        run: |
+          npx eas-cli build \
+            --platform ios \
+            --profile development-simulator \
+            --non-interactive \
+            --wait
+
+      - name: Download latest iOS simulator build
+        if: env.EXPO_TOKEN != ''
+        run: |
+          npx eas-cli build:download \
+            --platform ios \
+            --latest \
+            --output ./MyTradePortal.app
+
+      - name: Skip E2E when EXPO_TOKEN is absent
+        if: env.EXPO_TOKEN == ''
+        run: |
+          echo '::notice::EXPO_TOKEN is not configured; skipping Maestro E2E.'
+
+      - name: Install Maestro
+        if: env.EXPO_TOKEN != ''
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Start local API stack
+        if: >-
+          env.EXPO_TOKEN != '' &&
+          env.MAESTRO_API_BASE == 'http://localhost:8002'
+        working-directory: ${{ github.workspace }}
+        run: |
+          docker compose -f docker-compose.mobile.yml up -d api
+          bash mobile/e2e/start-stack.sh
+
+      - name: Seed Maestro test data
+        if: env.EXPO_TOKEN != ''
+        working-directory: ${{ github.workspace }}
+        run: |
+          node mobile/maestro/scripts/seed.mjs > mobile/maestro/.env
+          cat mobile/maestro/.env >> "$GITHUB_ENV"
+
+      - name: Run Maestro smoke flows
+        if: env.EXPO_TOKEN != ''
+        run: |
+          maestro test maestro/flows \
+            --format junit \
+            --output maestro-test-report.xml
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 120000
+
+      - name: Upload Maestro artefacts
+        if: always() && env.EXPO_TOKEN != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-smoke-${{ github.run_id }}
+          path: |
+            mobile/maestro-test-report.xml
+            ~/.maestro/tests/**/*.mp4
+            ~/.maestro/tests/**/*.png
+          retention-days: 14

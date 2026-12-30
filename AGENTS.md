@@ -561,6 +561,7 @@ mytradeportal/
 │   │   ├── types/            # Domain TypeScript types
 │   │   └── utils/
 │   ├── e2e/                  # Playwright connected-mode smoke tests
+│   ├── maestro/              # Maestro iOS simulator smoke flows
 │   ├── scripts/              # iOS run scripts + demo video pipeline
 │   ├── assets/
 │   ├── ios/                  # Generated Xcode project (untracked)
@@ -881,6 +882,14 @@ cd mobile
 pnpm e2e:install
 pnpm test:e2e
 ```
+
+### `mobile/` — Maestro smoke E2E
+
+`mobile/maestro/` holds YAML black-box flows for the iOS simulator PR smoke
+gate (three spike flows: login, create quote, create invoice). CI runs them in
+`.github/workflows/mobile-maestro-smoke.yml` on `macos-latest` after an EAS
+`development-simulator` build. Validate YAML syntax locally with `pnpm maestro:lint`;
+run flows with `maestro test maestro/flows` against a dev-client simulator build.
 
 ### Python tests
 

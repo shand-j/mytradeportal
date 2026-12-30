@@ -140,6 +140,30 @@ Notes:
 - The trade and white-label suites use different `EXPO_PUBLIC_*` builds, so they
   run sequentially on the same port (never concurrently).
 
+## Maestro native E2E (iOS simulator)
+
+`maestro/` holds YAML black-box flows for the iOS simulator smoke gate. Three
+spike flows cover login, create quote and create invoice.
+
+```bash
+# Validate flow YAML syntax
+pnpm maestro:lint
+
+# Run against a dev-client simulator build (macOS + Xcode + iOS Simulator)
+pnpm maestro:test
+
+# Run one flow
+maestro test maestro/flows/01-login.yaml
+```
+
+Local runs need:
+- A dev-client simulator build (`eas build --platform ios --profile development-simulator`).
+- The local API stack (`docker compose -f docker-compose.mobile.yml up -d api`
+  then `bash e2e/start-stack.sh`).
+- Maestro CLI (`curl -fsSL https://get.maestro.mobile.dev | bash`).
+
+CI runs in `.github/workflows/mobile-maestro-smoke.yml` on `macos-latest`.
+
 ## StoreKit subscriptions and region steering
 
 The app uses `expo-iap` (StoreKit 2) for products, purchases, restore, storefront
