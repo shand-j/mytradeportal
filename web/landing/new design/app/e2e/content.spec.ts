@@ -90,11 +90,14 @@ test('faq covers launch-reality capabilities and identity', async ({ page }) => 
   await expect(page.getByText(/compliance@mytradeportal\.co\.uk/i).first()).toBeVisible()
 })
 
-test('invoices guide excludes deposits, partial payments and BNPL until live', async ({ page }) => {
+test('invoices guide excludes deposits and partial payments and explains BNPL opt-in', async ({ page }) => {
   await page.goto('/help/invoices-and-getting-paid')
   await expect(page.getByRole('heading', { name: 'What is not included' })).toBeVisible()
   await expect(page.getByText(/Deposits and partial payments.*not supported/i)).toBeVisible()
-  await expect(page.getByText(/Buy-now-pay-later.*coming soon/i)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Buy now, pay later' })).toBeVisible()
+  await expect(page.getByText(/merchant.opt-in/i)).toBeVisible()
+  await expect(page.getByText(/Klarna.*5\.49%.*35p/i)).toBeVisible()
+  await expect(page.getByText(/Clearpay.*6\.50%.*30p/i)).toBeVisible()
 })
 
 test('blog states scheduling and job tracking are available', async ({ page }) => {
