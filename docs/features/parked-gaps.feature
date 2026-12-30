@@ -33,14 +33,6 @@ Feature: Parked and specified-not-built capabilities
     Then a quote can request a deposit and invoices can be paid in part
 
   @gap
-  Scenario: Electrical certificates (EICR and friends)
-    # Spec: F8 in beta-backlog research alignment; PRD-Pricing-and-Billing.md §2.
-    # Status: mobile UI PROTOTYPE ONLY — CertificateScreen, CircuitFormScreen
-    # and src/lib/certificates are client-side; there is no API router, no
-    # persistence and no PDF issuance.
-    Then the tradesperson can issue a certificate against a completed job
-
-  @gap
   Scenario: Multi-user teams with roles
     # Spec: Team tier in plans.py / PRD-Pricing-and-Billing.md §2 — jobs
     # already carry an assignee, but invitations, roles and permissions are
