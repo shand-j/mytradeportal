@@ -64,7 +64,6 @@ from app.alerting import fetch_usd_gbp_rate, send_alert
 from app.appointment_reminders import process_appointment_reminders
 from app.audit import Actions, write_audit_log
 from app.config import (
-    AI_FAIR_USE_MONTHLY_THRESHOLD,
     AI_MONTHLY_BUDGET_GBP,
     AI_MONTHLY_INVOICE_USD,
     FX_REFRESH_MAX_AGE_DAYS,
@@ -1225,8 +1224,6 @@ async def _check_fair_use_alerts(db: AsyncSession, day: date) -> list[str]:
     tenant id rides in the ``threshold`` column (``fair_use:<uuid>``) so the
     ``period`` stays the shared ``YYYY-MM`` shape.
     """
-    if AI_FAIR_USE_MONTHLY_THRESHOLD <= 0:
-        return []
     month_start = datetime(day.year, day.month, 1)
     month_end = datetime(day.year + (day.month == 12), day.month % 12 + 1, 1)
     rows = (

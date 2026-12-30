@@ -71,6 +71,11 @@ SMS_FAIR_USE_MONTHLY_THRESHOLD: int = int(os.environ.get("SMS_FAIR_USE_MONTHLY_T
 # ONE internal ops alert per org per month — never customer-visible.
 AI_BURST_LIMIT_PER_HOUR: int = int(os.environ.get("AI_BURST_LIMIT_PER_HOUR", "60"))
 AI_FAIR_USE_MONTHLY_THRESHOLD: int = int(os.environ.get("AI_FAIR_USE_MONTHLY_THRESHOLD", "500"))
+# Per-plan overrides. When >0 they take precedence over the catalog defaults
+# in ``app.plans.PLAN_CATALOG`` (Sole 500, Pro 750, Team 1,500).
+AI_FAIR_USE_MONTHLY_THRESHOLD_PRO: int = int(
+    os.environ.get("AI_FAIR_USE_MONTHLY_THRESHOLD_PRO", "0")
+)
 AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM: int = int(
     os.environ.get("AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM", "1500")
 )

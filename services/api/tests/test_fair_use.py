@@ -296,7 +296,6 @@ async def test_request_and_scheduler_paths_share_one_dedupe_key(
 
     monkeypatch.setattr(app_config, "AI_FAIR_USE_MONTHLY_THRESHOLD", 2)
     monkeypatch.setattr(app_config, "AI_BURST_LIMIT_PER_HOUR", 10_000)
-    monkeypatch.setattr(scheduler, "AI_FAIR_USE_MONTHLY_THRESHOLD", 2)
     scheduler_alerts: list[tuple[str, str]] = []
 
     async def fake_scheduler_alert(subject: str, text: str) -> dict[str, bool]:
@@ -466,6 +465,30 @@ async def test_team_plan_uses_higher_soft_review_point(
     assert tenant.settings["ai_cheap_route"] is True
     assert len(recorded_alerts) == 1
     assert "threshold of 4" in recorded_alerts[0][1]
+
+
+async def test_pro_plan_uses_raised_soft_review_point(
+    db: AsyncSession,
+    tenant: Tenant,
+    monkeypatch: pytest.MonkeyPatch,
+    recorded_alerts: list[tuple[str, str]],
+) -> None:
+    """Pro uses the owner-approved 750/month soft review point (raised from 500)."""
+    db.add(Subscription(tenant_id=tenant.id, plan_key="pro", status="active"))
+    await db.flush()
+    monkeypatch.setattr(app_config, "AI_BURST_LIMIT_PER_HOUR", 10_000)
+    # Pro default is 750; stay one below it.
+    await _seed_ai_events(db, tenant, 749)
+
+    await fair_use_guard(tenant, db)
+    assert "ai_cheap_route" not in tenant.settings
+    assert recorded_alerts == []
+
+    await _seed_ai_events(db, tenant, 1)
+    await fair_use_guard(tenant, db)
+    assert tenant.settings["ai_cheap_route"] is True
+    assert len(recorded_alerts) == 1
+    assert "threshold of 750" in recorded_alerts[0][1]
 
 
 async def test_multi_image_attempt_is_one_action_and_chat_stays_atomic(

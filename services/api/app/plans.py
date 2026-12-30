@@ -86,6 +86,9 @@ class Plan:
     seats: int
     # Capability set — the only other thing that differs between tiers.
     features: frozenset[str]
+    # Internal soft review point for AI fair use. Not a credit/quota; used only
+    # to switch a busy tenant to cheaper model routing and alert ops.
+    ai_fair_use_monthly_threshold: int
     featured: bool  # rendered as "Most popular" by clients
 
 
@@ -99,6 +102,7 @@ PLAN_CATALOG: tuple[Plan, ...] = (
         annual_price_gbp=390,
         seats=1,
         features=SOLE_TRADER_FEATURES,
+        ai_fair_use_monthly_threshold=500,
         featured=False,
     ),
     Plan(
@@ -110,6 +114,7 @@ PLAN_CATALOG: tuple[Plan, ...] = (
         annual_price_gbp=590,
         seats=5,
         features=SOLE_TRADER_FEATURES | PRO_EXTRA_FEATURES,
+        ai_fair_use_monthly_threshold=750,
         featured=True,
     ),
     Plan(
@@ -121,6 +126,7 @@ PLAN_CATALOG: tuple[Plan, ...] = (
         annual_price_gbp=1190,
         seats=15,
         features=SOLE_TRADER_FEATURES | PRO_EXTRA_FEATURES | TEAM_EXTRA_FEATURES,
+        ai_fair_use_monthly_threshold=1500,
         featured=False,
     ),
 )

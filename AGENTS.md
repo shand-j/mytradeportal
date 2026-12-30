@@ -1030,9 +1030,10 @@ Key variables (see `.env.example` for the full template):
   card-cost adjustments (live fees default off); `BNPL_ENABLED`,
   `BNPL_TEST_MODE_ENABLED`, `BNPL_LIVE_ENABLED` gate BNPL (Klarna/Clearpay)
   payment methods and live enablement (live default off)
-- `AI_FAIR_USE_MONTHLY_THRESHOLD` (500 default for Sole Trader/Pro) and
-  `AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM` (1,500 default) are soft review points;
-  `AI_BURST_LIMIT_PER_HOUR` remains the independent burst guard
+- `AI_FAIR_USE_MONTHLY_THRESHOLD` (Sole Trader default 500),
+  `AI_FAIR_USE_MONTHLY_THRESHOLD_PRO` (Pro default 750) and
+  `AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM` (Team default 1,500) are soft review
+  points; `AI_BURST_LIMIT_PER_HOUR` remains the independent burst guard
 - `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `XERO_WEBHOOK_KEY`,
   `ACCOUNTING_TOKEN_ENCRYPTION_KEY`, `ACCOUNTING_SYNC_ENABLED`,
   `ACCOUNTING_SYNC_TICK_SECONDS` — Xero two-way sync and reconciliation
