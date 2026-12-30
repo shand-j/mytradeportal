@@ -1,0 +1,38 @@
+---
+# Maestro smoke flow: create an invoice for an existing contact.
+# Preconditions: 01-login.yaml has run earlier in the same suite and the app
+# retains the trade auth session; MAESTRO_CONTACT_ID is seeded by
+# mobile/maestro/scripts/seed.mjs before the suite runs.
+appId: com.mytradeportal.mobile
+name: Create invoice
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+
+- openLink: "mtp://invoice/new?contactId=${MAESTRO_CONTACT_ID}"
+
+- assertVisible: "New invoice"
+
+- tapOn:
+    id: "invoice-line-description-0"
+- inputText: "E2E callout and repair"
+
+- tapOn:
+    id: "invoice-line-price-0"
+- inputText: "120.00"
+
+# Dismiss the keyboard so the submit button is tappable.
+- tapOn: "New invoice"
+
+- scrollUntilVisible:
+    element:
+      id: "invoice-create-submit"
+    direction: DOWN
+
+- tapOn:
+    id: "invoice-create-submit"
+
+# Successful creation navigates to the invoice detail screen.
+- assertVisible:
+    id: "invoice-total"
+- assertVisible: "E2E callout and repair"
