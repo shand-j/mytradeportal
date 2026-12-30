@@ -367,7 +367,7 @@ export default function CostComparison() {
             </div>
 
             <div className="mt-4 text-[12px] leading-relaxed text-[var(--muted)]">
-              <p>Based on published prices checked {checkedMonth(result.platform.checkedAt)}. Calculations are estimates, not a quotation from either provider.</p>
+              <p>Based on last known published prices checked {checkedMonth(result.platform.checkedAt)}. Calculations are estimates, not a quotation from either provider. Verify current pricing with the provider before relying on this comparison.</p>
               <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
                 {result.platform.sourceUrl && <li><a href={result.platform.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{platform.name} pricing source</a></li>}
                 {result.platform.cardFee?.sourceUrl && <li><a href={result.platform.cardFee.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Card-fee source</a></li>}
