@@ -87,12 +87,6 @@ Reports are written to `security/reports/`.
 - **Security Audit** (`.github/workflows/security-audit.yml`) — manual dispatch
   only. Runs OWASP/multi-tenancy/SOC2 tests and dependency audits against
   production.
-- **Agentic Penetration Test** (`.github/workflows/agentic-pen-test.yml`) —
-  manual dispatch only. Runs the multi-agent white-hat assessment and produces
-  a consolidated report plus remediation plan.
-- **Production Smoke Test** (`.github/workflows/smoke-production.yml`) — manual
-  dispatch or post-deploy. Creates a tenant via the admin UI, validates core
-  flows, and tears down test data.
 
 ## SOC2 Mapping
 

@@ -253,13 +253,28 @@ export const articles: HelpArticle[] = [
       },
       {
         type: 'h2',
+        text: 'Buy now, pay later',
+      },
+      {
+        type: 'p',
+        text: 'Klarna and Clearpay are available as merchant-opt-in payment methods for invoices of £1,000 or more. They are off by default and can be enabled in **Settings → Payments**. The merchant pays the BNPL fee; the customer sees no surcharge. BNPL is available in test/sandbox mode by default; live BNPL requires provider, legal and owner approval before it can be enabled.',
+      },
+      {
+        type: 'ul',
+        items: [
+          '**Klarna** — 5.49% + 35p merchant-borne fee.',
+          '**Clearpay** — 6.50% + 30p merchant-borne fee.',
+          'BNPL volume does not count toward your card-rate tier.',
+        ],
+      },
+      {
+        type: 'h2',
         text: 'What is not included',
       },
       {
         type: 'ul',
         items: [
           '**Deposits and partial payments** — an invoice must be paid in full; split payments are not supported.',
-          '**Buy-now-pay-later** — coming soon for invoices of £1,000 or more (planned opt-in rates: Klarna 5.49% + 35p, Clearpay 6.50% + 30p), pending live provider and legal approval.',
         ],
       },
       {
