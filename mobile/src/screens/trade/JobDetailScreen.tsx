@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ToolKitMenu } from "../../components/trade/ToolKitMenu";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useQuery } from "@tanstack/react-query";
 import { AuthenticatedImage } from "../../components/ui/AuthenticatedImage";
@@ -190,6 +191,7 @@ export function JobDetailScreen({
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [photoKind, setPhotoKind] = useState<JobPhotoKind>("general");
   const [addingPhoto, setAddingPhoto] = useState(false);
+  const [toolKitOpen, setToolKitOpen] = useState(false);
 
   // The job record loads asynchronously — adopt server notes until the user
   // starts editing.
@@ -798,22 +800,26 @@ export function JobDetailScreen({
           )}
         </View>
 
-        {status === "completed" && onCreateCertificate && (
-          <Button
-            testID="job-create-certificate"
-            title="Draft EICR with AI"
-            variant="outline"
-            onPress={onCreateCertificate}
-          />
+        {(onCreateCertificate || onManageCosts) && (
+          <View className="rounded-2xl bg-slate-100 p-4 gap-3">
+            <Text variant="body" weight="semibold">
+              Tool Kit
+            </Text>
+            <Button
+              testID="job-tool-kit-button"
+              title="Open tool kit"
+              variant="outline"
+              onPress={() => setToolKitOpen(true)}
+            />
+          </View>
         )}
-        {onManageCosts && (
-          <Button
-            testID="job-manage-costs"
-            title="Job costs & live margin"
-            variant="outline"
-            onPress={onManageCosts}
-          />
-        )}
+        <ToolKitMenu
+          visible={toolKitOpen}
+          onClose={() => setToolKitOpen(false)}
+          jobStatus={status}
+          onEicr={onCreateCertificate}
+          onCosts={onManageCosts}
+        />
 
         {status === "completed" && (
           <>

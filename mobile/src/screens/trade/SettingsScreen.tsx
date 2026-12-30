@@ -159,6 +159,16 @@ export function SettingsScreen() {
       ],
     },
     {
+      title: "Tool Kit",
+      items: [
+        {
+          title: "Browse tools",
+          subtitle: "EICR, testing aids and more",
+          onPress: () => router.push("/(trade)/toolkit"),
+        },
+      ],
+    },
+    {
       title: "Money",
       items: [
         {
