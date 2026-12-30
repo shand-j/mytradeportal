@@ -82,6 +82,15 @@ class Settings(BaseSettings):
     llm_vision_api_base: str = Field(default="")
     llm_vision_api_key: str = Field(default="")
     llm_vision_processing_region: str = Field(default="", pattern="^$|^uk_eu$")
+    # OVHcloud AI Endpoints (EU datacentres; not France-guaranteed and no
+    # region choice) — optional UK/EEA photo-AI provider under #461/#528.
+    # Credentials live in Railway env only; empty values leave photo captioning
+    # on the generic LLM_VISION_* route.
+    ovhcloud_ai_endpoint_url: str = Field(default="")
+    ovhcloud_ai_endpoint_token: str = Field(default="")
+    ovhcloud_vision_model: str = Field(default="")
+    ovhcloud_vision_timeout_seconds: int = Field(default=60)
+    ovhcloud_vision_max_retries: int = Field(default=2)
     # K3 models always reason; set effort explicitly so max is never inherited
     # accidentally on high-volume routes. K3.1 Pro supports low/high/max.
     llm_reasoning_effort: str = Field(default="high", pattern="^(low|high|max)$")

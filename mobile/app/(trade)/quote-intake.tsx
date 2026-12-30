@@ -3,10 +3,31 @@ import { QuoteIntakeScreen, QuoteIntakeData } from "../../src/screens/trade/Quot
 import { Header } from "../../src/components/ui/Header";
 import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
-import { useLead, updateLead } from "../../src/api/quoteRequests";
+import { useLead, updateLead, attachLeadMedia } from "../../src/api/quoteRequests";
+import type { PhotoAsset } from "../../src/components/ui/PhotoPicker";
 import { useContact } from "../../src/api/contacts";
 import { generateQuoteAsync } from "../../src/api/quotes";
 import { useQuoteGenerationStore } from "../../src/stores/quoteGenerationStore";
+
+/**
+ * Attach already-uploaded intake photos to the lead as MediaAsset rows.
+ * Fail-open: per-photo errors are logged and generation continues without
+ * that photo's observations.
+ */
+async function attachIntakePhotos(quoteRequestId: string, photos: PhotoAsset[]) {
+  for (const photo of photos) {
+    try {
+      await attachLeadMedia(quoteRequestId, {
+        fileUrl: photo.url,
+        fileKey: photo.key,
+        mimeType: "image/jpeg",
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn("Failed to attach intake photo to lead", err);
+    }
+  }
+}
 
 /** Drop blank values so unset intake fields are omitted from the payload. */
 function compact(fields: Record<string, string | undefined>): Record<string, string> {
@@ -112,6 +133,12 @@ export default function QuoteIntakeRoute() {
         electricianIntake,
       },
     });
+
+    // Wire intake photos to the lead so the backend vision step can caption
+    // them when the OVHcloud route is configured. Fail-open on attachment errors.
+    if (intake.photos.length > 0) {
+      await attachIntakePhotos(realLead.id, intake.photos);
+    }
 
     await generateQuoteAsync({
       quoteRequestId: realLead.id,

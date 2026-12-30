@@ -25,8 +25,8 @@ export type QuoteIntakeData = {
   parking: string;
   access: string;
   notes: string;
-  /** Uploaded photo asset URLs (MinIO/S3 keys). */
-  photoUrls: string[];
+  /** Uploaded photo assets (key + URL) ready to attach to the lead. */
+  photos: PhotoAsset[];
   /** Lead-less mode: optional customer name for the generated contact. */
   customerName?: string;
   /** Lead-less mode: existing CRM contact to attach the quote to. */
@@ -90,7 +90,7 @@ function buildInitialIntake(lead?: Lead, contact?: QuoteIntakeContact): QuoteInt
       parking: asString(contact?.parkingNotes),
       access: asString(contact?.accessNotes),
       notes: "",
-      photoUrls: [],
+      photos: [],
     };
   }
   const sd = lead.structuredData ?? {};
@@ -157,7 +157,7 @@ function buildInitialIntake(lead?: Lead, contact?: QuoteIntakeContact): QuoteInt
     parking,
     access,
     notes: asString(intake.notes) || lead.note || "",
-    photoUrls: [],
+    photos: [],
   };
 }
 
@@ -269,7 +269,7 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
         parking,
         access,
         notes,
-        photoUrls: photos.map((p) => p.url),
+        photos,
         customerName: (selectedContact?.name ?? customerName).trim(),
         contactId: selectedContact?.id,
         description: description.trim(),

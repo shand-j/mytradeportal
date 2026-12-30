@@ -259,6 +259,24 @@ export type LeadUpdateInput = {
   safetyReviewRequired?: boolean;
 };
 
+export type AttachLeadMediaInput = {
+  fileUrl: string;
+  fileKey?: string | null;
+  mimeType?: string | null;
+  sizeBytes?: number | null;
+};
+
+/** Attach an uploaded photo to a staff quote request (lead). */
+export async function attachLeadMedia(
+  quoteRequestId: string,
+  input: AttachLeadMediaInput
+): Promise<{ id: string; fileUrl: string }> {
+  return api.post<{ id: string; fileUrl: string }>(
+    `/quote-requests/${quoteRequestId}/media`,
+    input
+  );
+}
+
 /** Persist tradesperson edits to a lead (quote request). */
 export async function updateLead(id: string, input: LeadUpdateInput): Promise<Lead> {
   const qr = await api.patch<ApiQuoteRequest>(`/quote-requests/${id}`, input);

@@ -259,12 +259,14 @@ async def test_photo_analysis_runs_only_for_pro_and_team(
     db.add(Subscription(tenant_id=tenant.id, plan_key=tier, status="active"))
     await db.flush()
     quote_request = QuoteRequest(tenant_id=tenant.id, raw_text="Replace the consumer unit")
-    caption = AsyncMock(return_value=["Old rewireable-fuse board"])
+    from app.rag.vision import PhotoObservation
+
+    caption = AsyncMock(return_value=[PhotoObservation(summary="Old rewireable-fuse board")])
     load_refs = AsyncMock(return_value=[ImageRef(url="https://example.com/board.jpg")])
 
     with (
         patch("app.routers.quotes._load_quote_request_image_refs", new=load_refs),
-        patch("app.routers.quotes.caption_images", new=caption),
+        patch("app.routers.quotes.observe_images", new=caption),
     ):
         observations = await _caption_quote_request_media(db, tenant, quote_request, None)
 
@@ -272,7 +274,8 @@ async def test_photo_analysis_runs_only_for_pro_and_team(
         assert observations == []
         caption.assert_not_awaited()
     else:
-        assert observations == ["Old rewireable-fuse board"]
+        assert len(observations) == 1
+        assert observations[0].summary == "Old rewireable-fuse board"
         caption.assert_awaited_once()
 
 

@@ -36,7 +36,8 @@ screen.
 
 `maestro/` holds YAML black-box flows for the PR smoke gate on the iOS
 simulator. The spike flows are `01-login.yaml`, `02-create-quote.yaml`,
-`03-create-invoice.yaml`, `04-tool-kit.yaml` and `05-create-certificate.yaml`. Flows use deep
+`03-create-invoice.yaml`, `04-tool-kit.yaml`, `05-create-certificate.yaml` and
+`06-job-vision.yaml`. Flows use deep
 links (`mtp://...`) where possible so they do not depend on prior navigation state.
 
 The settings **Tool Kit** row navigates directly to the inline Tool Kit menu.
@@ -61,7 +62,9 @@ because certificates are a Pro capability.
 2. Create a new YAML file under `maestro/flows/` named `<NN>-<journey>.yaml`.
    Start the flow from a deep link or from a known logged-in state.
 3. If the flow needs seeded data, extend `maestro/scripts/seed.mjs` and make
-   the seed idempotent (safe to run twice in a row).
+   the seed idempotent (safe to run twice in a row). The `06-job-vision.yaml`
+   flow expects a completed job with a real uploaded photo; the seed script
+   creates both and exports `MAESTRO_JOB_ID`.
 4. Run `pnpm maestro:lint` to validate YAML syntax.
 5. Run the flow locally against a dev-client simulator build or an Android
    emulator with `maestro test maestro/flows/<NN>-<journey>.yaml`.

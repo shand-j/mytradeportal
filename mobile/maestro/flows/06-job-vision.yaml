@@ -1,0 +1,34 @@
+---
+# Maestro smoke flow: job-page AI vision draft aid.
+# Preconditions: 01-login.yaml has run and the app retains the trade auth session;
+# mobile/maestro/scripts/seed.mjs has created a completed job with one photo and
+# exported MAESTRO_JOB_ID. The backend OVHcloud route is intentionally disabled
+# in smoke environments, so the flow asserts the fail-open unavailable result.
+appId: com.mytradeportal.mobile
+name: Job vision draft aid
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+
+- openLink: "mtp://job/${MAESTRO_JOB_ID}"
+
+- assertVisible: "Job detail"
+
+- scrollUntilVisible:
+    element:
+      id: "job-vision-diagnostics"
+    direction: DOWN
+
+- tapOn:
+    id: "job-vision-diagnostics"
+
+# The backend returns a fail-open draft-aid response when the vision route is
+# unconfigured; the app surfaces it in the result card.
+- assertVisible:
+    id: "job-vision-result"
+
+- tapOn:
+    id: "job-vision-testing"
+
+- assertVisible:
+    id: "job-vision-result"

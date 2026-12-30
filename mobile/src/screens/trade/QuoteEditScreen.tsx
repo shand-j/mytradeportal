@@ -451,10 +451,15 @@ export function QuoteEditScreen({
   const aiWarnings = seedQuote?.aiWarnings ?? [];
   const aiAssumptions = seedQuote?.aiAssumptions ?? [];
   const aiNotes = seedQuote?.aiNotes ?? null;
+  const aiObservations = seedQuote?.aiObservations ?? [];
   const isCatalogueMiss =
     seedQuote?.retrievalStatus === "no_index" || seedQuote?.retrievalStatus === "skipped_no_key";
   const showAiDetails =
-    aiWarnings.length > 0 || aiAssumptions.length > 0 || aiNotes != null || isCatalogueMiss;
+    aiWarnings.length > 0 ||
+    aiAssumptions.length > 0 ||
+    aiNotes != null ||
+    isCatalogueMiss ||
+    aiObservations.length > 0;
 
   const isSent = seedQuote?.status === "sent";
   const isAccepted = seedQuote?.status === "accepted";
@@ -499,7 +504,8 @@ export function QuoteEditScreen({
     aiWarnings.length +
     aiAssumptions.length +
     (isCatalogueMiss ? 1 : 0) +
-    (aiNotes != null ? 1 : 0);
+    (aiNotes != null ? 1 : 0) +
+    aiObservations.length;
 
   // Bottom bar: a single primary action (Send for drafts, Save once sent) with
   // everything else behind a "More actions" disclosure, so the button cluster
@@ -655,6 +661,11 @@ export function QuoteEditScreen({
                     {aiNotes}
                   </Text>
                 )}
+                {aiObservations.map((observation, index) => (
+                  <Text key={index} testID={`quote-ai-observation-${index}`} variant="caption" color="secondary">
+                    • Photo observation: {observation}
+                  </Text>
+                ))}
               </View>
             )}
           </View>

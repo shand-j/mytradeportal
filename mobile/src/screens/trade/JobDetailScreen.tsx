@@ -10,7 +10,12 @@ import { Header } from "../../components/ui/Header";
 import { Text } from "../../components/ui/Text";
 import { Screen } from "../../components/ui/Screen";
 import { fetchQuote } from "../../api/quotes";
-import { JobPhotoKind, MeasurementEntry } from "../../api/jobs";
+import {
+  JobPhotoKind,
+  JobVisionDiagnostics,
+  JobVisionTesting,
+  MeasurementEntry,
+} from "../../api/jobs";
 import { useQuoteRoundingIncrement } from "../../api/businesses";
 import { ApiError } from "../../lib/apiClient";
 import { parseServerDate, toLocalIsoDate } from "../../lib/datetime";
@@ -131,6 +136,10 @@ type JobDetailScreenProps = {
   photos?: JobPhoto[];
   /** Pick + upload a new job photo with the given kind (enables the upload UI). */
   onAddPhoto?: (kind: JobPhotoKind) => Promise<void>;
+  /** Ask the backend for a diagnostic draft aid from a job photo. */
+  onAnalyzeDiagnostics?: (mediaAssetId: string) => Promise<JobVisionDiagnostics>;
+  /** Ask the backend for a test-result transcription draft from a job photo. */
+  onAnalyzeTesting?: (mediaAssetId: string) => Promise<JobVisionTesting>;
   busy?: boolean;
   /** Customer contact details for the message button (N5 contact preference). */
   contactEmail?: string | null;
@@ -163,6 +172,8 @@ export function JobDetailScreen({
   scheduledEnd,
   photos,
   onAddPhoto,
+  onAnalyzeDiagnostics,
+  onAnalyzeTesting,
   busy,
   contactEmail,
   preferredContactMethod,
@@ -191,6 +202,10 @@ export function JobDetailScreen({
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [photoKind, setPhotoKind] = useState<JobPhotoKind>("general");
   const [addingPhoto, setAddingPhoto] = useState(false);
+  const [visionMode, setVisionMode] = useState<"diagnostics" | "testing" | null>(null);
+  const [visionLoading, setVisionLoading] = useState(false);
+  const [visionResult, setVisionResult] = useState<JobVisionDiagnostics | JobVisionTesting | null>(null);
+  const [visionError, setVisionError] = useState<string | null>(null);
   const [toolKitOpen, setToolKitOpen] = useState(false);
 
   // The job record loads asynchronously — adopt server notes until the user
@@ -476,6 +491,31 @@ export function JobDetailScreen({
     }
   };
 
+  const firstPhotoId = photos && photos.length > 0 ? photos[0].id : null;
+
+  const handleAnalyze = async (mode: "diagnostics" | "testing") => {
+    if (!firstPhotoId) return;
+    setVisionMode(mode);
+    setVisionLoading(true);
+    setVisionResult(null);
+    setVisionError(null);
+    try {
+      const result =
+        mode === "diagnostics"
+          ? await onAnalyzeDiagnostics?.(firstPhotoId)
+          : await onAnalyzeTesting?.(firstPhotoId);
+      if (result) {
+        setVisionResult(result);
+      } else {
+        setVisionError("Vision analysis is not available.");
+      }
+    } catch (err) {
+      setVisionError(errorMessage(err, "Couldn't analyse the photo. Please try again."));
+    } finally {
+      setVisionLoading(false);
+    }
+  };
+
   const addLineItem = () => {
     setItems((prev) => [
       ...prev,
@@ -712,6 +752,82 @@ export function JobDetailScreen({
                   onPress={() => void handleAddPhoto()}
                 />
               </>
+            )}
+            {(onAnalyzeDiagnostics || onAnalyzeTesting) && firstPhotoId && (
+              <View className="gap-2">
+                <Text variant="caption" color="secondary">
+                  AI draft aid — verify every suggestion before acting
+                </Text>
+                <View className="flex-row gap-2">
+                  {onAnalyzeDiagnostics && (
+                    <Button
+                      testID="job-vision-diagnostics"
+                      title={visionMode === "diagnostics" && visionLoading ? "Analysing…" : "Diagnose"}
+                      variant="outline"
+                      size="sm"
+                      disabled={visionLoading}
+                      onPress={() => void handleAnalyze("diagnostics")}
+                    />
+                  )}
+                  {onAnalyzeTesting && (
+                    <Button
+                      testID="job-vision-testing"
+                      title={visionMode === "testing" && visionLoading ? "Reading…" : "Read test results"}
+                      variant="outline"
+                      size="sm"
+                      disabled={visionLoading}
+                      onPress={() => void handleAnalyze("testing")}
+                    />
+                  )}
+                </View>
+                {visionError && (
+                  <View testID="job-vision-error" className="rounded-xl bg-amber-50 p-3">
+                    <Text variant="caption" color="warning">
+                      {visionError}
+                    </Text>
+                  </View>
+                )}
+                {!visionLoading && visionResult && (
+                  <View testID="job-vision-result" className="rounded-xl border border-warning-200 bg-amber-50 p-3 gap-2">
+                    <Text variant="caption" weight="semibold" color="warning">
+                      Draft aid — electrician to verify
+                    </Text>
+                    {"suggestions" in visionResult && visionResult.suggestions.length > 0 && (
+                      <View className="gap-1">
+                        {visionResult.suggestions.map((s, i) => (
+                          <Text key={i} variant="caption" color="secondary">
+                            • {s}
+                          </Text>
+                        ))}
+                      </View>
+                    )}
+                    {"readings" in visionResult && visionResult.readings.length > 0 && (
+                      <View className="gap-1">
+                        {visionResult.readings.map((r, i) => (
+                          <Text key={i} variant="caption" color="secondary">
+                            • {r.label}: {r.value} {r.unit}
+                          </Text>
+                        ))}
+                      </View>
+                    )}
+                    {visionResult.summary ? (
+                      <Text variant="caption" color="secondary">
+                        {visionResult.summary}
+                      </Text>
+                    ) : null}
+                    {visionResult.safetyNotes ? (
+                      <Text variant="caption" color="warning">
+                        Safety note: {visionResult.safetyNotes}
+                      </Text>
+                    ) : null}
+                    {visionResult.confidence ? (
+                      <Text variant="caption" color="secondary">
+                        Confidence: {visionResult.confidence}
+                      </Text>
+                    ) : null}
+                  </View>
+                )}
+              </View>
             )}
           </View>
         ) : null}
