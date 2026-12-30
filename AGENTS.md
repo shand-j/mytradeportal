@@ -36,8 +36,15 @@ as the source of truth for the *current* layout.
   It uses pinned CLI `2.11.1`, `.github/kimi/config.toml`, the repository's
   `KIMI_CODE_KEY` secret and `KIMI_CODE_HOME` isolation. The agent edits/tests
   only; the workflow owns the isolated `kimi/issue-*` branch, commit and PR.
-  Successful/failed runs move the issue through `agent:running` to
-  `agent:needs-review`. Kimi never pushes directly to `main`.
+  PRs are opened as **drafts** for human review. Successful/failed runs move the
+  issue through `agent:running` to `agent:needs-review`. Kimi never pushes
+  directly to `main`.
+- `.github/workflows/agent-auto-merge.yml` squash merges approved Kimi PRs when
+  they are no longer draft, carry the `techlead-approved` label, and all
+  required checks are green. PRs that touch workflow/runner/legal/payment-live
+  paths also require the `cto-approved` label. See
+  `docs/runbooks/agent-auto-merge.md` for the exact path list and operating
+  procedure.
 - Run Kimi jobs concurrently only when issues are independent and touch
   non-overlapping surfaces. Live providers, physical devices, restore drills,
   real-card payments, deployments and legal approval remain human gates.
