@@ -4,14 +4,27 @@ name: Mobile iOS Build
 permissions:
   contents: read
 
+# Cost guardrails and trigger rules (issue #633).
+#
+# What builds:
+#   * workflow_dispatch (manual) — choose preview/staging/production.
+#   * workflow_call — reusable hook for #635 (EAS cloud simulators)
+#     and any future caller that needs an EAS iOS build.
+#   * Tag pushes:
+#       - rc* and v* -> production profile + auto-submit to TestFlight.
+#       - staging-candidate* -> staging profile + auto-submit to TestFlight.
+#   * Weekly schedule (Monday 03:00 UTC) -> staging profile batch build
+#     for functional UI journey visibility; points at the staging API.
+#
+# What does NOT build:
+#   * Ordinary pushes to main, including mobile-path changes.
+#   * Docs/tests-only changes (there is no branch push trigger, so these
+#     never start this workflow).
+#
+# Concurrency cancels superseded non-manual runs so queued builds do not waste
+# EAS quota. pnpm/setup-node caching is already enabled for the local quality
+# gates; EAS server-side build caching is left for #635.
 on:  # yamllint disable-line rule:truthy
-  push:
-    branches: [main]
-    paths:
-      - 'mobile/**'
-      - 'packages/shared/ts/**'
-      - 'services/api/**'
-      - '.github/workflows/mobile-build.yml'
   workflow_dispatch:
     inputs:
       profile:
@@ -23,10 +36,36 @@ on:  # yamllint disable-line rule:truthy
           - production
         required: true
         default: production
+      reason:
+        description: 'Reason for this build (cost tracking)'
+        type: string
+        required: false
+        default: manual
+  workflow_call:
+    inputs:
+      profile:
+        description: 'EAS iOS build profile'
+        type: string
+        required: true
+      reason:
+        description: 'Reason for this build (cost tracking)'
+        type: string
+        required: false
+        default: reusable
+    secrets:
+      EXPO_TOKEN:
+        required: true
+  push:
+    tags:
+      - 'rc*'
+      - 'v*'
+      - 'staging-candidate*'
+  schedule:
+    - cron: "0 3 * * 1"
 
 concurrency:
   group: mobile-build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 env:
   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -34,11 +73,47 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
+
+      - name: Determine EAS profile and submit flag
+        id: config
+        run: |
+          event="${{ github.event_name }}"
+          if [ "$event" = "workflow_dispatch" ]; then
+            profile="${{ github.event.inputs.profile }}"
+            reason="${{ github.event.inputs.reason }}"
+          elif [ "$event" = "workflow_call" ]; then
+            profile="${{ inputs.profile }}"
+            reason="${{ inputs.reason }}"
+          elif [ "$event" = "schedule" ]; then
+            profile="staging"
+            reason="weekly-batch"
+          elif [[ "${{ github.ref }}" == refs/tags/staging-candidate* ]]; then
+            profile="staging"
+            reason="staging-candidate-tag"
+          elif [[ "${{ github.ref }}" == refs/tags/rc* ]] || \
+               [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            profile="production"
+            reason="rc-tag"
+          else
+            profile="production"
+            reason="tag"
+          fi
+
+          echo "profile=$profile" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          if [ "$profile" = "production" ] || [ "$profile" = "staging" ]; then
+            echo "submit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "submit=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "::notice::EAS profile='$profile' reason='$reason' \
+            (event=$event, ref=${{ github.ref }})"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -70,40 +145,21 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Build iOS production and submit to TestFlight
-        if: |
-          env.EXPO_TOKEN != '' &&
-          (github.event.inputs.profile || 'production') == 'production'
+      - name: Build iOS (and submit for store profiles)
+        if: env.EXPO_TOKEN != ''
         run: |
-          npx eas-cli build \
-            --platform ios \
-            --profile production \
-            --non-interactive \
-            --auto-submit \
+          submit_flag="${{ steps.config.outputs.submit }}"
+          args=(
+            --platform ios
+            --profile "${{ steps.config.outputs.profile }}"
+            --non-interactive
             --wait
-
-      - name: Build iOS preview (internal)
-        if: |
-          env.EXPO_TOKEN != '' &&
-          (github.event.inputs.profile || 'production') == 'preview'
-        run: |
-          npx eas-cli build \
-            --platform ios \
-            --profile preview \
-            --non-interactive \
-            --wait
-
-      - name: Build iOS staging and submit to TestFlight
-        if: |
-          env.EXPO_TOKEN != '' &&
-          (github.event.inputs.profile || 'production') == 'staging'
-        run: |
-          npx eas-cli build \
-            --platform ios \
-            --profile staging \
-            --non-interactive \
-            --auto-submit \
-            --wait
+          )
+          if [ "$submit_flag" = "true" ]; then
+            args+=(--auto-submit)
+          fi
+          echo "::notice::Running: npx eas-cli build ${args[*]}"
+          npx eas-cli build "${args[@]}"
 
       - name: Skip EAS build
         if: env.EXPO_TOKEN == ''
