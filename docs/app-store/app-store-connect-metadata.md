@@ -19,7 +19,7 @@ Fill remaining `[OWNER: ...]` fields before submission. Legal URLs and public co
 | Price | Free app with in-app subscriptions |
 | Apple account conversion | Individual-to-organisation request submitted for My Trade Portal Limited; awaiting Apple |
 | Small Business Program | [OWNER: enrol after conversion/agreements and record approval/effective date] |
-| Territories | [OWNER: choose UK-only or complete EU DSA trader verification before enabling EU storefronts] |
+| Territories | **UK only** at launch. EU DSA trader registration is deferred until EU demand is evidenced (#528, STORE-METADATA-013, 2026-12-30) |
 
 ## App Review Information
 
@@ -91,6 +91,6 @@ electrician,quotes,invoices,jobs,CRM,schedule,estimates,AI,contractor,UK
 
 Location is not requested in the current build. Photo library access is used, not camera.
 
-Optional photo-AI analysis of job photos is performed by **OVHcloud AI Endpoints (France, Gravelines)** using Qwen vision models, and only when the separate UK/EEA endpoint is configured and enabled after DPA verification. Photo inputs are processed in real time, not retained, and not used for model training.
+Optional photo-AI analysis of job photos is performed by **OVHcloud AI Endpoints (France, Gravelines)** using Qwen vision models. OVHcloud was confirmed as the launch photo-AI provider under #528 / AI-PRIVACY-023 (2026-12-29); first-party Moonshot vision remains blocked. Photo-AI is active only after Art. 28 DPA verification and explicit UK/EEA endpoint configuration in Railway. Photo inputs are processed in real time, not retained, and not used for model training.
 
 [OWNER: reconcile with the final release IPA, merged Info.plist, SDK privacy report and App Store Connect privacy questionnaire]
