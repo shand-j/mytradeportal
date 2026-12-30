@@ -1,10 +1,13 @@
 import {
   ConfigPlugin,
-  IOSConfig,
   withXcodeProject,
   withEntitlementsPlist,
   withInfoPlist,
 } from "@expo/config-plugins";
+import {
+  addBuildSourceFileToGroup,
+  getBuildConfigurationsForListId,
+} from "@expo/config-plugins/build/ios/utils/Xcodeproj";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -41,52 +44,57 @@ function withShareExtensionXcodeProject(config: any) {
     const extensionDir = path.join(iosRoot, EXTENSION_NAME);
     fs.mkdirSync(extensionDir, { recursive: true });
 
-    const pluginDir = path.join(config.modRequest.projectRoot, "plugins", "share-extension");
+    const pluginDir = path.join(
+      config.modRequest.projectRoot,
+      "plugins",
+      "share-extension"
+    );
     fs.copyFileSync(
       path.join(pluginDir, "ShareViewController.swift"),
       path.join(extensionDir, "ShareViewController.swift")
     );
-    fs.copyFileSync(path.join(pluginDir, "Info.plist"), path.join(extensionDir, "Info.plist"));
+    fs.copyFileSync(
+      path.join(pluginDir, "Info.plist"),
+      path.join(extensionDir, `${EXTENSION_NAME}-Info.plist`)
+    );
 
-    const targetUuid = project.addTarget(EXTENSION_NAME, "app_extension", EXTENSION_NAME);
-    const groupUuid = project.findPBXGroupKey({ name: "My Trade Portal" }) ?? project.getFirstProject().firstProject.mainGroup;
+    const mainBundleId =
+      config.ios?.bundleIdentifier ?? "com.mytradeportal.mobile";
+    const extensionBundleId = `${mainBundleId}${EXTENSION_BUNDLE_SUFFIX}`;
+    const target = project.addTarget(
+      EXTENSION_NAME,
+      "app_extension",
+      EXTENSION_NAME,
+      extensionBundleId
+    );
 
-    if (!groupUuid) {
-      throw new Error("Could not find main PBXGroup");
-    }
+    project.addBuildPhase(
+      [],
+      "PBXSourcesBuildPhase",
+      "Sources",
+      target.uuid
+    );
 
-    const infoPlistPath = path.join(EXTENSION_NAME, "Info.plist");
-    const sourcePath = path.join(EXTENSION_NAME, "ShareViewController.swift");
-
-    const infoPlistFile = project.addFile(infoPlistPath, groupUuid, {
-      target: targetUuid,
-      lastKnownFileType: "text.plist.xml",
-      defaultEncoding: 4,
+    addBuildSourceFileToGroup({
+      filepath: path.join(EXTENSION_NAME, "ShareViewController.swift"),
+      groupName: "My Trade Portal",
+      project,
+      targetUuid: target.uuid,
     });
-    if (infoPlistFile) {
-      project.addToPbxBuildFileSection(infoPlistFile);
-      project.addToPbxResourcesBuildPhase(infoPlistFile);
-    }
 
-    const sourceFile = project.addFile(sourcePath, groupUuid, {
-      target: targetUuid,
-      lastKnownFileType: "sourcecode.swift",
-      defaultEncoding: 4,
-    });
-    if (sourceFile) {
-      project.addToPbxBuildFileSection(sourceFile);
-      project.addToPbxSourcesBuildPhase(sourceFile);
-    }
-
-    const target = project.pbxItemByComment(EXTENSION_NAME, "PBXNativeTarget");
-    if (target) {
-      target.buildSettings = {
-        ...target.buildSettings,
-        CODE_SIGN_ENTITLEMENTS: path.join(EXTENSION_NAME, `${EXTENSION_NAME}.entitlements`),
-        INFOPLIST_FILE: infoPlistPath,
-        PRODUCT_BUNDLE_IDENTIFIER: `$(PRODUCT_BUNDLE_IDENTIFIER)${EXTENSION_BUNDLE_SUFFIX}`,
+    const configs = getBuildConfigurationsForListId(
+      project,
+      target.pbxNativeTarget.buildConfigurationList
+    );
+    for (const [, buildConfig] of configs) {
+      buildConfig.buildSettings = {
+        ...buildConfig.buildSettings,
+        CODE_SIGN_ENTITLEMENTS: path.join(
+          EXTENSION_NAME,
+          `${EXTENSION_NAME}.entitlements`
+        ),
         SWIFT_VERSION: "5.0",
-        TARGETED_DEVICE_FAMILY: "1,2",
+        TARGETED_DEVICE_FAMILY: ["1", "2"],
         IPHONEOS_DEPLOYMENT_TARGET: "15.0",
       };
     }
@@ -120,9 +128,14 @@ function withShareExtensionEntitlements(config: any) {
 
 function withMainAppGroupEntitlement(config: any) {
   return withEntitlementsPlist(config, (config) => {
-    const groups = (config.modResults["com.apple.security.application-groups"] ?? []) as string[];
+    const groups = (config.modResults[
+      "com.apple.security.application-groups"
+    ] ?? []) as string[];
     if (!groups.includes(APP_GROUP)) {
-      config.modResults["com.apple.security.application-groups"] = [...groups, APP_GROUP];
+      config.modResults["com.apple.security.application-groups"] = [
+        ...groups,
+        APP_GROUP,
+      ];
     }
     return config;
   });
