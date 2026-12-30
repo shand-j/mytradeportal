@@ -209,7 +209,6 @@ export default defineRailway(() => {
       LLM_MODEL: "openai/kimi-k3.1-pro",
       LLM_FOLLOWUP_MODEL: "openai/kimi-k3.2-flash",
       LLM_REFINE_MODEL: "openai/kimi-k3.2-flash",
-      INTAKE_TRIAGE_MODEL: "openai/kimi-k3.2-flash",
       LLM_REASONING_EFFORT: "high",
       LLM_CHAT_REASONING_EFFORT: "low",
       LLM_EXTRACTION_REASONING_EFFORT: "low",

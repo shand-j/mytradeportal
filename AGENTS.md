@@ -992,6 +992,27 @@ pytest -m security -v --no-cov
 `minio`, plus `api`, `web`, `admin`, and `data-pipeline` built from this repo;
 `ocerp` is commented out). It matches the current working tree.
 
+Source of truth for environment variables:
+
+- **IaC-owned values** — hardcoded in `railway.ts` (e.g. `ENVIRONMENT`, `PORT`,
+  `EMBEDDING_MODEL`, `LLM_MODEL` routing, `ALLOWED_ORIGINS`, branded public URLs,
+  `XERO_REDIRECT_URI`, `ACCOUNTING_SYNC_ENABLED`). These are environment-agnostic
+  or intentionally environment-derived constants.
+- **UI-owned values** — set once in the Railway dashboard and referenced in
+  `railway.ts` with `preserve()`: all secrets/API keys, Paddle keys/webhook
+  secret/client token/price IDs, Stripe Connect keys, Xero OAuth/webhook secrets,
+  OVHcloud AI vision credentials (`LLM_VISION_*`), App Store notification keys,
+  Django superuser credentials, `APP_ROLE_PASSWORD`, `NEW_RELIC_LICENSE_KEY`,
+  `METABASE_DB_PASSWORD`, and tunable portal/AI-overage settings. `preserve()`
+  ensures an apply never overwrites or deletes them.
+- **Environment-derived** — `PADDLE_SANDBOX` and `VITE_PADDLE_ENV` are computed
+  from `RAILWAY_ENVIRONMENT` so production uses live Paddle (`false` /
+  `production`) and every other environment stays sandbox (`true` / `sandbox`).
+
+`services/api/tests/test_staging_config.py` guards these rules: no duplicate env
+var declarations, all UI-managed vars use `preserve()`, and the Paddle flags are
+environment-aware.
+
 ---
 
 ## Security considerations
