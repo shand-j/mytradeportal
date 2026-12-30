@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     paddle_price_id_starter: str = Field(default="")
     paddle_price_id_pro: str = Field(default="")
     paddle_price_id_business: str = Field(default="")
+    # Metered AI overage price/product. The price is a placeholder until John
+    # approves a live rate and cost floor (#621). Empty means no Paddle overage
+    # transactions can be created, even when billing is enabled.
+    paddle_price_id_ai_overage: str = Field(default="")
+    paddle_product_id_ai_overage: str = Field(default="")
 
     # AI / RAG Quote Engine
     openai_api_key: str = Field(default="")

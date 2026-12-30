@@ -22,6 +22,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai_overage import evaluate_tenant_overages, record_overage_consent, tenant_overage_status
 from app.config import settings
 from app.database import get_db
 from app.dependencies import ActiveUserDep, CurrentUserDep, TenantDep, _tenant_plan, seats_in_use
@@ -49,6 +50,8 @@ from app.plans import PLAN_CATALOG, get_plan, plan_to_public_dict
 from app.rls import set_tenant_in_session
 from app.routers.webhooks import _upsert_subscription
 from app.schemas import (
+    AiOverageConsentCreate,
+    AiOverageRead,
     BillingCheckoutCreate,
     BillingCheckoutRead,
     BillingPlanChangeCreate,
@@ -699,6 +702,63 @@ async def create_portal_session(
         ) from exc
     logger.info("billing_portal_session_created", tenant_id=str(tenant.id))
     return {"portal_url": portal_url}
+
+
+@router.get("/ai-overage")
+async def get_ai_overage_status(
+    tenant: TenantDep,
+    current_user: ActiveUserDep,
+    db: DbDep,
+) -> AiOverageRead:
+    """Return the tenant's current-month AI overage position.
+
+    Shows usage against the plan's fair-use threshold, the projected charge,
+    and whether overage billing is enabled and consented. No quota or cap
+    vocabulary is exposed outside this billing endpoint.
+    """
+    await set_tenant_in_session(db, tenant.id)
+    overage_status = await tenant_overage_status(db, tenant)
+    return AiOverageRead.model_validate(overage_status)
+
+
+@router.post("/ai-overage/consent")
+async def consent_to_ai_overage(
+    data: AiOverageConsentCreate,
+    tenant: TenantDep,
+    current_user: ActiveUserDep,
+    db: DbDep,
+) -> AiOverageRead:
+    """Record the tenant's consent to AI overage billing."""
+    if not data.accepted_terms:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="terms_not_accepted",
+        )
+    await set_tenant_in_session(db, tenant.id)
+    record_overage_consent(tenant)
+    await db.flush()
+    overage_status = await tenant_overage_status(db, tenant)
+    return AiOverageRead.model_validate(overage_status)
+
+
+@router.post("/ai-overage/evaluate")
+async def evaluate_ai_overage_now(
+    tenant: TenantDep,
+    current_user: ActiveUserDep,
+    db: DbDep,
+) -> AiOverageRead:
+    """Ops/admin endpoint: re-evaluate overage for the current period now.
+
+    Idempotent: a charge row for the current period is returned unchanged if
+    one already exists. Useful for sandbox proofs and support overrides.
+    """
+    await set_tenant_in_session(db, tenant.id)
+    charge = await evaluate_tenant_overages(db, tenant, datetime.utcnow().strftime("%Y-%m"))
+    overage_status = await tenant_overage_status(db, tenant)
+    if charge is not None:
+        overage_status["charged"] = charge.status
+        overage_status["transaction_id"] = charge.transaction_id
+    return AiOverageRead.model_validate(overage_status)
 
 
 # Re-exported for tests / other modules that want the same "still-good" gate.
