@@ -5,8 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * This config creates a fresh tenant via the Django admin UI using the
  * production superuser, exercises the back-office UI, and relies on an
- * external teardown step (see .github/workflows/smoke-production.yml) to
- * remove the test data.
+ * external teardown step that reads `playwright/.tmp/prod-smoke-tenant.json`
+ * to remove the test data.
  *
  * Usage:
  *   E2E_BASE_URL=https://web-production-XXXX.up.railway.app \
