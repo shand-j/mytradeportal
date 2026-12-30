@@ -1,0 +1,37 @@
+---
+# Maestro smoke flow: trade login.
+# Preconditions: app is installed; a seeded trade owner exists with the
+# credentials in MAESTRO_TRADE_EMAIL / MAESTRO_TRADE_PASSWORD.
+appId: com.mytradeportal.mobile
+name: Login
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+    clearState: true
+
+- assertVisible:
+    id: "role-electrician"
+- tapOn:
+    id: "role-electrician"
+
+- assertVisible:
+    id: "entry-trade-login"
+- tapOn:
+    id: "entry-trade-login"
+
+- assertVisible: "Electrician login"
+
+- tapOn:
+    id: "login-email"
+- inputText: ${MAESTRO_TRADE_EMAIL}
+
+- tapOn:
+    id: "login-password"
+- inputText: ${MAESTRO_TRADE_PASSWORD}
+
+- tapOn:
+    id: "login-submit"
+
+# Successful login lands on the trade dashboard.
+- assertVisible:
+    id: "tab-dashboard"

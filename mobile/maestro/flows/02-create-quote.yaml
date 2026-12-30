@@ -1,0 +1,38 @@
+---
+# Maestro smoke flow: create an AI-drafted quote for an existing contact.
+# Preconditions: 01-login.yaml has run earlier in the same suite and the app
+# retains the trade auth session; MAESTRO_CONTACT_ID is seeded by
+# mobile/maestro/scripts/seed.mjs before the suite runs.
+appId: com.mytradeportal.mobile
+name: Create quote
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+
+- openLink: "mtp://quote-intake?contactId=${MAESTRO_CONTACT_ID}"
+
+- assertVisible: "Quote intake"
+
+# The contact should be pre-selected from the deep link.
+- assertVisible:
+    id: "intake-selected-customer"
+
+- tapOn:
+    id: "intake-description"
+- inputText: "Replace consumer unit in a 3-bed semi with driveway parking"
+
+# Scroll the generate button into view before tapping.
+- scrollUntilVisible:
+    element:
+      id: "intake-generate-quote"
+    direction: DOWN
+
+- tapOn:
+    id: "intake-generate-quote"
+
+# Generation is accepted asynchronously; the app returns to the quotes list
+# and shows a generation banner.
+- assertVisible:
+    text: "Quotes"
+- assertVisible:
+    text: "Quote is generating"
