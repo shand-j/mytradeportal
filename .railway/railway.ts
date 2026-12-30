@@ -65,6 +65,11 @@ const LANDING_PUBLIC_URL = "https://landing-production-e043.up.railway.app";
 
 const TARGET_REGION = "europe-west4-drams3a"; // EU West Metal (Amsterdam) — closest Railway region to the UK market.
 const IS_STAGING = process.env.RAILWAY_ENVIRONMENT === "staging";
+// Only the production environment talks to live Paddle; everything else
+// (staging, PR previews, local plans) stays in sandbox so test checkouts and
+// webhook replay keep working with the sandbox catalogue.
+const PADDLE_ENV = process.env.RAILWAY_ENVIRONMENT === "production" ? "production" : "sandbox";
+const PADDLE_SANDBOX_FLAG = process.env.RAILWAY_ENVIRONMENT === "production" ? "false" : "true";
 
 export default defineRailway(() => {
   // ---------------------------------------------------------------------
@@ -297,7 +302,7 @@ export default defineRailway(() => {
       // Client-side token (test_.../live_...) for the hosted Paddle.js
       // checkout page served at /billing/checkout-page. Public by design.
       PADDLE_CLIENT_TOKEN: preserve(),
-      PADDLE_SANDBOX: "true",
+      PADDLE_SANDBOX: PADDLE_SANDBOX_FLAG,
       // Paddle Billing catalog IDs. Created via the paddle-sandbox MCP; wire
       // once, keep in the dashboard, IaC picks them up via preserve().
       // Legacy single monthly prices — still live for existing
@@ -381,7 +386,7 @@ export default defineRailway(() => {
       // api — a hardcoded host means PR preview landings call the stale
       // staging api (which wedged and failed every pr-env-verify run).
       VITE_API_URL: "https://${{api.RAILWAY_PUBLIC_DOMAIN}}",
-      VITE_PADDLE_ENV: "sandbox",
+      VITE_PADDLE_ENV: PADDLE_ENV,
       // Live Paddle price preview on the pricing page (set once the W2-B
       // catalog went live; false falls back to static prices).
       VITE_PADDLE_LIVE_PRICING: "true",

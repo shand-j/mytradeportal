@@ -112,4 +112,5 @@ Do **not** copy sandbox values to production. Live values require:
 - Paddle production account and KYC
 - Production API key, client token and webhook secret
 - Fresh production price IDs for the same £39/£59/£119 catalogue
+- `PADDLE_SANDBOX=false` and `VITE_PADDLE_ENV=production` on the production environment (the IaC now sets both automatically per environment; staging stays `sandbox`)
 - Explicit owner approval under Muse action `PADDLE-LIVE-010`

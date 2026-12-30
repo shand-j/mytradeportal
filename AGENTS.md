@@ -1054,6 +1054,8 @@ Key variables (see `.env.example` for the full template):
   it does not bypass trial or subscription enforcement. `PADDLE_API_KEY`,
   `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`, `PADDLE_SANDBOX`, and
   `PADDLE_PRICE_ID_*` configure the reviewed web checkout catalogue
+  (the Railway IaC sets `PADDLE_SANDBOX=false` in production and `true`
+  in staging; `VITE_PADDLE_ENV` follows the same environment)
 - `SMSWORKS_API_TOKEN`, `SMSWORKS_FROM_NUMBER`, `SMSWORKS_DELIVERY_REPORT_URL`,
   `SMSWORKS_WEBHOOK_USERNAME`, `SMSWORKS_WEBHOOK_PASSWORD` — SMS appointment
   reminders + inbound webhook
