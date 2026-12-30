@@ -120,6 +120,8 @@ export type Quote = {
   aiNotes: string | null;
   /** "grounded" | "no_index" | "skipped_no_key" | null — catalogue retrieval status. */
   retrievalStatus: string | null;
+  /** Photo observations (redacted captions) that conditioned the AI draft. */
+  aiObservations?: string[];
   /** One-sentence summary of what the last AI refine changed (null before any refine). */
   aiRefineSummary?: string | null;
   /** The electrician's thumbs up/down on the last refine, when rated. */

@@ -46,6 +46,7 @@ from app.llm_privacy import direct_identifiers, redact_customer_text
 from app.models import Contact, Quote, QuoteLineItem, QuoteRequest, Tenant
 from app.push import notify_customer, notify_staff
 from app.rag.errors import redact_provider_detail
+from app.rag.vision import redact_observations
 from app.rls import set_tenant_in_session
 from app.routers import quotes as quotes_router
 from app.schemas import QuoteGenerateRequest, QuoteRead
@@ -612,7 +613,7 @@ async def requote_after_triage_close(tenant_id: UUID, quote_request_id: UUID) ->
             )
             # Same photo conditioning as the initial draft: the lead's photos
             # still apply to the regenerated quote.
-            image_observations = await quotes_router._caption_quote_request_media(
+            structured_observations = await quotes_router._caption_quote_request_media(
                 db, tenant, quote_request, requote_telemetry
             )
             privacy_contact = (
@@ -620,15 +621,20 @@ async def requote_after_triage_close(tenant_id: UUID, quote_request_id: UUID) ->
                 if quote_request.contact_id is not None
                 else None
             )
+            privacy_identifiers = direct_identifiers(
+                quote_request.structured_data, privacy_contact, tenant
+            )
+            redacted_observations = redact_observations(
+                structured_observations, privacy_identifiers
+            )
+            image_observation_texts = [obs.to_text() for obs in redacted_observations]
             generated = await quotes_router.generate_quote_from_prompt(  # type: ignore[attr-defined]
                 job_description=description,
                 cost_items=retrieved,
                 tenant_settings=tenant.settings,
-                image_observations=image_observations,
+                image_observations=image_observation_texts,
                 telemetry=requote_telemetry,
-                privacy_identifiers=direct_identifiers(
-                    quote_request.structured_data, privacy_contact, tenant
-                ),
+                privacy_identifiers=privacy_identifiers,
             )
             completeness = quotes_router._intake_completeness(description, quote_request)
             validated = quotes_router.validate_generated_quote(  # type: ignore[attr-defined]
@@ -637,6 +643,7 @@ async def requote_after_triage_close(tenant_id: UUID, quote_request_id: UUID) ->
                 tenant_settings=tenant.settings,
                 completeness=completeness,
                 job_description=description,
+                image_observations=redacted_observations,
             )
             if not validated["line_items"]:
                 logger.warning(
@@ -681,8 +688,19 @@ async def requote_after_triage_close(tenant_id: UUID, quote_request_id: UUID) ->
                     "requote_after_triage": True,
                 },
             }
-            if image_observations:
-                quote.extra_data["rag"]["observations"] = image_observations
+            if image_observation_texts:
+                quote.extra_data["rag"]["observations"] = image_observation_texts
+            if redacted_observations:
+                quote.extra_data["rag"]["observations_structured"] = [
+                    {
+                        "summary": obs.summary,
+                        "equipment": obs.equipment,
+                        "condition": obs.condition,
+                        "safety_notes": obs.safety_notes,
+                        "confidence": obs.confidence,
+                    }
+                    for obs in redacted_observations
+                ]
             llm_usage = quotes_router._accumulate_llm_usage(
                 previous_rag if isinstance(previous_rag, dict) else {},
                 generated.get("usage"),

@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { JobDetailScreen } from "../../../src/screens/trade/JobDetailScreen";
 import {
+  analyzeJobVisionDiagnostics,
+  analyzeJobVisionTesting,
   attachJobMedia,
   useJobDetail,
   useJobActions,
@@ -155,6 +157,8 @@ export default function JobDetailRoute() {
       scheduledEnd={raw.scheduledEnd}
       photos={photos}
       onAddPhoto={handleAddPhoto}
+      onAnalyzeDiagnostics={async (mediaAssetId) => analyzeJobVisionDiagnostics(raw.id, mediaAssetId)}
+      onAnalyzeTesting={async (mediaAssetId) => analyzeJobVisionTesting(raw.id, mediaAssetId)}
       contactEmail={contact?.email ?? raw.customer.email}
       preferredContactMethod={contact?.preferredContactMethod ?? null}
       hasAccount={contact?.hasAccount ?? false}

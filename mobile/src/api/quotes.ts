@@ -48,6 +48,8 @@ export type ApiQuote = {
   aiAssumptions?: string[];
   aiNotes?: string | null;
   retrievalStatus?: string | null;
+  /** Photo observations that conditioned the AI draft (redacted captions). */
+  aiObservations?: string[];
   /** Server-side amends summary of the last refine (LLM or diff fallback). */
   aiRefineSummary?: string | null;
   /** The electrician's thumbs up/down on the last refine, when rated. */
@@ -406,6 +408,7 @@ export function mapQuote(q: ApiQuote): Quote {
     aiWarnings: q.aiWarnings ?? [],
     aiAssumptions: q.aiAssumptions ?? [],
     aiNotes: q.aiNotes ?? null,
+    aiObservations: q.aiObservations ?? [],
     retrievalStatus: q.retrievalStatus ?? null,
     aiRefineSummary: q.aiRefineSummary ?? null,
     aiRefineRating: q.aiRefineRating ?? null,

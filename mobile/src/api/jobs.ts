@@ -198,6 +198,44 @@ export async function attachJobMedia(jobId: string, input: AttachJobMediaInput):
   return api.post<ApiJob>(`/jobs/${jobId}/media`, input);
 }
 
+export type JobVisionDiagnostics = {
+  draftAid: boolean;
+  unavailableReason?: string | null;
+  summary: string;
+  suggestions: string[];
+  safetyNotes: string;
+  confidence: string;
+};
+
+export type JobVisionTesting = {
+  draftAid: boolean;
+  unavailableReason?: string | null;
+  summary: string;
+  readings: { label: string; value: string; unit: string }[];
+  safetyNotes: string;
+  confidence: string;
+};
+
+/** Ask the backend to produce draft diagnostic suggestions from a job photo. */
+export async function analyzeJobVisionDiagnostics(
+  jobId: string,
+  mediaAssetId: string
+): Promise<JobVisionDiagnostics> {
+  return api.post<JobVisionDiagnostics>(`/jobs/${jobId}/vision/diagnostics`, {
+    media_asset_id: mediaAssetId,
+  });
+}
+
+/** Ask the backend to draft-transcribe test-result values from a job photo. */
+export async function analyzeJobVisionTesting(
+  jobId: string,
+  mediaAssetId: string
+): Promise<JobVisionTesting> {
+  return api.post<JobVisionTesting>(`/jobs/${jobId}/vision/testing`, {
+    media_asset_id: mediaAssetId,
+  });
+}
+
 /** Relabel a job photo (PATCH /jobs/{id}/media/{assetId}). */
 export async function updateJobMediaKind(
   jobId: string,
