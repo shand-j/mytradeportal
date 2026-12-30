@@ -45,6 +45,12 @@ Users can delete their account from **More** → **Delete account**. The flow re
 
 My Trade Portal Limited, company no. 17146051, registered office 3 Newhaven Close, Cheadle, United Kingdom, SK8 7GF. Not VAT-registered. Contact: compliance@mytradeportal.co.uk.
 
+This initial release is **UK-only**; EU storefronts remain disabled until DSA trader verification is completed.
+
+## Device support
+
+The app is **iPhone-only** at launch (`supportsTablet: false` in `mobile/app.json`, portrait only). iPad support is deliberately disabled; please review on a supported iPhone device class.
+
 ## Contact
 
 For questions during review, contact compliance@mytradeportal.co.uk. Support is monitored Monday to Saturday, 08:00–17:00 UK time. Mailbox completion evidence is tracked in #529.
