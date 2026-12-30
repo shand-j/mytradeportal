@@ -91,6 +91,6 @@ electrician,quotes,invoices,jobs,CRM,schedule,estimates,AI,contractor,UK
 
 Location is not requested in the current build. Photo library access is used, not camera.
 
-Optional photo-AI analysis of job photos is performed by **OVHcloud AI Endpoints (France, Gravelines)** using Qwen vision models, and only when the separate UK/EEA endpoint is configured and enabled after DPA verification. Photo inputs are processed in real time, not retained, and not used for model training.
+Optional photo-AI analysis of job photos is performed by **OVHcloud AI Endpoints (France, Gravelines)** using Qwen vision models, and only when the separate UK/EEA endpoint is configured and enabled after DPA/Appendix 10 verification. Photos are processed one per request, never batched, not retained by the provider, and not used for model training. This route is disabled by default and remains staging-only until DPA verification is complete.
 
 [OWNER: reconcile with the final release IPA, merged Info.plist, SDK privacy report and App Store Connect privacy questionnaire]

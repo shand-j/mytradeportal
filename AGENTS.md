@@ -1021,6 +1021,11 @@ Key variables (see `.env.example` for the full template):
   `LLM_EXTRACTION_REASONING_EFFORT`, `LLM_VISION_REASONING_EFFORT` — explicit K3
   reasoning budgets; `LLM_VISION_API_BASE`, `LLM_VISION_API_KEY` and
   `LLM_VISION_PROCESSING_REGION=uk_eu` control the separate photo route
+- `OVHCLOUD_AI_ENDPOINT_URL`, `OVHCLOUD_AI_ENDPOINT_TOKEN`,
+  `OVHCLOUD_VISION_MODEL` — optional OVHcloud AI Endpoints (France, Gravelines)
+  photo-AI route; when all three are set, vision calls route here instead of
+  `LLM_VISION_*`. `OVHCLOUD_VISION_TIMEOUT_SECONDS` (default 60) and
+  `OVHCLOUD_VISION_MAX_RETRIES` (default 2) bound the per-image call.
 - `EMBEDDING_MODEL`, `EMBEDDING_API_BASE`, `EMBEDDING_API_KEY`
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_CLIENT_ID`,
   `STRIPE_PUBLISHABLE_KEY` — tradesperson receivables (Connect Express);
