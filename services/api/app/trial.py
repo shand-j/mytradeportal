@@ -18,6 +18,14 @@ exactly once per tenant, marked by ``TRIAL_EXTENDED_SETTINGS_KEY`` in the tenant
 ``Subscription.provider_payload`` because the webhook handler replaces that
 payload wholesale with the Paddle event body.
 
+When the tenant already has a Paddle subscription at extension time
+(e.g. a cardless-trial checkout completed before the 3rd AI quote),
+``maybe_extend_trial`` also pushes the new trial end to Paddle via
+``PATCH /subscriptions/{id}`` so the provider does not charge early. The call
+is fail-open: a Paddle outage does not block the quote send, but the error is
+logged for ops reconciliation. Webhook handling guards against stale
+``trial_dates`` that would otherwise clobber the extended date.
+
 ``beta_comped`` tenants are untouched by all of this: the paywall/tenant-status
 beta override reads tenant settings, which this module never clears, and the
 extension itself is a no-op unless the subscription is still ``trialing``.
@@ -34,7 +42,9 @@ from sqlalchemy import update as sa_update
 
 from app.config import PUBLIC_DOCS_BASE_URL
 from app.email import send_event_email
+from app.feature_flags import paddle_billing_enabled
 from app.models import Quote, QuoteLineItem, Reminder, Subscription, Tenant, User
+from app.paddle_client import update_subscription_trial_dates
 from app.plans import TRIAL_EXTENSION_DAYS, TRIAL_EXTENSION_SENT_AI_QUOTES
 
 if TYPE_CHECKING:
@@ -42,6 +52,17 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = structlog.get_logger("api.trial")
+
+
+def _parse_iso_datetime(value: Any) -> datetime | None:
+    """Parse an ISO-8601 string, tolerating trailing 'Z', or return None."""
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(tzinfo=None)
+    except (ValueError, TypeError, OSError):
+        return None
+
 
 # Terminal status for a trial whose window passed without a Paddle checkout.
 # Distinct from "canceled" (a deliberate user action) so BI and support can
@@ -83,6 +104,12 @@ async def maybe_extend_trial(db: "AsyncSession", tenant_id: UUID) -> bool:
     just-sent quote is included in the count. No-op (returns False) when the
     tenant has no trialing subscription or the extension already fired. The
     caller's transaction commits the change together with the send.
+
+    When the tenant already has a Paddle subscription (cardless-trial checkout
+    or card-required trial), the same trial window is pushed to Paddle so the
+    provider does not charge before the extended date. Paddle failures are
+    logged and swallowed: the local extension still applies so app access is
+    not interrupted, but ops are alerted via the error log to reconcile.
     """
     sub = await db.scalar(select(Subscription).where(Subscription.tenant_id == tenant_id))
     if sub is None or sub.status != "trialing":
@@ -98,6 +125,26 @@ async def maybe_extend_trial(db: "AsyncSession", tenant_id: UUID) -> bool:
     extended_end = sub.created_at + timedelta(days=TRIAL_EXTENSION_DAYS)
     sub.trial_ends_at = max(sub.trial_ends_at or extended_end, extended_end)
     tenant.settings = {**tenant.settings, TRIAL_EXTENDED_SETTINGS_KEY: now.isoformat()}
+
+    if sub.paddle_subscription_id and await paddle_billing_enabled():
+        try:
+            updated = await update_subscription_trial_dates(
+                sub.paddle_subscription_id,
+                starts_at=sub.created_at,
+                ends_at=sub.trial_ends_at,
+            )
+            trial_dates = (updated.get("trial_dates") or {}) if isinstance(updated, dict) else {}
+            parsed_end = _parse_iso_datetime(trial_dates.get("ends_at"))
+            if parsed_end is not None:
+                sub.trial_ends_at = parsed_end
+        except Exception as exc:
+            logger.error(
+                "trial_extension_paddle_reconcile_failed",
+                tenant_id=str(tenant_id),
+                paddle_subscription_id=sub.paddle_subscription_id,
+                error_type=type(exc).__name__,
+                error=str(exc)[:300],
+            )
     return True
 
 

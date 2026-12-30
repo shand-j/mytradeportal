@@ -27,7 +27,11 @@ from app.plans import (
 )
 from app.routers.billing import is_subscription_active
 from app.routers.webhooks import _upsert_subscription
-from app.trial import TRIAL_EXPIRED_STATUS, TRIAL_EXTENDED_SETTINGS_KEY, expire_lapsed_trials
+from app.trial import (
+    TRIAL_EXPIRED_STATUS,
+    TRIAL_EXTENDED_SETTINGS_KEY,
+    expire_lapsed_trials,
+)
 from httpx import AsyncClient
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -516,3 +520,123 @@ async def test_expire_lapsed_trials_skips_beta_comped_tenants(
 
     assert expired == 0
     assert (await _get_subscription(db, tenant_id)).status == "trialing"
+
+
+# --- Paddle trial-date reconciliation + UI exposure ----------------------------
+
+
+async def test_trial_extension_reconciles_paddle_trial_dates(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When the tenant already has a Paddle subscription, the local extension
+    is mirrored to Paddle via PATCH /subscriptions/{id} and the returned date
+    is written back to the local row."""
+    tenant_id = await _signup_and_login(client, f"trial-{uuid4().hex[:8]}")
+    contact_id = await _create_contact(client, tenant_id)
+
+    sub = await _get_subscription(db, tenant_id)
+    sub.paddle_subscription_id = "sub_paddle_trial_ext"
+    await db.commit()
+
+    paddle_call: dict[str, Any] = {}
+
+    async def fake_update_trial_dates(
+        subscription_id: str, *, starts_at: datetime, ends_at: datetime
+    ) -> dict[str, Any]:
+        paddle_call["subscription_id"] = subscription_id
+        paddle_call["starts_at"] = starts_at
+        paddle_call["ends_at"] = ends_at
+        return {
+            "id": subscription_id,
+            "trial_dates": {
+                "starts_at": starts_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "ends_at": ends_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            },
+        }
+
+    monkeypatch.setattr("app.trial.update_subscription_trial_dates", fake_update_trial_dates)
+    monkeypatch.setattr("app.trial.paddle_billing_enabled", AsyncMock(return_value=True))
+
+    for _ in range(TRIAL_EXTENSION_SENT_AI_QUOTES):
+        await _create_and_send_quote(client, tenant_id, contact_id, ai=True)
+
+    sub = await _get_subscription(db, tenant_id)
+    assert sub.paddle_subscription_id == "sub_paddle_trial_ext"
+    assert paddle_call["subscription_id"] == "sub_paddle_trial_ext"
+    assert abs((paddle_call["ends_at"] - sub.trial_ends_at).total_seconds()) < 1
+    assert abs((paddle_call["starts_at"] - sub.created_at).total_seconds()) < 1
+
+    # The API surfaces the extension marker so the UI can show it.
+    billing = await client.get("/billing/subscription")
+    assert billing.status_code == 200, billing.text
+    assert billing.json()["trial_extended_at"] is not None
+    status = await client.get("/auth/tenant-status")
+    assert status.status_code == 200, status.text
+    assert status.json()["trial_extended_at"] is not None
+
+
+async def test_trial_extension_skips_paddle_when_no_subscription(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A no-card trial tenant (no Paddle subscription yet) still gets the local
+    extension, but no Paddle API call is attempted."""
+    tenant_id = await _signup_and_login(client, f"trial-{uuid4().hex[:8]}")
+    contact_id = await _create_contact(client, tenant_id)
+
+    called = False
+
+    async def fake_update_trial_dates(
+        subscription_id: str, *, starts_at: datetime, ends_at: datetime
+    ) -> dict[str, Any]:
+        nonlocal called
+        called = True
+        return {"id": subscription_id}
+
+    monkeypatch.setattr("app.trial.update_subscription_trial_dates", fake_update_trial_dates)
+    monkeypatch.setattr("app.trial.paddle_billing_enabled", AsyncMock(return_value=True))
+
+    for _ in range(TRIAL_EXTENSION_SENT_AI_QUOTES):
+        await _create_and_send_quote(client, tenant_id, contact_id, ai=True)
+
+    assert not called
+    sub = await _get_subscription(db, tenant_id)
+    assert sub.trial_ends_at is not None
+    assert (
+        abs(
+            (
+                sub.trial_ends_at - (sub.created_at + timedelta(days=TRIAL_EXTENSION_DAYS))
+            ).total_seconds()
+        )
+        < 1
+    )
+
+
+async def test_trial_extension_survives_paddle_failure(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """If Paddle rejects the trial-date update, the quote send still succeeds
+    and the local extension is preserved."""
+    tenant_id = await _signup_and_login(client, f"trial-{uuid4().hex[:8]}")
+    contact_id = await _create_contact(client, tenant_id)
+
+    sub = await _get_subscription(db, tenant_id)
+    sub.paddle_subscription_id = "sub_paddle_fail"
+    original_trial_end = sub.trial_ends_at
+    await db.commit()
+
+    monkeypatch.setattr(
+        "app.trial.update_subscription_trial_dates",
+        AsyncMock(side_effect=RuntimeError("Paddle unreachable")),
+    )
+    monkeypatch.setattr("app.trial.paddle_billing_enabled", AsyncMock(return_value=True))
+
+    for _ in range(TRIAL_EXTENSION_SENT_AI_QUOTES):
+        await _create_and_send_quote(client, tenant_id, contact_id, ai=True)
+
+    sub = await _get_subscription(db, tenant_id)
+    assert sub.trial_ends_at is not None
+    assert sub.trial_ends_at > original_trial_end
+    tenant = await db.get(Tenant, UUID(tenant_id))
+    assert tenant is not None
+    await db.refresh(tenant)
+    assert tenant.settings[TRIAL_EXTENDED_SETTINGS_KEY]

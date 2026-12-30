@@ -55,6 +55,7 @@ export function SubscriptionCard({
     appStoreEntitlement?.status ??
     (subscription ? (lapsed ? "trial_expired" : subscription.status) : entitlement?.status) ??
     "incomplete";
+  const trialExtended = Boolean(subscription?.trialExtendedAt);
   const trialLeft =
     !appStoreEntitlement &&
     subscription?.status === "trialing" &&
@@ -63,7 +64,7 @@ export function SubscriptionCard({
       ? `Trial ends ${parseServerDate(subscription.trialEndsAt)?.toLocaleDateString("en-GB", {
           day: "numeric",
           month: "short",
-        }) ?? "—"}`
+        }) ?? "—"}${trialExtended ? " · extended" : ""}`
       : null;
   const periodEnd = appStoreEntitlement?.expiresAt ?? subscription?.currentPeriodEnd ?? entitlement?.expiresAt;
   const renews = entitlement

@@ -9,6 +9,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -171,6 +172,34 @@ async def create_subscription_transaction(
         "transaction_id": data["id"],
         "checkout_url": checkout_url,
     }
+
+
+async def update_subscription_trial_dates(
+    subscription_id: str,
+    *,
+    starts_at: datetime,
+    ends_at: datetime,
+) -> dict[str, Any]:
+    """Extend or move a Paddle subscription's trial window.
+
+    ``PATCH /subscriptions/{id}`` with a ``trial_dates`` object. Paddle
+    requires both ``starts_at`` and ``ends_at``; callers should preserve the
+    original trial start and supply the new end. The call is best-effort:
+    failures are logged and re-raised so the caller can decide whether to
+    fail open (quote send must never block on billing).
+    """
+    if not settings.paddle_api_key:
+        raise RuntimeError("Paddle API key is not configured")
+    payload: dict[str, Any] = {
+        "trial_dates": {
+            "starts_at": starts_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "ends_at": ends_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+    }
+    async with httpx.AsyncClient(base_url=_paddle_base_url(), headers=_headers()) as client:
+        response = await client.patch(f"/subscriptions/{subscription_id}", json=payload)
+        _raise_for_status(response, "update_subscription_trial_dates")
+        return response.json()["data"]  # type: ignore[no-any-return]
 
 
 async def update_subscription(

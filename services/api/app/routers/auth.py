@@ -293,6 +293,15 @@ async def tenant_status(current_user: ActiveUserDep, db: DbDep) -> dict[str, Any
         else "payment_required"
     )
 
+    trial_extended_at = None
+    if tenant is not None:
+        marker = tenant.settings.get("trial_extended_at")
+        if marker:
+            try:
+                trial_extended_at = datetime.fromisoformat(marker).isoformat()
+            except (ValueError, TypeError, OSError):
+                trial_extended_at = None
+
     return {
         "tenant_id": str(current_user.tenant_id),
         "tenant_slug": tenant.slug if tenant else None,
@@ -304,6 +313,7 @@ async def tenant_status(current_user: ActiveUserDep, db: DbDep) -> dict[str, Any
             if subscription and subscription.trial_ends_at
             else None
         ),
+        "trial_extended_at": trial_extended_at,
         "access": access,
         "beta_comped": beta_comped,
     }

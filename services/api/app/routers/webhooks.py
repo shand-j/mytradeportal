@@ -9,7 +9,7 @@ just been rotated or a downstream store blipped.
 """
 
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -27,10 +27,11 @@ from app.database import engine
 from app.dunning import maybe_start_dunning
 from app.entitlements import paddle_entitlement_status, parse_event_datetime, upsert_entitlement
 from app.feature_flags import paddle_billing_enabled
-from app.models import Invoice, Payment, ProcessedWebhook, Quote, Subscription
+from app.models import Invoice, Payment, ProcessedWebhook, Quote, Subscription, Tenant
 from app.paddle_client import parse_webhook_event, verify_webhook_signature
-from app.plans import PLAN_CATALOG, resolve_plan_key
+from app.plans import PLAN_CATALOG, TRIAL_EXTENSION_DAYS, resolve_plan_key
 from app.subscription_notifications import maybe_send_subscription_confirmation
+from app.trial import TRIAL_EXTENDED_SETTINGS_KEY
 
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 logger = structlog.get_logger("api.webhooks")
@@ -200,6 +201,19 @@ async def _upsert_subscription_in_session(
     trial_dates = first_item.get("trial_dates") or {}
     if trial_dates.get("ends_at"):
         sub.trial_ends_at = _parse_dt(trial_dates.get("ends_at"))
+    # Stale-webhook protection: if the tenant already triggered the 3-AI-quote
+    # trial extension locally, a webhook carrying the old (pre-extension) trial
+    # end must not clobber the extended date. Clamp to the extension date when
+    # the marker is present.
+    tenant = await session.get(Tenant, sub.tenant_id)
+    if (
+        tenant is not None
+        and tenant.settings.get(TRIAL_EXTENDED_SETTINGS_KEY)
+        and sub.trial_ends_at is not None
+    ):
+        extended_end = sub.created_at + timedelta(days=TRIAL_EXTENSION_DAYS)
+        if sub.trial_ends_at < extended_end:
+            sub.trial_ends_at = extended_end
     if current_billing_period.get("starts_at"):
         sub.current_period_start = _parse_dt(current_billing_period.get("starts_at"))
     if current_billing_period.get("ends_at"):

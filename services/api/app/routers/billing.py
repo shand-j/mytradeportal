@@ -576,12 +576,21 @@ async def _subscription_read(db: AsyncSession, sub: Subscription) -> Subscriptio
     tenant = await db.get(Tenant, sub.tenant_id)
     plan = await _tenant_plan(tenant, db) if tenant is not None else get_plan(sub.plan_key)
     entitlement = await latest_active_entitlement(db, sub.tenant_id)
+    trial_extended_at = None
+    if tenant is not None:
+        marker = tenant.settings.get("trial_extended_at")
+        if marker:
+            try:
+                trial_extended_at = datetime.fromisoformat(marker)
+            except (ValueError, TypeError, OSError):
+                trial_extended_at = None
     return SubscriptionRead.model_validate(
         {
             **sub.__dict__,
             "plan_key": plan.key if entitlement is not None else sub.plan_key,
             "seats": plan.seats,
             "seats_in_use": await seats_in_use(db, sub.tenant_id),
+            "trial_extended_at": trial_extended_at,
         }
     )
 

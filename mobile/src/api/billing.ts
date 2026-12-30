@@ -80,6 +80,8 @@ export type SubscriptionRead = {
   paddleSubscriptionId: string | null;
   paddleCustomerId: string | null;
   trialEndsAt: string | null;
+  /** ISO timestamp when the 3-AI-quote trial extension fired, if any. */
+  trialExtendedAt: string | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
   scheduledChangeAction: string | null;
