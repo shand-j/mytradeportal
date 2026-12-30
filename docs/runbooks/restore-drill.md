@@ -19,6 +19,33 @@ Qdrant endpoint, API origin, DNS, credentials, and API keys must be separate
 from production. Do not issue live webhook, payment, email, SMS, or push traffic
 from the drill estate.
 
+## Local dry-run
+
+Before scheduling the production-isolated drill, run the validator against the
+local Docker stack to confirm the tooling and schema/RLS checks work:
+
+```bash
+docker compose up -d postgres redis qdrant minio
+python scripts/init_db.py
+python scripts/validate_restore.py \
+  --local \
+  --allow-superuser \
+  --evidence-json reports/audit/local-restore-dry-run.json
+```
+
+`--local` fills in localhost defaults for the API, Postgres and Qdrant.
+`--allow-superuser` is required only for the local `mtp` role; production
+evidence must use the isolated `NOSUPERUSER NOBYPASSRLS` app role.
+
+A parallel deterministic OWASP/tenancy audit can be run locally with:
+
+```bash
+python scripts/run_local_security_audit.py
+```
+
+This exercises tenant isolation, auth, webhook signature verification and
+access-control tests from the API suite without live target credentials.
+
 ## 1. Preparation
 
 Record in the evidence ticket before starting:
