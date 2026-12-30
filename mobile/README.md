@@ -46,12 +46,19 @@ Profiles in `eas.json`:
 | `staging` | TestFlight build pointing at the staging API (`https://api-staging-402432f9.up.railway.app`); shows as **My Trade Portal Staging** on the home screen | Store |
 | `production` | App Store / TestFlight | Store |
 
-On pushes to `main` that change `mobile/**`, `packages/shared/ts/**`,
-`services/api/**`, or the workflow itself, `.github/workflows/mobile-build.yml`
-runs the mobile type-check and unit-test gates, then builds the iOS `production`
-profile and auto-submits to TestFlight via EAS when `EXPO_TOKEN` is configured.
-Use `workflow_dispatch` to request a `preview`, `staging` or `production` build
-manually.
+EAS iOS builds are deliberately conservative (issue #633). `.github/workflows/mobile-build.yml`
+runs the mobile type-check and unit-test gates, then builds via EAS only on:
+
+- `workflow_dispatch` (manual) — choose `preview`, `staging` or `production`.
+- `workflow_call` — reusable hook for #635 (EAS cloud simulators) and future callers.
+- Tag pushes: `rc*`/`v*` build `production` and auto-submit to TestFlight;
+  `staging-candidate*` builds `staging` and auto-submits to TestFlight.
+- A weekly Monday 03:00 UTC scheduled run that builds `staging` to keep
+  TestFlight visibility for functional UI journeys.
+
+Ordinary pushes to `main` no longer trigger EAS builds, and docs/tests-only
+changes never start this workflow. `EXPO_TOKEN` is required for the EAS steps;
+they are skipped gracefully when absent.
 
 ```bash
 # Staging build + TestFlight submit (points at staging API)

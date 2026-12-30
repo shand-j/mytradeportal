@@ -24,13 +24,20 @@ pnpm lint         # tsc --noEmit
 pnpm test:unit    # Vitest unit tests
 ```
 
-CI: `.github/workflows/mobile-build.yml` runs the same lint + unit-test gates on
-mobile-affecting pushes to `main`, then builds the iOS `production` profile and
-auto-submits to TestFlight via EAS when `EXPO_TOKEN` is configured. Use
-`workflow_dispatch` to request a `preview`, `staging` or `production` build; the
-`staging` profile points the app at `https://api-staging-402432f9.up.railway.app`,
-submits to TestFlight, and displays as **My Trade Portal Staging** on the home
-screen.
+CI: `.github/workflows/mobile-build.yml` runs the same lint + unit-test gates,
+then builds via EAS only on conservative triggers (issue #633):
+
+- `workflow_dispatch` (manual) — choose `preview`, `staging` or `production`.
+- `workflow_call` — reusable hook for #635 (EAS cloud simulators) and future callers.
+- Tag pushes: `rc*`/`v*` build `production`; `staging-candidate*` builds `staging`.
+- A weekly Monday 03:00 UTC scheduled `staging` build keeps TestFlight visibility
+  for functional UI journeys.
+
+Ordinary pushes to `main` no longer trigger EAS builds, and docs/tests-only
+changes never start this workflow. `EXPO_TOKEN` is required for the EAS steps;
+they are skipped gracefully when absent. The `staging` profile points the app at
+`https://api-staging-402432f9.up.railway.app`, submits to TestFlight, and displays
+as **My Trade Portal Staging** on the home screen.
 
 ## Quote intake and share-out
 

@@ -704,11 +704,19 @@ pnpm test:e2e
 
 Distribution via EAS (profiles in `mobile/eas.json`):
 
-On push to `main` that touches mobile paths, `.github/workflows/mobile-build.yml`
-runs the mobile quality gates and then builds/submits the iOS `production` profile
-via EAS using `EXPO_TOKEN`. The EAS step is skipped gracefully when the secret is
-absent. Use `workflow_dispatch` to request a `preview`, `staging` or `production`
-build manually; the `staging` profile points the app at
+EAS iOS builds are deliberately conservative (issue #633). `.github/workflows/mobile-build.yml`
+runs the mobile quality gates and then builds/submits via EAS only on:
+
+- `workflow_dispatch` (manual) — choose `preview`, `staging` or `production`.
+- `workflow_call` — reusable hook for #635 (EAS cloud simulators) and future callers.
+- Tag pushes: `rc*`/`v*` build `production` and auto-submit to TestFlight;
+  `staging-candidate*` builds `staging` and auto-submits to TestFlight.
+- A weekly Monday 03:00 UTC scheduled run that builds `staging` to keep
+  TestFlight visibility for functional UI journeys.
+
+Ordinary pushes to `main` no longer trigger EAS builds, and docs/tests-only
+changes never start this workflow. The EAS step is skipped gracefully when
+`EXPO_TOKEN` is absent. The `staging` profile points the app at
 `https://api-staging-402432f9.up.railway.app` and submits to TestFlight. Manual
 builds and submissions remain available:
 
@@ -973,7 +981,7 @@ pytest -m security -v --no-cov
 | Workflow | Status | Notes |
 |---|---|---|
 | `ci.yml` | Active | Python (ruff/mypy/pytest) + mobile typecheck and unit-test gates, schema-sync job, Railway IaC deploy on push to main; hard rules in `docs/ci-hard-rules.md` |
-| `mobile-build.yml` | Active | EAS iOS production build + TestFlight submit on mobile-affecting pushes to `main`; also supports `workflow_dispatch` for `preview`/`staging`/`production`; the `staging` profile points at `https://api-staging-402432f9.up.railway.app`; skips EAS steps when `EXPO_TOKEN` is absent |
+| `mobile-build.yml` | Active | Conservative EAS iOS builds (issue #633): manual dispatch, reusable `workflow_call`, `rc*`/`v*`/`staging-candidate*` tags, and a weekly `staging` batch schedule; ordinary `main` pushes do not build; `staging` profile points at `https://api-staging-402432f9.up.railway.app`; skips EAS steps when `EXPO_TOKEN` is absent |
 | `pr-verify.yml` | Active | Spins up a Railway PR preview env and smokes it (health, landing token pages, quote-request submit); `pnpm audit --audit-level=high` is a hard gate here |
 | `staging-e2e.yml` | Active | Staging E2E suites; the write suite signs Paddle webhook payloads locally with the sandbox secret — never calls the live Paddle API |
 | `security-audit.yml` | Weekly cron + manual | Runs the security suite against live backend |
