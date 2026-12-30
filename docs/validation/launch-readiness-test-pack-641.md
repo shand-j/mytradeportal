@@ -90,6 +90,26 @@ Recommended additions for the next simulator run (in priority order):
 7. **Push + SMS** — physical-device APNs delivery and SMS Works delivery to real handset.
 8. **App Store sandbox IAP** — purchase each tier, restore, cancel, verify entitlement mirrors cross-channel with Paddle.
 
+## Share extension build defect fixed in this runner turn
+
+**Defect:** EAS cloud-simulator install failed with `Invalid placeholder attributes app extension placeholder` on build `a325a016 0.1.0(1) ba3f477`.
+
+**Root cause:** The iOS Share Extension target created by `mobile/plugins/withIosShareExtension.ts` did not set the Xcode build settings required to resolve the placeholders in its `Info.plist`. In particular, `PRODUCT_BUNDLE_PACKAGE_TYPE` was unset, so `CFBundlePackageType` remained the literal placeholder string instead of resolving to `XPC!` for an app extension. EAS simulator install rejected the malformed extension bundle.
+
+**Changes:**
+- `mobile/plugins/share-extension/Info.plist` — `CFBundlePackageType` now hardcoded to `XPC!`.
+- `mobile/plugins/withIosShareExtension.ts` — extension target build configurations now explicitly set:
+  - `INFOPLIST_FILE`
+  - `PRODUCT_BUNDLE_IDENTIFIER`
+  - `PRODUCT_NAME`, `EXECUTABLE_NAME`, `PRODUCT_MODULE_NAME`
+  - `PRODUCT_BUNDLE_PACKAGE_TYPE = XPC!`
+  - `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`, `DEVELOPMENT_LANGUAGE`
+  - `LD_RUNPATH_SEARCH_PATHS`
+
+**Evidence:** `npx expo prebuild --platform ios --clean` completed successfully. Generated `mobile/ios/MyTradePortal.xcodeproj/project.pbxproj` shows the extension target with the above settings and `CFBundlePackageType = XPC!` in `MyTradePortalShareExtension-Info.plist`.
+
+**Remaining verification:** An actual EAS simulator build/install must confirm the placeholder error no longer occurs.
+
 ## Known defects and blockers from prior evidence
 
 These are carried forward from `docs/validation/launch-qa-report.md` unless a later fix is evidenced on `main`:
@@ -116,6 +136,7 @@ Commands run in this runner turn (all against the checked-out working tree only)
 | `cd mobile && pnpm exec tsc --noEmit` | ✅ passed | Mobile type check |
 | `cd mobile && pnpm test:unit` | ✅ passed | 17 test files, 87 tests passed |
 | `cd mobile && pnpm maestro:lint` | ✅ passed | Maestro YAML syntax OK |
+| `cd mobile && npx expo prebuild --platform ios --clean` | ✅ passed | Share extension target generated with resolved build settings and `CFBundlePackageType = XPC!` |
 | `git diff --check` | ✅ passed | No whitespace errors |
 
 No EAS simulator run, staging deployment, live-provider call, physical device, or destructive test was performed — those require credentials and hardware this runner does not have.
@@ -124,10 +145,10 @@ No EAS simulator run, staging deployment, live-provider call, physical device, o
 
 The following must be true before this test pack can be marked **PASS** and the consolidated issues closed:
 
-1. **EAS staging build** — run `workflow_dispatch` on `agent-eas-simulator-qa.yml` (or push a `staging-candidate*` tag for the `staging` profile). Requires `EXPO_TOKEN` and valid iOS signing/App Store Connect credentials. The cloud-simulator path from #645 avoids TestFlight slot consumption.
+1. **EAS staging-simulator install verification** — run `workflow_dispatch` on `agent-eas-simulator-qa.yml` to confirm the share extension placeholder fix resolves the `Invalid placeholder attributes app extension placeholder` install failure. Requires `EXPO_TOKEN` and valid iOS signing/App Store Connect credentials. The cloud-simulator path from #645 avoids TestFlight slot consumption.
 2. **Seeded staging target** — provision a synthetic tenant with Pro/Team entitlement, a contact, a completed job, and `LLM_PROVIDER_MODE=staging_double`. Set `MAESTRO_API_BASE`, `MAESTRO_TENANT_SLUG`, `MAESTRO_TRADE_EMAIL`, `MAESTRO_TRADE_PASSWORD` as repository secrets/variables.
 3. **Simulator/device execution** — run the Maestro smoke suite on an iOS simulator build (EAS cloud simulator via `agent-eas-simulator-qa.yml` or local simulator) and capture screenshots/logs.
 4. **Owner/provider verification** — live Paddle sandbox checkout, Xero synthetic acceptance, Stripe sandbox payment, App Store sandbox IAP, physical push/SMS, reviewer demo accounts, legal pages, DSA, Small Business Program, final metadata/screenshots.
 5. **Defect retest** — re-run the E01–E10 map and the known-defect list on the release-candidate build; attach quoted evidence before closing #480–#486/#557/#464/#460/#452/#474/#326/#304.
 
-**Current pack status:** code and automation inventory are ready to run; execution is **BLOCKED** pending the EAS/staging/provider/device gates above.
+**Current pack status:** the share extension build defect has been fixed locally and prebuild-verified; the full simulator run is **BLOCKED** pending the EAS/staging/provider/device gates above.
