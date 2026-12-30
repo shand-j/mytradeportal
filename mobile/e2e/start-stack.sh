@@ -43,6 +43,7 @@ docker compose ${COMPOSE_FILES} run --rm \
   -e SEED_ADMIN_EMAIL="${ADMIN_EMAIL}" \
   -e SEED_ADMIN_PASSWORD="${ADMIN_PASSWORD}" \
   -e SEED_ADMIN_NAME="${ADMIN_NAME}" \
+  -e SEED_PLAN_KEY="${SEED_PLAN_KEY:-pro}" \
   api python -m app.seed_admin_user
 
 # Ensure the admin has a usable LOCAL password even if the row predates this

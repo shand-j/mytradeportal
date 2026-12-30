@@ -148,8 +148,8 @@ Notes:
 
 ## Maestro native E2E (iOS simulator)
 
-`maestro/` holds YAML black-box flows for the iOS simulator smoke gate. Three
-spike flows cover login, create quote and create invoice.
+`maestro/` holds YAML black-box flows for the iOS simulator smoke gate. Spike
+flows cover login, create quote, create invoice, tool kit and create EICR certificate.
 
 ```bash
 # Validate flow YAML syntax

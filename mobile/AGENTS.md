@@ -36,16 +36,18 @@ screen.
 
 `maestro/` holds YAML black-box flows for the PR smoke gate on the iOS
 simulator. The spike flows are `01-login.yaml`, `02-create-quote.yaml`,
-`03-create-invoice.yaml` and `04-tool-kit.yaml`. Flows use deep links (`mtp://...`) where
-possible so they do not depend on prior navigation state.
+`03-create-invoice.yaml`, `04-tool-kit.yaml` and `05-create-certificate.yaml`. Flows use deep
+links (`mtp://...`) where possible so they do not depend on prior navigation state.
 
 `.github/workflows/mobile-maestro-smoke.yml` runs the flows in CI: lint +
 unit tests, an EAS iOS simulator build, Maestro install, API data seed, then
 `maestro test maestro/flows`. It skips the E2E steps gracefully when
 `EXPO_TOKEN`, `MAESTRO_API_BASE` or `MAESTRO_EAS_PROFILE` are not configured.
 Set those repository variables/secrets to target a seeded staging environment.
-The target API should use `LLM_PROVIDER_MODE=staging_double` so quote generation
-is deterministic, quota-free and safe for PR gates.
+The target API should use `LLM_PROVIDER_MODE=staging_double` so quote and
+certificate generation is deterministic, quota-free and safe for PR gates.
+The `05-create-certificate.yaml` flow requires a Pro or Team-tier tenant
+because certificates are a Pro capability.
 
 ### Adding a Maestro flow when shipping a journey
 
