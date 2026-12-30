@@ -51,6 +51,7 @@ from app.routers import (
     health,
     invoices,
     job_costing,
+    job_vision,
     jobs,
     notifications,
     onboarding,
@@ -221,6 +222,7 @@ app.include_router(pricing.router)
 app.include_router(address_lookup.router)
 app.include_router(quotes.router)
 app.include_router(jobs.router)
+app.include_router(job_vision.router)
 app.include_router(job_costing.router)
 app.include_router(appointments.router)
 app.include_router(calendar.router)

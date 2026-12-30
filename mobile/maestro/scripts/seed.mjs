@@ -15,6 +15,10 @@ const ADMIN_PASSWORD = process.env.MAESTRO_TRADE_PASSWORD ?? "demo123";
 const TEST_CONTACT_EMAIL = "maestro-smoke@example.test";
 const TEST_CONTACT_NAME = "Maestro Smoke Customer";
 
+// 1×1 transparent PNG used as a real uploaded job photo for vision smoke flows.
+const TINY_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
 async function api(path, { method = "GET", body, auth } = {}) {
   const headers = { Accept: "application/json" };
   if (body) headers["Content-Type"] = "application/json";
@@ -87,6 +91,26 @@ async function assertCertificatePlan(auth) {
   }
 }
 
+async function uploadTestPhoto(auth) {
+  const buffer = Buffer.from(TINY_PNG_BASE64, "base64");
+  const blob = new Blob([buffer], { type: "image/png" });
+  const form = new FormData();
+  form.append("file", blob, "maestro-vision.png");
+  const res = await fetch(`${API_BASE}/files/upload`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${auth.token}`,
+      "X-Tenant-ID": auth.tenantId,
+    },
+    body: form,
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`upload failed ${res.status}: ${text}`);
+  }
+  return JSON.parse(text);
+}
+
 async function createCompletedJob(auth, contact) {
   const start = new Date();
   start.setMinutes(0, 0, 0);
@@ -100,6 +124,18 @@ async function createCompletedJob(auth, contact) {
       description: "Completed job for certificate smoke flow.",
       scheduled_start: start.toISOString(),
       scheduled_end: end.toISOString(),
+    },
+  });
+  const uploaded = await uploadTestPhoto(auth);
+  await api(`/jobs/${job.id}/media`, {
+    method: "POST",
+    auth,
+    body: {
+      file_url: uploaded.url,
+      file_key: uploaded.key,
+      mime_type: "image/png",
+      size_bytes: Buffer.from(TINY_PNG_BASE64, "base64").length,
+      kind: "general",
     },
   });
   await api(`/jobs/${job.id}/complete`, { method: "POST", auth });
