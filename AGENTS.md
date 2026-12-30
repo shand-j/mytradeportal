@@ -1047,6 +1047,13 @@ Key variables (see `.env.example` for the full template):
   `AI_FAIR_USE_MONTHLY_THRESHOLD_PRO` (Pro default 750) and
   `AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM` (Team default 1,500) are soft review
   points; `AI_BURST_LIMIT_PER_HOUR` remains the independent burst guard
+- `AI_OVERAGE_BILLING_ENABLED` (default false),
+  `AI_OVERAGE_BLOCK_250_GBP` (default £10.00),
+  `AI_OVERAGE_BLOCK_100_GBP` (default £5.00), `AI_OVERAGE_MONTHLY_CAP_GBP` and
+  `AI_OVERAGE_WARNING_ENABLED` gate optional Paddle billing for AI usage above
+  the fair-use threshold; both `PADDLE_PRICE_ID_AI_OVERAGE` (250-action block)
+  and `PADDLE_PRICE_ID_AI_OVERAGE_100` (100-action block) must be configured
+  before any live charge can be created
 - `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `XERO_WEBHOOK_KEY`,
   `ACCOUNTING_TOKEN_ENCRYPTION_KEY`, `ACCOUNTING_SYNC_ENABLED`,
   `ACCOUNTING_SYNC_TICK_SECONDS` — Xero two-way sync and reconciliation

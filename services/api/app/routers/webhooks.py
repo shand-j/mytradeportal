@@ -27,7 +27,15 @@ from app.database import engine
 from app.dunning import maybe_start_dunning
 from app.entitlements import paddle_entitlement_status, parse_event_datetime, upsert_entitlement
 from app.feature_flags import paddle_billing_enabled
-from app.models import Invoice, Payment, ProcessedWebhook, Quote, Subscription, Tenant
+from app.models import (
+    AiOverageCharge,
+    Invoice,
+    Payment,
+    ProcessedWebhook,
+    Quote,
+    Subscription,
+    Tenant,
+)
 from app.paddle_client import parse_webhook_event, verify_webhook_signature
 from app.plans import PLAN_CATALOG, TRIAL_EXTENSION_DAYS, resolve_plan_key
 from app.subscription_notifications import maybe_send_subscription_confirmation
@@ -313,6 +321,43 @@ async def _upsert_paddle_entitlement_in_session(
         )
 
 
+async def _record_overage_charge_in_session(
+    session: AsyncSession, event_data: dict[str, Any]
+) -> None:
+    """Mark an AI overage charge as charged when Paddle completes the transaction.
+
+    The transaction was created with ``custom_data.overage = True`` and the
+    target period/tenant. Matching is best-effort: if the local row cannot be
+    found, the transaction still stands in Paddle and will be visible in the
+    customer portal.
+    """
+    custom_data = event_data.get("custom_data") or {}
+    if not custom_data.get("overage"):
+        return
+    tenant_id_raw = custom_data.get("tenant_id")
+    period = custom_data.get("period")
+    transaction_id = event_data.get("id")
+    if not tenant_id_raw or not period or not transaction_id:
+        return
+    try:
+        tenant_id = UUID(str(tenant_id_raw))
+    except (ValueError, TypeError):
+        return
+    charge = await session.scalar(
+        select(AiOverageCharge).where(
+            AiOverageCharge.tenant_id == tenant_id,
+            AiOverageCharge.period == period,
+        )
+    )
+    if charge is None:
+        return
+    charge.transaction_id = str(transaction_id)
+    charge.status = "charged"
+    charge.charged_at = datetime.utcnow()
+    charge.error = None
+    session.add(charge)
+
+
 _SUBSCRIPTION_EVENTS = frozenset(
     {
         "subscription.created",
@@ -385,8 +430,11 @@ async def paddle_webhook(
             invoice_id = custom_data.get("invoice_id")
             if invoice_id:
                 await _record_payment_in_session(session, invoice_id, event_data)
-        # ``transaction.billed`` renewal events need no handler under flat pricing:
-        # AI is unmetered, so there is no overage ledger to maintain.
+            if custom_data.get("overage"):
+                await _record_overage_charge_in_session(session, event_data)
+        # ``transaction.billed`` renewal events for the flat subscription need no
+        # extra handler; one-off overage transactions are tracked above via the
+        # ``transaction.completed`` webhook.
         await session.commit()
 
     if event_type == "subscription.past_due":

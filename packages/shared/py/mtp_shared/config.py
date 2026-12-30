@@ -60,6 +60,13 @@ class Settings(BaseSettings):
     paddle_price_id_starter: str = Field(default="")
     paddle_price_id_pro: str = Field(default="")
     paddle_price_id_business: str = Field(default="")
+    # Metered AI overage price/product. Two block prices are used: a 250-action
+    # block (existing PADDLE_PRICE_ID_AI_OVERAGE) and a 100-action block
+    # (PADDLE_PRICE_ID_AI_OVERAGE_100). Both must be configured before Paddle
+    # overage transactions can be created; billing remains off by default.
+    paddle_price_id_ai_overage: str = Field(default="")
+    paddle_price_id_ai_overage_100: str = Field(default="")
+    paddle_product_id_ai_overage: str = Field(default="")
 
     # AI / RAG Quote Engine
     openai_api_key: str = Field(default="")

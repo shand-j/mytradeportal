@@ -25,9 +25,9 @@ All required variable names are declared in `.env.example` and preserved in `.ra
 - `PADDLE_DEFAULT_CURRENCY_CODE` (default `GBP`)
 - Per-interval tier price IDs: `PADDLE_PRICE_ID_SOLE_TRADER_MONTH`, `PADDLE_PRICE_ID_SOLE_TRADER_YEAR`, `PADDLE_PRICE_ID_PRO_MONTH`, `PADDLE_PRICE_ID_PRO_YEAR`, `PADDLE_PRICE_ID_TEAM_MONTH`, `PADDLE_PRICE_ID_TEAM_YEAR`
 - Legacy monthly price IDs: `PADDLE_PRICE_ID_STARTER`, `PADDLE_PRICE_ID_PRO`, `PADDLE_PRICE_ID_BUSINESS`
-- AI overage placeholder IDs: `PADDLE_PRICE_ID_AI_OVERAGE`, `PADDLE_PRODUCT_ID_AI_OVERAGE`
+- AI overage block price IDs: `PADDLE_PRICE_ID_AI_OVERAGE` (250-action block), `PADDLE_PRICE_ID_AI_OVERAGE_100` (100-action block), `PADDLE_PRODUCT_ID_AI_OVERAGE`
 
-Evidence: `.env.example:202-227`, `.railway/railway.ts:295-319`.
+Evidence: `.env.example:202-228`, `.railway/railway.ts:295-327`.
 
 ### Product and price catalogue
 
@@ -41,20 +41,23 @@ Evidence: `services/api/app/plans.py:95-132`.
 
 The model is flat pricing: one subscription per business, no quantity or seat billing, AI unmetered on every tier. Evidence: `services/api/app/plans.py:3-9`, `services/api/app/routers/billing.py:5-10`.
 
-### AI overage status on main
+### AI overage billing
 
-The following placeholder variables exist in `.env.example` and `.railway/railway.ts`:
+Issue #621 implements optional, live-gated Paddle billing for AI usage above
+the fair-use soft limits. The implementation uses two block prices:
 
-- `PADDLE_PRICE_ID_AI_OVERAGE`
-- `PADDLE_PRODUCT_ID_AI_OVERAGE`
+- 250-action block at £10.00 (`PADDLE_PRICE_ID_AI_OVERAGE`)
+- 100-action block at £5.00 (`PADDLE_PRICE_ID_AI_OVERAGE_100`)
 
-Evidence: `.env.example:217-221`, `.railway/railway.ts:318-319`.
+John approved this rate on 2026-12-30. Billing defaults to disabled
+(`AI_OVERAGE_BILLING_ENABLED=false`), tenant consent is required, and no
+live Paddle call is made until both price IDs are configured and the master
+switch is explicitly enabled. Evidence: `services/api/app/ai_overage.py`,
+`services/api/app/routers/billing.py:718-772`,
+`services/api/app/routers/webhooks.py:324-358`.
 
-However, **main has no functional AI overage billing**. The billing code explicitly states there is no quantity or overage logic, and the webhook handler notes that `transaction.billed` renewals need no handler because AI is unmetered. Evidence: `services/api/app/routers/billing.py:5-10`, `services/api/app/routers/webhooks.py:374-375`.
-
-### Open draft PR #625 overage rate mismatch
-
-Per issue #622 comments, open draft PR #625 contains placeholder AI overage values of `AI_OVERAGE_RATE_GBP=0.06` and `MIN_CHARGE=5.00`. Issue #622 instead states the desired rate as £10 per 250 actions plus £5 per 100 actions. These two descriptions do not match. This is flagged for CTO decision; no rate change is made by this audit.
+Remaining gates before live use: Paddle sandbox proof of the one-off
+transaction flow and an explicit ops decision to enable billing.
 
 ### Webhook destination and signature verification
 
@@ -176,12 +179,14 @@ No live or staged synthetic Xero acceptance is evidenced in the repository. The 
 
 ## Open draft PRs reported separately from main
 
-### #625: AI overages
+### #621: AI overages
 
-- Status: open draft PR (not merged into main eb4fe25).
-- Evidence in issue comments: placeholder rate `AI_OVERAGE_RATE_GBP=0.06` / `MIN_CHARGE=5.00`.
-- Mismatch with #622 requirement: issue states £10 per 250 actions plus £5 per 100 actions.
-- Action: CTO decision required on correct rate and whether #625 should be updated before merge. No rate change made by this audit.
+- Status: superseded by a fresh PR implementing the approved block-rate design.
+- Approved rate: £10.00 per 250-action block plus £5.00 per 100-action block
+  (`PADDLE_PRICE_ID_AI_OVERAGE` and `PADDLE_PRICE_ID_AI_OVERAGE_100`).
+- Billing remains disabled by default and requires tenant consent before any
+  Paddle transaction is created.
+- Remaining gates: Paddle sandbox proof and explicit enablement decision.
 
 ### #627: Extended trial mypy fix
 

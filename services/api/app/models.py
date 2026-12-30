@@ -876,6 +876,49 @@ class SubscriptionEntitlement(Base, TimestampMixin):
     raw_event_json: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
 
 
+class AiOverageCharge(Base, TimestampMixin):
+    """One attempted Paddle charge for AI usage above the fair-use threshold.
+
+    A row is written as soon as the monthly rollup detects overage for a
+    tenant. If AI overage billing is enabled and the tenant has consented, a
+    one-off Paddle transaction is created and ``transaction_id`` is stamped on
+    the row. If billing is disabled or consent is missing, the row stays in
+    ``pending_approval`` so ops can review before any customer money moves.
+
+    Charges are computed in two block sizes: a 250-action block and a
+    100-action block. ``chargeable_units`` is the total number of actions
+    covered by the billed blocks (>= ``overage_units``).
+    """
+
+    __tablename__ = "ai_overage_charges"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "period", name="uq_ai_overage_charges_tenant_period"),
+        Index("ix_ai_overage_charges_tenant_period", "tenant_id", "period"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False, index=True)
+    period: Mapped[str] = mapped_column(String(10), nullable=False)
+    included_allowance: Mapped[int] = mapped_column(Integer, nullable=False)
+    usage: Mapped[int] = mapped_column(Integer, nullable=False)
+    overage_units: Mapped[int] = mapped_column(Integer, nullable=False)
+    chargeable_units: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_250_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_100_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_250_gbp: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False)
+    block_100_gbp: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False)
+    cap_gbp: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    charge_gbp: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    price_250_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    price_100_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    transaction_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(
+        String(30), default="pending_approval", nullable=False
+    )  # pending_approval | charged | failed
+    error: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    charged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class ProcessedWebhook(Base, TimestampMixin):
     """Ledger of Paddle event IDs already applied.
 
