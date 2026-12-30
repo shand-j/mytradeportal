@@ -622,6 +622,7 @@ async def test_trial_extension_survives_paddle_failure(
     sub = await _get_subscription(db, tenant_id)
     sub.paddle_subscription_id = "sub_paddle_fail"
     original_trial_end = sub.trial_ends_at
+    assert original_trial_end is not None
     await db.commit()
 
     monkeypatch.setattr(
