@@ -98,6 +98,11 @@ jobs:
           env.EXPO_TOKEN != '' &&
           env.MAESTRO_API_BASE == 'http://localhost:8002'
         working-directory: ${{ github.workspace }}
+        env:
+          # CI hard rules: product verification must never call a live LLM.
+          # The deterministic provider double returns canned quote lines and
+          # keeps the smoke suite deterministic, quota-free and safe for PRs.
+          LLM_PROVIDER_MODE: staging_double
         run: |
           docker compose -f docker-compose.mobile.yml up -d api
           bash mobile/e2e/start-stack.sh
