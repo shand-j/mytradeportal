@@ -106,6 +106,22 @@ async function createCompletedJob(auth, contact) {
   return job;
 }
 
+async function createSmokeQuote(auth, contact) {
+  const quote = await api("/quotes", {
+    method: "POST",
+    auth,
+    body: {
+      contact_id: contact.id,
+      title: "Maestro share-out quote",
+      description: "Smoke test quote for share-out flow.",
+      line_items: [
+        { description: "Smoke test line", quantity: 1, unit_price: "100.00", unit: "item" },
+      ],
+    },
+  });
+  return quote;
+}
+
 async function main() {
   const auth = await login();
   await cleanupOldSmokeData(auth);
@@ -127,6 +143,7 @@ async function main() {
 
   await assertCertificatePlan(auth);
   const job = await createCompletedJob(auth, contact);
+  const quote = await createSmokeQuote(auth, contact);
 
   // Print shell-compatible exports for the GitHub Actions workflow to source.
   console.log(`MAESTRO_API_BASE=${API_BASE}`);
@@ -134,6 +151,7 @@ async function main() {
   console.log(`MAESTRO_CONTACT_ID=${contact.id}`);
   console.log(`MAESTRO_CUSTOMER_NAME=${encodeURIComponent(contact.name)}`);
   console.log(`MAESTRO_JOB_ID=${job.id}`);
+  console.log(`MAESTRO_QUOTE_ID=${quote.id}`);
 }
 
 main().catch((err) => {

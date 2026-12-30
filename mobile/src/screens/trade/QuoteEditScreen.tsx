@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Animated, ActionSheetIOS, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleProp, TextInput, View, ViewStyle } from "react-native";
+import { Alert, Animated, ActionSheetIOS, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleProp, TextInput, View, ViewStyle } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Button } from "../../components/ui/Button";
@@ -14,7 +14,7 @@ import { Text } from "../../components/ui/Text";
 import { VoiceInputButton } from "../../components/ui/VoiceInputButton";
 import { ContactCustomerCard } from "../../components/trade/ContactCustomerCard";
 import { Lead, Quote, QuoteLineItem } from "../../types";
-import { updateQuote, useRateQuoteRefinement, useRefineQuote, useSendQuote, useUpdateQuote } from "../../api/quotes";
+import { downloadQuotePdf, updateQuote, useRateQuoteRefinement, useRefineQuote, useSendQuote, useUpdateQuote } from "../../api/quotes";
 import { useQuoteRoundingIncrement } from "../../api/businesses";
 import { useLead } from "../../api/quoteRequests";
 import { startDirectThread } from "../../api/communications";
@@ -163,6 +163,8 @@ export function QuoteEditScreen({
   } | null>(null);
   const [refineRating, setRefineRating] = useState<"up" | "down" | null>(null);
   const [refineRatingDismissed, setRefineRatingDismissed] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
   // AI assumptions/warnings and the secondary action buttons both start
   // collapsed so the quote itself fills the screen (issue #221).
   const [aiDetailsExpanded, setAiDetailsExpanded] = useState(false);
@@ -330,6 +332,25 @@ export function QuoteEditScreen({
       await onConvertToJob();
     } finally {
       setConverting(false);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!seedQuote) return;
+    setSharing(true);
+    setShareError(null);
+    try {
+      const pdfUri = await downloadQuotePdf(seedQuote.id);
+      const total = formatMoneyGBP(totals.total);
+      await Share.share({
+        url: pdfUri,
+        title: `Quote: ${seedQuote.title}`,
+        message: `Quote for ${seedQuote.title} — ${total} inc VAT`,
+      });
+    } catch (err) {
+      setShareError(err instanceof Error ? err.message : "Couldn't share this quote.");
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -512,7 +533,7 @@ export function QuoteEditScreen({
       ? showConvertToJob || showConvertToInvoice
       : canCreateJobFromQuote || showConvertToInvoice;
   const secondaryActionCount =
-    (showSaveSecondary ? 1 : 0) + 1 + (existingJobId ? 1 : 0) + (hasConvertActions ? 1 : 0);
+    (showSaveSecondary ? 1 : 0) + 1 + (existingJobId ? 1 : 0) + (hasConvertActions ? 1 : 0) + 1;
   const hasPrimaryAction = showSendPrimary || showSavePrimary;
   const showMoreToggle = hasPrimaryAction || secondaryActionCount > 1;
   const secondaryActionsVisible = actionsExpanded || !showMoreToggle;
@@ -977,6 +998,20 @@ export function QuoteEditScreen({
 
         {secondaryActionsVisible && (
           <>
+        {Platform.OS !== "web" && isRealQuote && (
+          <Button
+            testID="quote-share"
+            title={sharing ? "Preparing…" : "Share quote"}
+            variant="outline"
+            disabled={sharing}
+            onPress={() => void handleShare()}
+          />
+        )}
+        {shareError && (
+          <Text testID="quote-share-error" variant="caption" color="warning" align="center">
+            {shareError}
+          </Text>
+        )}
         {showSaveSecondary && (
           <Button
             testID="quote-save"

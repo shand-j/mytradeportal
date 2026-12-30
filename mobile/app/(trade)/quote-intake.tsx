@@ -1,11 +1,13 @@
+import { useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { QuoteIntakeScreen, QuoteIntakeData } from "../../src/screens/trade/QuoteIntakeScreen";
+import { QuoteIntakeScreen, QuoteIntakeData, SharedIntakeItem } from "../../src/screens/trade/QuoteIntakeScreen";
 import { Header } from "../../src/components/ui/Header";
 import { Screen } from "../../src/components/ui/Screen";
 import { Text } from "../../src/components/ui/Text";
 import { useLead, updateLead } from "../../src/api/quoteRequests";
 import { useContact } from "../../src/api/contacts";
 import { generateQuoteAsync } from "../../src/api/quotes";
+import { uploadFileToApi } from "../../src/api/uploads";
 import { useQuoteGenerationStore } from "../../src/stores/quoteGenerationStore";
 
 /** Drop blank values so unset intake fields are omitted from the payload. */
@@ -15,14 +17,69 @@ function compact(fields: Record<string, string | undefined>): Record<string, str
   ) as Record<string, string>;
 }
 
+function parseSharedItems(param: string | undefined): SharedIntakeItem[] {
+  if (!param) return [];
+  try {
+    const parsed = JSON.parse(decodeURIComponent(param)) as unknown;
+    if (Array.isArray(parsed)) return parsed as SharedIntakeItem[];
+  } catch {
+    // Fall through to single-text shorthand.
+  }
+  return param ? [{ type: "text", value: decodeURIComponent(param) }] : [];
+}
+
 export default function QuoteIntakeRoute() {
-  const { leadId, contactId, contactName } = useLocalSearchParams<{
+  const { leadId, contactId, contactName, sharedItems: sharedItemsParam } = useLocalSearchParams<{
     leadId: string;
     contactId: string;
     contactName: string;
+    sharedItems: string;
   }>();
   const router = useRouter();
   const startGeneration = useQuoteGenerationStore((s) => s.start);
+  const rawSharedItems = useMemo(() => parseSharedItems(sharedItemsParam), [sharedItemsParam]);
+  const [sharedItems, setSharedItems] = useState<SharedIntakeItem[]>([]);
+  const [uploadingSharedImages, setUploadingSharedImages] = useState(false);
+  const [sharedUploadError, setSharedUploadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const imageItems = rawSharedItems.filter((item): item is { type: "image"; value: string } =>
+      item.type === "image"
+    );
+    const nonImageItems = rawSharedItems.filter((item) => item.type !== "image");
+    if (imageItems.length === 0) {
+      setSharedItems(rawSharedItems);
+      return;
+    }
+    setUploadingSharedImages(true);
+    setSharedUploadError(null);
+    Promise.all(
+      imageItems.map(async (item) => {
+        const uploaded = await uploadFileToApi("/files/upload", {
+          uri: item.value,
+          name: `shared-${Date.now()}.jpg`,
+          type: "image/jpeg",
+        });
+        return { type: "image" as const, value: uploaded.url };
+      })
+    )
+      .then((uploadedImages) => {
+        if (cancelled) return;
+        setSharedItems([...nonImageItems, ...uploadedImages]);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSharedUploadError("Couldn't attach shared photos. Try adding them manually.");
+        setSharedItems(nonImageItems);
+      })
+      .finally(() => {
+        if (!cancelled) setUploadingSharedImages(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rawSharedItems]);
 
   const { lead: realLead, isLoading } = useLead(leadId);
   // Lead-less mode with an existing customer: fetch the CRM record so parking,
@@ -57,6 +114,17 @@ export default function QuoteIntakeRoute() {
         }
       : undefined;
 
+    if (uploadingSharedImages) {
+      return (
+        <Screen>
+          <Header title="Quote intake" onBack={() => router.back()} />
+          <Text variant="caption" color="secondary" align="center">
+            Attaching shared photos…
+          </Text>
+        </Screen>
+      );
+    }
+
     const handleComplete = async (intake: QuoteIntakeData) => {
       const survey = compact({
         propertyType: intake.propertyType,
@@ -78,7 +146,13 @@ export default function QuoteIntakeRoute() {
     };
 
     return (
-      <QuoteIntakeScreen contact={contact} onBack={() => router.back()} onComplete={handleComplete} />
+      <QuoteIntakeScreen
+        contact={contact}
+        sharedItems={sharedItems}
+        sharedUploadError={sharedUploadError}
+        onBack={() => router.back()}
+        onComplete={handleComplete}
+      />
     );
   }
 

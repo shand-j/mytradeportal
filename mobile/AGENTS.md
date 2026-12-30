@@ -32,12 +32,43 @@ auto-submits to TestFlight via EAS when `EXPO_TOKEN` is configured. Use
 submits to TestFlight, and displays as **My Trade Portal Staging** on the home
 screen.
 
+## Quote intake and share-out
+
+Quote intake is lead-less: the electrician selects (or creates) a customer,
+enters a plain-English job description, and optionally attaches photos. The
+old "Forwarded messages" paste box was removed in favour of the iOS Share
+Extension.
+
+### iOS Share Extension (share in)
+
+The `mobile/plugins/withIosShareExtension.ts` config plugin adds an iOS Share
+Extension target and the `group.com.mytradeportal.mobile` App Group. The
+extension accepts shared text, URLs and images from other apps, writes them to
+the shared container, and opens `mtp://share-in`. The `app/share-in.tsx` route
+reads the shared manifest via the local `share-in` Expo Module, uploads any
+photos, summarises text via `POST /quotes/summarise-messages`, and redirects to
+`/(trade)/quote-intake` with the editable AI summary pre-filled. Shared images
+are attached as quote photos and observed by the existing vision pipeline during
+generation.
+
+> **CTO-gated:** the Share Extension target, App Group entitlement, and EAS
+> provisioning profile change require review and a physical-device or EAS build
+> verification before merge.
+
+### Quote share-out
+
+The quote review screen (`QuoteEditScreen`) offers a native **Share quote**
+button that downloads the quote PDF (`GET /quotes/{id}/pdf`) and presents the
+iOS share sheet so the electrician can send it via WhatsApp, Messages, email,
+etc. The button is hidden on web builds.
+
 ## Maestro smoke E2E
 
 `maestro/` holds YAML black-box flows for the PR smoke gate on the iOS
 simulator. The spike flows are `01-login.yaml`, `02-create-quote.yaml`,
-`03-create-invoice.yaml`, `04-tool-kit.yaml` and `05-create-certificate.yaml`. Flows use deep
-links (`mtp://...`) where possible so they do not depend on prior navigation state.
+`03-create-invoice.yaml`, `04-tool-kit.yaml`, `05-create-certificate.yaml`,
+`06-share-in-quote.yaml` and `07-share-out-quote.yaml`. Flows use deep links
+(`mtp://...`) where possible so they do not depend on prior navigation state.
 
 The settings **Tool Kit** row navigates directly to the inline Tool Kit menu.
 Items are enabled when the menu is opened from a job with the right context

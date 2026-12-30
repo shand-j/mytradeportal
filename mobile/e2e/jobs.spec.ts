@@ -141,11 +141,14 @@ test.describe.serial("J — Job create, convert & detail editing", () => {
       });
     });
 
-    await page.goto("/(trade)/quote-intake", { waitUntil: "networkidle" });
-    await fill(page, "intake-forwarded-message", "The consumer unit is in the hallway");
-    await tap(page, "intake-add-message");
-    await fill(page, "intake-forwarded-message", "It trips whenever the shower is running");
-    await tap(page, "intake-summarise-messages");
+    const sharedItems = encodeURIComponent(
+      JSON.stringify([
+        { type: "text", value: "The consumer unit is in the hallway" },
+        { type: "text", value: "It trips whenever the shower is running" },
+      ])
+    );
+    await page.goto(`/(trade)/quote-intake?sharedItems=${sharedItems}`, { waitUntil: "networkidle" });
+    await tap(page, "intake-summarise-shared");
 
     expect(receivedMessages).toEqual([
       "The consumer unit is in the hallway",

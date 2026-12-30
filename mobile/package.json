@@ -8,6 +8,9 @@
       "exclude": [
         "react-native-gesture-handler"
       ]
+    },
+    "autolinking": {
+      "nativeModulesDir": "modules"
     }
   },
   "scripts": {
