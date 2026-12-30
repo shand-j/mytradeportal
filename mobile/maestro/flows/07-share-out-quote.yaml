@@ -1,0 +1,21 @@
+---
+# Maestro smoke flow: quote share-out button is reachable from a quote.
+# Preconditions: 01-login.yaml has run and MAESTRO_QUOTE_ID is seeded by
+# mobile/maestro/scripts/seed.mjs before the suite runs.
+appId: com.mytradeportal.mobile
+name: Share out quote
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+
+- openLink: "mtp://quote/${MAESTRO_QUOTE_ID}"
+
+- assertVisible: "Review quote"
+
+- scrollUntilVisible:
+    element:
+      id: "quote-share"
+    direction: DOWN
+
+- assertVisible:
+    id: "quote-share"

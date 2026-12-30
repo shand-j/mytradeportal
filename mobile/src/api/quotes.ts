@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as FileSystem from "expo-file-system/legacy";
 import { AI_TIMEOUT_MS, api } from "../lib/apiClient";
 import { trackAction } from "../lib/analytics";
 import { Quote, QuoteLineItem, QuoteStatus } from "../types";
@@ -193,6 +194,26 @@ export async function generateQuoteForContact(input: {
 export async function sendQuote(id: string): Promise<void> {
   trackAction("quote_send_submit", { entity_type: "quote", entity_id: id });
   await api.post(`/quotes/${id}/send`);
+}
+
+/**
+ * Download the quote PDF to a local temp file so it can be shared via the
+ * native share sheet. Returns the local `file://` URI.
+ */
+export async function downloadQuotePdf(id: string): Promise<string> {
+  const token = await import("../lib/tokenStorage").then((m) => m.tokenStorage.getToken());
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const url = `${(await import("../lib/config")).config.apiBaseUrl}/quotes/${id}/pdf`;
+  const download = await FileSystem.downloadAsync(
+    url,
+    FileSystem.cacheDirectory + `quote-${id}.pdf`,
+    { headers }
+  );
+  if (download.status < 200 || download.status >= 300) {
+    throw new Error(`PDF download failed (${download.status})`);
+  }
+  return download.uri;
 }
 
 /**

@@ -16,6 +16,12 @@ import { useIntakeCustomerStore } from "../../stores/intakeCustomerStore";
 import { formatUrgency } from "../../lib/format";
 import { BEDROOMS, PROPERTY_TYPES, matchBedrooms, matchPropertyType } from "../../lib/property";
 
+/** A single item handed off from the iOS Share Extension (or a deep-link test). */
+export type SharedIntakeItem =
+  | { type: "text"; value: string }
+  | { type: "url"; value: string }
+  | { type: "image"; value: string };
+
 const CU_LOCATIONS = ["Hallway", "Kitchen", "Garage", "Utility", "Under stairs", "Other"];
 
 export type QuoteIntakeData = {
@@ -40,6 +46,10 @@ export type QuoteIntakeScreenProps = {
   lead?: Lead;
   /** Lead-less mode: prefill the customer from a CRM contact. */
   contact?: QuoteIntakeContact;
+  /** Items shared in from another app, ready to become the job description. */
+  sharedItems?: SharedIntakeItem[];
+  /** Error attaching shared photos; non-image shared items are still available. */
+  sharedUploadError?: string | null;
   onBack: () => void;
   onComplete: (intake: QuoteIntakeData) => void | Promise<void>;
 };
@@ -161,7 +171,14 @@ function buildInitialIntake(lead?: Lead, contact?: QuoteIntakeContact): QuoteInt
   };
 }
 
-export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIntakeScreenProps) {
+export function QuoteIntakeScreen({
+  lead,
+  contact,
+  sharedItems,
+  sharedUploadError,
+  onBack,
+  onComplete,
+}: QuoteIntakeScreenProps) {
   const router = useRouter();
   const initial = useMemo(() => buildInitialIntake(lead, contact), [lead, contact]);
   const { contacts } = useContactsList();
@@ -171,8 +188,6 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
   const [customerName, setCustomerName] = useState(contact?.name ?? "");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [description, setDescription] = useState("");
-  const [forwardedMessages, setForwardedMessages] = useState<string[]>([]);
-  const [messageDraft, setMessageDraft] = useState("");
   const [summarising, setSummarising] = useState(false);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [propertyType, setPropertyType] = useState(initial.propertyType);
@@ -184,6 +199,7 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
   const [photos, setPhotos] = useState<PhotoAsset[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasSharedItems = (sharedItems?.length ?? 0) > 0;
 
   // Every intake field is optional: anything left unset is omitted from the
   // site survey and the AI estimates it. Without a lead, the plain-English
@@ -229,30 +245,44 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
     );
   };
 
-  const addForwardedMessage = () => {
-    const message = messageDraft.trim();
-    if (!message) return;
-    setForwardedMessages((prev) => [...prev, message]);
-    setMessageDraft("");
-  };
+  const sharedTextItems = useMemo(
+    () =>
+      (sharedItems ?? [])
+        .filter((item): item is { type: "text" | "url"; value: string } =>
+          ["text", "url"].includes(item.type)
+        )
+        .map((item) => item.value),
+    [sharedItems]
+  );
 
-  const summariseMessages = async () => {
-    const messages = [...forwardedMessages];
-    if (messageDraft.trim()) messages.push(messageDraft.trim());
-    if (messages.length === 0 || summarising) return;
+  const summariseSharedItems = async () => {
+    if (sharedTextItems.length === 0 || summarising) return;
     setSummarising(true);
     setSummaryError(null);
     try {
-      const summary = await summariseForwardedMessages(messages);
+      const summary = await summariseForwardedMessages(sharedTextItems);
       setDescription(summary);
-      setForwardedMessages(messages);
-      setMessageDraft("");
     } catch (err) {
       setSummaryError(err instanceof Error ? err.message : "Couldn't summarise these messages.");
     } finally {
       setSummarising(false);
     }
   };
+
+  // Pre-load shared images as uploaded photo assets so they appear in the picker.
+  useEffect(() => {
+    const imageUris = (sharedItems ?? [])
+      .filter((item): item is { type: "image"; value: string } => item.type === "image")
+      .map((item) => item.value);
+    if (imageUris.length === 0) return;
+    setPhotos((prev) => {
+      const existing = new Set(prev.map((p) => p.url));
+      const next = imageUris
+        .filter((uri) => !existing.has(uri))
+        .map((uri, index) => ({ url: uri, key: `shared-image-${index}-${Date.now()}` }));
+      return [...prev, ...next];
+    });
+  }, [sharedItems]);
 
   const handleComplete = async () => {
     if (!canComplete) return;
@@ -381,66 +411,45 @@ export function QuoteIntakeScreen({ lead, contact, onBack, onComplete }: QuoteIn
               )}
             </View>
 
-            <View className="rounded-2xl bg-slate-100 p-4 gap-3">
-              <Text variant="body" weight="semibold">
-                Forwarded messages
-              </Text>
-              <Text variant="caption" color="secondary">
-                Paste messages from WhatsApp, SMS, email or another channel. Add as many as you need,
-                then turn them into one editable job description.
-              </Text>
-              {forwardedMessages.map((message, index) => (
-                <View
-                  key={`${index}-${message.slice(0, 24)}`}
-                  className="flex-row items-start gap-2 rounded-xl border border-slate-200 bg-white p-3"
-                >
-                  <Text variant="caption" style={{ flex: 1 }} numberOfLines={2}>
-                    {index + 1}. {message}
-                  </Text>
-                  <Pressable
-                    testID={`intake-message-remove-${index}`}
-                    accessibilityLabel={`Remove message ${index + 1}`}
-                    onPress={() =>
-                      setForwardedMessages((prev) => prev.filter((_, item) => item !== index))
-                    }
-                  >
-                    <Text variant="caption" color="secondary">
-                      Remove
-                    </Text>
-                  </Pressable>
-                </View>
-              ))}
-              <TextInput
-                testID="intake-forwarded-message"
-                className="h-24 rounded-xl border border-slate-200 bg-white px-4 pt-3 text-base text-slate-900"
-                placeholder="Paste a customer message…"
-                value={messageDraft}
-                onChangeText={setMessageDraft}
-                multiline
-                textAlignVertical="top"
-              />
-              <Button
-                testID="intake-add-message"
-                title="Add message"
-                size="sm"
-                variant="outline"
-                disabled={!messageDraft.trim()}
-                onPress={addForwardedMessage}
-              />
-              <Button
-                testID="intake-summarise-messages"
-                title={summarising ? "Summarising…" : "Summarise with AI"}
-                size="sm"
-                variant="outline"
-                disabled={summarising || (!messageDraft.trim() && forwardedMessages.length === 0)}
-                onPress={() => void summariseMessages()}
-              />
-              {summaryError && (
-                <Text testID="intake-summary-error" variant="caption" color="warning">
-                  {summaryError}
+            {hasSharedItems && (
+              <View className="rounded-2xl bg-primary-50 p-4 gap-3">
+                <Text variant="body" weight="semibold">
+                  Shared from Messages
                 </Text>
-              )}
-            </View>
+                <Text variant="caption" color="secondary">
+                  {sharedItems?.length} item{(sharedItems?.length ?? 0) === 1 ? "" : "s"} shared in.
+                  Review and edit the summary before generating the quote.
+                </Text>
+                {sharedTextItems.length > 0 && description === "" && !summarising && (
+                  <Button
+                    testID="intake-summarise-shared"
+                    title="Summarise shared messages with AI"
+                    size="sm"
+                    variant="outline"
+                    onPress={() => void summariseSharedItems()}
+                  />
+                )}
+                {summarising && (
+                  <Text testID="intake-summarising" variant="caption" color="secondary">
+                    Summarising shared messages…
+                  </Text>
+                )}
+                {summaryError && (
+                  <Text testID="intake-summary-error" variant="caption" color="warning">
+                    {summaryError}
+                  </Text>
+                )}
+                {sharedUploadError && (
+                  <Text testID="intake-shared-upload-error" variant="caption" color="warning">
+                    {sharedUploadError}
+                  </Text>
+                )}
+                <Text variant="caption" color="secondary">
+                  Shared content is sent to our AI service to produce this draft. Make sure you have
+                  consent to share any customer messages or photos.
+                </Text>
+              </View>
+            )}
 
             <View className="rounded-2xl bg-slate-100 p-4 gap-2">
               <View className="flex-row items-center justify-between">
