@@ -1,0 +1,98 @@
+---
+name: Mobile iOS Build
+
+permissions:
+  contents: read
+
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'packages/shared/ts/**'
+      - 'services/api/**'
+      - '.github/workflows/mobile-build.yml'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'EAS iOS build profile'
+        type: choice
+        options:
+          - preview
+          - production
+        required: true
+        default: production
+
+concurrency:
+  group: mobile-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared TS tokens
+        working-directory: packages/shared/ts
+        run: pnpm build
+
+      - name: Type check
+        run: pnpm exec tsc --noEmit
+
+      - name: Unit tests
+        run: pnpm test:unit
+
+      - name: Set up EAS
+        if: env.EXPO_TOKEN != ''
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build iOS production and submit to TestFlight
+        if: |
+          env.EXPO_TOKEN != '' &&
+          (github.event.inputs.profile || 'production') == 'production'
+        run: |
+          npx eas-cli build \
+            --platform ios \
+            --profile production \
+            --non-interactive \
+            --auto-submit \
+            --wait
+
+      - name: Build iOS preview (internal)
+        if: |
+          env.EXPO_TOKEN != '' &&
+          (github.event.inputs.profile || 'production') == 'preview'
+        run: |
+          npx eas-cli build \
+            --platform ios \
+            --profile preview \
+            --non-interactive \
+            --wait
+
+      - name: Skip EAS build
+        if: env.EXPO_TOKEN == ''
+        run: |
+          echo '::notice::EXPO_TOKEN is not configured; skipping EAS build.'

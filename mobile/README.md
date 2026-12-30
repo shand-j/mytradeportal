@@ -45,6 +45,12 @@ Profiles in `eas.json`:
 | `preview` | Release-mode QA build | Internal (QR install) |
 | `production` | App Store / TestFlight | Store |
 
+On pushes to `main` that change `mobile/**`, `packages/shared/ts/**`,
+`services/api/**`, or the workflow itself, `.github/workflows/mobile-build.yml`
+runs the mobile type-check and unit-test gates, then builds the iOS `production`
+profile and auto-submits to TestFlight via EAS when `EXPO_TOKEN` is configured.
+Use `workflow_dispatch` to request a `preview` or `production` build manually.
+
 ```bash
 # Production build + TestFlight submit
 npx eas-cli build --platform ios --profile production
