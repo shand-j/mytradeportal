@@ -18,6 +18,13 @@
 > VAT. Annual billing is ten times the monthly price. The 14-day full-feature
 > trial requires no card and extends to 30 days in total after 3 sent
 > AI-drafted quotes. Paid checkout remains gated during the free beta.
+>
+> **Amendment (2026-12-30, issue #621):** optional metered AI overage billing
+> may be charged through Paddle for usage above the fair-use soft limits
+> (Sole Trader 500, Pro 750, Team 1,500 actions/month). It is off by default,
+> requires explicit tenant consent, and is gated by ``AI_OVERAGE_BILLING_ENABLED``.
+> The approved rate is £10.00 per 250-action block plus £5.00 per 100-action
+> block. In-threshold usage remains unmetered and flat-priced.
 
 ## Context
 
@@ -45,12 +52,16 @@ attacking, not copying.
 
 ## Consequences
 
-- Paddle holds **three flat recurring subscriptions only** — no metered prices,
-  no seat quantities, no quota counters anywhere in the codebase.
+- Paddle holds **three flat recurring subscriptions** as the default — no seat
+  quantities, no quota counters in the plan catalog.
+- An **optional metered AI overage** path exists for usage above the fair-use
+  soft limits; it is gated, consent-required, and off by default. It does not
+  change the flat in-threshold experience.
 - The hybrid implementation from `c37f481` / `8f0ea11` / `ba4e52c` is
-  superseded; metering scaffolding is removed, not dormant.
+  superseded; old metering scaffolding is removed, not dormant.
 - Margin safety comes from observability (cost rollups, budget/anomaly alerts)
-  plus invisible fair-use guardrails — never from charging for usage.
+  plus invisible fair-use guardrails — never from charging for in-threshold
+  usage.
 - Requests to reintroduce metering or seat quotas are closed against this ADR
   unless accompanied by new evidence (see Backlog-Management, locked-decision
   filter).

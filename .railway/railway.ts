@@ -316,7 +316,13 @@ export default defineRailway(() => {
       PADDLE_PRICE_ID_TEAM_MONTH: preserve(),
       PADDLE_PRICE_ID_TEAM_YEAR: preserve(),
       PADDLE_PRICE_ID_AI_OVERAGE: preserve(),
+      PADDLE_PRICE_ID_AI_OVERAGE_100: preserve(),
       PADDLE_PRODUCT_ID_AI_OVERAGE: preserve(),
+      AI_OVERAGE_BILLING_ENABLED: preserve(),
+      AI_OVERAGE_BLOCK_250_GBP: preserve(),
+      AI_OVERAGE_BLOCK_100_GBP: preserve(),
+      AI_OVERAGE_MONTHLY_CAP_GBP: preserve(),
+      AI_OVERAGE_WARNING_ENABLED: preserve(),
       // Stripe Connect (ADR-003): customer → tradie invoice card payments via
       // Express destination charges. Paddle stays subscription-only. Blank
       // defaults; set once in the Railway dashboard, preserved across applies.

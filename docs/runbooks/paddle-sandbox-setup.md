@@ -69,7 +69,21 @@ PADDLE_CLIENT_TOKEN=<test_... or live_... token>
 
 This is public by design — it is baked into the checkout page and the landing-site subscribe page.
 
-## 5. Configure the webhook endpoint
+## 5. Configure AI overage block prices (optional)
+
+For sandbox proofs of the optional AI overage billing path (#621), create two
+standard one-off prices under a single "AI Overage" product:
+
+| Block size | Unit price | Env var |
+|---|---|---|
+| 250 actions | £10.00 | `PADDLE_PRICE_ID_AI_OVERAGE` |
+| 100 actions | £5.00 | `PADDLE_PRICE_ID_AI_OVERAGE_100` |
+
+Set the product ID on `PADDLE_PRODUCT_ID_AI_OVERAGE` if you need to match it
+in downstream reporting. Keep `AI_OVERAGE_BILLING_ENABLED=false` until the
+sandbox proof is complete and John has explicitly approved live charging.
+
+## 6. Configure the webhook endpoint
 
 In **Developer Tools → Notifications**, add a webhook endpoint:
 
@@ -89,7 +103,7 @@ Copy the webhook signing secret:
 PADDLE_WEBHOOK_SECRET=<whsec_... or sandbox equivalent>
 ```
 
-## 6. Enable the operational switch
+## 7. Enable the operational switch
 
 The `paddle_billing` Railway Signal must be set to `true` for checkout and webhook processing to be active. Trial/subscription enforcement runs regardless of this switch.
 
@@ -97,7 +111,7 @@ The `paddle_billing` Railway Signal must be set to `true` for checkout and webho
 paddle_billing=true
 ```
 
-## 7. Verify end-to-end (manual)
+## 8. Verify end-to-end (manual)
 
 1. Create a synthetic tenant via the setup token or mobile/web signup.
 2. Call `POST /billing/checkout` with `plan_key=pro` and `interval=month`.
@@ -106,7 +120,7 @@ paddle_billing=true
 5. Confirm the webhook reaches `/webhooks/paddle` and returns `{"status":"ok"}`.
 6. Confirm `GET /billing/entitlement` shows an active Paddle entitlement and the tenant receives the `subscription_confirmed` email.
 
-## 8. Gate to production
+## 9. Gate to production
 
 Do **not** copy sandbox values to production. Live values require:
 - Paddle production account and KYC

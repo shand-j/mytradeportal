@@ -6,9 +6,9 @@ These values are owner inputs. They define the per-plan thresholds that power th
 
 | Plan | Monthly AI operations | Soft-limit warning | Above-limit behaviour | Overage action |
 |------|----------------------:|-------------------:|-----------------------|----------------|
-| Sole Trader | 500 | None customer-visible | Cheaper model routing | Internal ops review; no customer block |
-| Pro | 750 | None customer-visible | Cheaper model routing | Internal ops review; no customer block |
-| Team | 1,500 | None customer-visible | Cheaper model routing | Internal ops review; no customer block |
+| Sole Trader | 500 | Internal ops alert at 80% | Cheaper model routing | Optional Paddle overage charge (gated, consent-required; disabled by default) |
+| Pro | 750 | Internal ops alert at 80% | Cheaper model routing | Optional Paddle overage charge (gated, consent-required; disabled by default) |
+| Team | 1,500 | Internal ops alert at 80% | Cheaper model routing | Optional Paddle overage charge (gated, consent-required; disabled by default) |
 
 An “AI operation” is one of: quote generation, quote refinement, photo caption, customer chat assistant reply, or triage follow-up message. Multi-image uploads for a single quote attempt count as one operation.
 
@@ -17,6 +17,23 @@ These are soft review points, not credits or hard caps. A tenant is never cut of
 ## Owner decisions
 
 - **2026-12-30 (AI-FAIR-USE-007, #528):** John approved Sole Trader 500/month, Pro 750/month (raised from the proposed 500), Team 1,500/month. Warn at 80%, never cut off mid-job, cheap-route above limit rather than block, cost-vs-revenue alert to owner. Implementation and boundary tests are tracked under #465.
+
+## Overage billing
+
+Optional Paddle billing for AI usage above the monthly fair-use threshold is
+implemented behind these gates:
+
+* ``AI_OVERAGE_BILLING_ENABLED`` defaults to ``false``. While disabled, overage
+  rows are created in ``pending_approval`` and ops is alerted, but no Paddle
+  transaction is created.
+* A tenant must record consent (``POST /billing/ai-overage/consent``) before any
+  customer money moves.
+* The approved rate is £10.00 per 250-action block plus £5.00 per 100-action
+  block (John, 2026-12-30). Both ``PADDLE_PRICE_ID_AI_OVERAGE`` and
+  ``PADDLE_PRICE_ID_AI_OVERAGE_100`` must be configured before enablement.
+* A hard monthly cap can be set via ``AI_OVERAGE_MONTHLY_CAP_GBP``.
+* One-off overage transactions appear in the Paddle customer portal alongside
+  the subscription invoices.
 
 ## Margin guardrails
 

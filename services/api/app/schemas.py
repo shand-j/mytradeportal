@@ -1568,6 +1568,34 @@ class EntitlementRead(EntitlementChannelRead):
     channels: list[EntitlementChannelRead] = Field(default_factory=list)
 
 
+class AiOverageRead(BaseModel):
+    """Current-period AI overage status for the tenant billing screen."""
+
+    period: str
+    threshold: int
+    usage: int
+    overage_units: int
+    chargeable_units: int
+    block_250_count: int
+    block_100_count: int
+    projected_charge_gbp: str
+    block_250_gbp: str
+    block_100_gbp: str
+    cap_gbp: str | None
+    billing_enabled: bool
+    consented: bool
+    charged: str | None
+    transaction_id: str | None
+    price_250_id: str | None
+    price_100_id: str | None
+
+
+class AiOverageConsentCreate(BaseModel):
+    """Empty body: recording consent is a deliberate user action."""
+
+    accepted_terms: bool = True
+
+
 # ---------------------------------------------------------------------------
 # Communication
 # ---------------------------------------------------------------------------
