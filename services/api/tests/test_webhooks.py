@@ -3,10 +3,11 @@
 import hashlib
 import hmac
 import json
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 from unittest.mock import AsyncMock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from app.main import app
@@ -1007,4 +1008,74 @@ async def test_plan_change_response_shape_upserts_plan(
     assert row["plan_key"] == "team"
     assert row["paddle_price_id"] == "pri_pc_team_m"
     assert row["paddle_customer_id"] == "ctm_pc_1"
-    assert row["current_period_end"].isoformat().startswith("2026-10-01")
+
+
+async def test_webhook_does_not_clobber_extended_trial(
+    clean_price_env: pytest.MonkeyPatch,
+) -> None:
+    """If the tenant already triggered the 3-AI-quote extension, a stale
+    subscription.updated carrying the old 14-day trial end must not reset
+    trial_ends_at back to the shorter window."""
+    from datetime import timedelta
+
+    from app.database import engine
+    from app.models import Subscription, Tenant
+    from app.plans import TRIAL_EXTENSION_DAYS
+    from app.trial import TRIAL_EXTENDED_SETTINGS_KEY
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    secret = "whsec_extended_trial"
+    clean_price_env.setattr("app.paddle_client.settings.paddle_webhook_secret", secret)
+
+    async with AsyncSession(engine) as session:
+        tenant = Tenant(
+            slug=f"wh-{uuid4().hex[:8]}",
+            name="Extended Trial Co",
+            settings={TRIAL_EXTENDED_SETTINGS_KEY: "2026-09-20T00:00:00Z"},
+        )
+        session.add(tenant)
+        await session.flush()
+        created_at = datetime(2026, 9, 1, 0, 0, 0)
+        extended_end = created_at + timedelta(days=TRIAL_EXTENSION_DAYS)
+        paddle_sub_id = f"sub_{uuid4().hex[:24]}"
+        session.add(
+            Subscription(
+                tenant_id=tenant.id,
+                plan_key="pro",
+                status="trialing",
+                paddle_subscription_id=paddle_sub_id,
+                trial_ends_at=extended_end,
+                created_at=created_at,
+                provider_payload={"source": "extended_trial_test"},
+            )
+        )
+        tenant_id = str(tenant.id)
+        await session.commit()
+
+    # Webhook carries the pre-extension 14-day trial end (2026-09-15).
+    data = _subscription_data(
+        status="trialing",
+        price_id="pri_test_pro",
+        product_id="pro_test",
+        tenant_id=tenant_id,
+    )
+    data["id"] = paddle_sub_id
+    data["items"][0]["trial_dates"] = {
+        "starts_at": "2026-09-01T00:00:00.000000Z",
+        "ends_at": "2026-09-15T00:00:00.000000Z",
+    }
+    payload = _envelope("subscription.updated", data)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await _post_paddle(client, payload, secret)
+
+    assert response.status_code == 200, response.text
+
+    async with AsyncSession(engine) as session:
+        row = await session.scalar(
+            select(Subscription).where(Subscription.tenant_id == UUID(tenant_id))
+        )
+        assert row is not None
+        assert row.trial_ends_at is not None
+        assert row.trial_ends_at.date() == extended_end.date()

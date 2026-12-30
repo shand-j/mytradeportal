@@ -30,6 +30,7 @@ const subscription: SubscriptionRead = {
   paddleSubscriptionId: "sub_paddle_1",
   paddleCustomerId: "ctm_1",
   trialEndsAt: null,
+  trialExtendedAt: null,
   currentPeriodStart: "2026-12-01T00:00:00Z",
   currentPeriodEnd: "2027-01-01T00:00:00Z",
   scheduledChangeAction: null,
@@ -55,6 +56,15 @@ const appStoreEntitlement: EntitlementRead = {
   updatedAt: "2026-12-01T00:00:00Z",
 };
 
+const trialingSubscription: SubscriptionRead = {
+  ...subscription,
+  status: "trialing",
+  trialEndsAt: "2027-01-15T00:00:00Z",
+  trialExtendedAt: "2026-12-20T00:00:00Z",
+  currentPeriodStart: null,
+  currentPeriodEnd: null,
+};
+
 describe("SubscriptionCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -74,5 +84,12 @@ describe("SubscriptionCard", () => {
     fireEvent.click(screen.getByTestId("settings-cancel-subscription"));
 
     await waitFor(() => expect(cancelSubscriptionAtPeriodEnd).toHaveBeenCalledOnce());
+  });
+
+  it("shows an extended trial end date with an extension marker", async () => {
+    await renderWithProviders(<SubscriptionCard subscription={trialingSubscription} />);
+
+    expect(screen.getByText("Free trial")).toBeTruthy();
+    expect(screen.getByText(/Trial ends .*15 Jan.* · extended/)).toBeTruthy();
   });
 });

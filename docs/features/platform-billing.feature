@@ -22,6 +22,8 @@ Feature: Billing, trials, tier gates and fair-use guardrails
     Then trial_ends_at is 14 days out
     And sending the 3rd AI quote extends the trial once and stamps
       trial_extended_at
+    And when a Paddle subscription already exists, the provider's trial end
+      is updated so billing does not start early
     # services/api/tests/test_trial.py (11); extension proven in
     # docs/evidence/wave-a/00a-terminal-onboarding-quote.webm.
 

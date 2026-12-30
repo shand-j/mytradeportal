@@ -1532,6 +1532,8 @@ class SubscriptionRead(BaseModel):
     paddle_subscription_id: str | None
     paddle_customer_id: str | None
     trial_ends_at: datetime | None
+    # ISO timestamp when the 3-AI-quote extension fired (tenant settings marker).
+    trial_extended_at: datetime | None = None
     current_period_start: datetime | None
     current_period_end: datetime | None
     scheduled_change_action: str | None
