@@ -75,10 +75,10 @@ test('calculator reconciles the remaining #478 worked examples', async ({ page }
   await expect(full.getByTestId('calculator-saving')).toContainText('more with My Trade Portal')
 })
 
-test('calculator BNPL share defaults to 0%, applies only at £1,000+ invoices, and excludes BNPL volume from the card tier', async ({ page }) => {
+test('calculator Klarna BNPL share defaults to 0%, applies only at £1,000+ invoices, and excludes BNPL volume from the card tier', async ({ page }) => {
   await page.goto('/')
   const full = page.locator('#calculator')
-  const bnpl = full.getByLabel('BNPL share of card volume (%)')
+  const bnpl = full.getByLabel('Klarna BNPL share of card volume (%)')
   const invoice = full.getByLabel('Average invoice value (£)')
 
   await expect(bnpl).toHaveValue('0')
@@ -97,6 +97,39 @@ test('calculator BNPL share defaults to 0%, applies only at £1,000+ invoices, a
   await expect(full.getByTestId('ours-monthly-total')).toHaveText('£466.46')
   await expect(full.getByRole('row', { name: /of which BNPL \(Klarna\)/ })).toContainText('£165.54')
   await expect(full.getByText(/Our card rate at this volume: 2\.0% \+ 20p/)).toBeVisible()
+})
+
+test('calculator Clearpay BNPL uses its own fee and excludes BNPL volume from the card tier', async ({ page }) => {
+  await page.goto('/')
+  const full = page.locator('#calculator')
+  const clearpay = full.getByLabel('Clearpay BNPL share of card volume (%)')
+  const invoice = full.getByLabel('Average invoice value (£)')
+
+  await full.getByLabel('Number of users').fill('5')
+  await full.getByLabel('Monthly card payments (£)').fill('15000')
+  await invoice.fill('1250')
+  await clearpay.fill('10')
+
+  // 10% Clearpay volume (£1,500) at 6.50% + 30p; remaining £13,500 at 2.0% + 20p.
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£429.02')
+  await expect(full.getByRole('row', { name: /of which BNPL \(Clearpay\)/ })).toContainText('£97.86')
+  await expect(full.getByText(/Our card rate at this volume: 2\.0% \+ 20p/)).toBeVisible()
+})
+
+test('calculator combines Klarna and Clearpay BNPL volumes and excludes the total from the card tier', async ({ page }) => {
+  await page.goto('/')
+  const full = page.locator('#calculator')
+
+  await full.getByLabel('Number of users').fill('5')
+  await full.getByLabel('Monthly card payments (£)').fill('15000')
+  await full.getByLabel('Average invoice value (£)').fill('1250')
+  await full.getByLabel('Klarna BNPL share of card volume (%)').fill('20')
+  await full.getByLabel('Clearpay BNPL share of card volume (%)').fill('10')
+
+  // £4,500 total BNPL volume; remaining £10,500 at 2.0% + 20p.
+  await expect(full.getByTestId('ours-monthly-total')).toHaveText('£534.08')
+  await expect(full.getByRole('row', { name: /of which BNPL \(Klarna\)/ })).toContainText('£165.54')
+  await expect(full.getByRole('row', { name: /of which BNPL \(Clearpay\)/ })).toContainText('£97.86')
 })
 
 test('calculator applies seat limits, ServiceM8 job tiers, and honest fee exclusions', async ({ page }) => {

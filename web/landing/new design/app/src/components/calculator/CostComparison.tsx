@@ -181,7 +181,7 @@ export default function CostComparison() {
               </div>
 
               <div>
-                <label htmlFor="cost-bnpl" className="spec-label text-[var(--muted)]">BNPL share of card volume (%)</label>
+                <label htmlFor="cost-bnpl" className="spec-label text-[var(--muted)]">Klarna BNPL share of card volume (%)</label>
                 <input
                   id="cost-bnpl"
                   type="number"
@@ -194,7 +194,25 @@ export default function CostComparison() {
                   className="mt-1.5 w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2.5 text-[15px]"
                 />
                 <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--muted)]">
-                  Optional, defaults to 0%. Klarna BNPL is merchant opt-in at 5.49% + 35p and only available on invoices of £1,000 or more, so it is ignored below that average invoice value. BNPL volume does not count toward your card-rate tier.
+                  Optional, defaults to 0%. Klarna is merchant opt-in at 5.49% + 35p; only available on invoices of £1,000 or more. BNPL volume does not count toward your card-rate tier.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="cost-clearpay" className="spec-label text-[var(--muted)]">Clearpay BNPL share of card volume (%)</label>
+                <input
+                  id="cost-clearpay"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={5}
+                  inputMode="numeric"
+                  value={input.clearpaySharePct}
+                  onChange={(event) => update({ clearpaySharePct: Number(event.target.value) })}
+                  className="mt-1.5 w-full border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-2.5 text-[15px]"
+                />
+                <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--muted)]">
+                  Optional, defaults to 0%. Clearpay is merchant opt-in at 6.50% + 30p; only available on invoices of £1,000 or more. BNPL volume does not count toward your card-rate tier.
                 </p>
               </div>
 
@@ -271,15 +289,15 @@ export default function CostComparison() {
                       <td className="px-3 py-3">{money(result.competitor.annualCardFees)}</td>
                       <td className="pl-3 py-3">{money(result.ours.annualCardFees - result.bnpl.monthlyFees * 12)}</td>
                     </tr>
-                    {result.bnpl.monthlyFees > 0 && (
-                      <tr className="border-b border-[var(--rule-on-dark)]">
-                        <th scope="row" className="py-3 pr-3 font-medium">of which BNPL (Klarna)</th>
+                    {result.bnpl.providers.map((provider) => provider.monthlyFees > 0 && (
+                      <tr key={provider.provider} className="border-b border-[var(--rule-on-dark)]">
+                        <th scope="row" className="py-3 pr-3 font-medium">of which BNPL ({provider.provider === 'klarna' ? 'Klarna' : 'Clearpay'})</th>
                         <td className="px-3 py-3 text-[var(--paper-on-dark-muted)]">—</td>
-                        <td className="px-3 py-3">{money(result.bnpl.monthlyFees)}</td>
+                        <td className="px-3 py-3">{money(provider.monthlyFees)}</td>
                         <td className="px-3 py-3 text-[var(--paper-on-dark-muted)]">—</td>
-                        <td className="pl-3 py-3">{money(result.bnpl.monthlyFees * 12)}</td>
+                        <td className="pl-3 py-3">{money(provider.monthlyFees * 12)}</td>
                       </tr>
-                    )}
+                    ))}
                     <tr className="font-display font-bold text-[var(--accent)]">
                       <th scope="row" className="py-3 pr-3">Total</th>
                       <td className="px-3 py-3" data-testid="competitor-monthly-total">{money(result.competitor.monthlyTotal)}</td>
