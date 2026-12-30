@@ -21,7 +21,7 @@ We do not ask for special category data. Do not put it into the service (Terms c
 
 ### 3. AI features and zero training
 
-AI drafting uses API services from Kimi (Moonshot AI) and OpenAI. Direct contact identifiers are redacted from job notes before outbound drafting, and customer photos are excluded from Moonshot's first-party vision API. Optional photo analysis is available only through OVHcloud AI Endpoints (France, Gravelines) using Qwen vision models, and only when a separate UK/EEA endpoint is configured and OVHcloud is listed in this notice and the sub-processor register; it remains inactive until Art. 28 DPA verification and explicit configuration.
+AI drafting uses API services from Kimi (Moonshot AI) and OpenAI. Direct contact identifiers are redacted from job notes before outbound drafting, and customer photos are excluded from Moonshot's first-party vision API. Optional photo analysis is available only through OVHcloud AI Endpoints (EU datacentres; not France-guaranteed and no region choice) using Qwen vision models, and only when a separate UK/EEA endpoint is configured and OVHcloud is listed in this notice and the sub-processor register; it remains inactive until Art. 28 DPA verification and explicit configuration.
 
 Prompts, redacted job notes, eligible site photos and outputs are processed solely to generate your draft and are not used to train, fine-tune or improve shared, foundation or third-party AI models. Provider-specific retention and processing locations are listed in Schedule 1, Annex B and my sub-processor register.
 

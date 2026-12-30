@@ -1,6 +1,6 @@
 # My Trade Portal legal pack — published 29 December 2026
 
-Owner-approved legal copy from #528 and #521–524. Updated 29 December 2026 to add OVHcloud AI Endpoints as the optional UK/EEA photo-AI sub-processor under #461/#528 (AI-PRIVACY-023). Photo-AI remains inactive until DPA verification and explicit production configuration.
+Owner-approved legal copy from #528 and #521–524. Updated 29 December 2026 to add OVHcloud AI Endpoints as the optional UK/EEA photo-AI sub-processor under #461/#528 (AI-PRIVACY-023). Updated 30 December 2026 to correct the OVHcloud location to EU datacentres (not France-guaranteed and no region choice). Photo-AI remains inactive until DPA verification and explicit production configuration.
 
 ## Terms & Conditions
 
@@ -81,7 +81,7 @@ My Trade Portal Limited (“we”, “us”) and the business subscribing to the
 
 ### 7. AI features — data use and outputs
 
-**7.1 AI backends.** AI features are powered by third-party AI models provided through API services, currently Kimi (Moonshot AI) and OpenAI. Optional photo analysis, when activated, is processed by OVHcloud AI Endpoints (France, Gravelines) using Qwen vision models. Which backend handles a request may depend on the feature. All AI providers are sub-processors under Schedule 1; changes follow the notice process there.
+**7.1 AI backends.** AI features are powered by third-party AI models provided through API services, currently Kimi (Moonshot AI) and OpenAI. Optional photo analysis, when activated, is processed by OVHcloud AI Endpoints (EU datacentres; not France-guaranteed and no region choice) using Qwen vision models. Which backend handles a request may depend on the feature. All AI providers are sub-processors under Schedule 1; changes follow the notice process there.
 
 **7.2 Zero model training.** Your prompts, job notes, site photos, homeowner records and AI outputs are processed solely to deliver the service to you. They are never used to train, fine-tune or improve shared, foundation or third-party AI models — by us or, under our API arrangements, by our AI providers.
 
@@ -235,7 +235,7 @@ The live register at [mytradeportal.co.uk/subprocessors](https://www.mytradeport
 |---|---|---|
 | Moonshot AI PTE. LTD. (Kimi) | AI drafting using prompts, job notes, photos and outputs; written zero-training terms apply | Written enterprise terms govern processing location, retention and UK transfer safeguards. Singapore is the default API location. Contact compliance@mytradeportal.co.uk for the agreement safeguards. |
 | OpenAI OpCo, LLC | AI drafting using prompts, job notes, photos and outputs; no API training or data-sharing opt-in | US by default; eligible data-residency settings may apply. Abuse-monitoring logs up to 30 days unless zero retention applies. EU SCCs with UK Addendum. |
-| OVHcloud AI Endpoints | Optional photo-AI inference using Qwen vision models; activated only after Art. 28 DPA verification and separate UK/EEA endpoint configuration; real-time processing only, zero data retention under the DPA | France (Gravelines, EU/EEA); UK adequacy regulations apply to EEA processing |
+| OVHcloud AI Endpoints | Optional photo-AI inference using Qwen vision models; activated only after Art. 28 DPA verification and separate UK/EEA endpoint configuration; real-time processing only, zero data retention under the DPA | EU datacentres (OVHcloud does not guarantee France and does not offer region choice); UK adequacy regulations apply to EEA processing |
 | Resend — Plus Five Five, Inc. | Transactional email content, recipient address and delivery records | Customer data stored in the US; selected sending region controls send origin only. Email/log data up to 30 days on current standard plans. EU SCCs/UK Addendum or applicable UK-US Data Privacy Framework extension. |
 | The SMS Works Ltd (company 10663067) | SMS recipient number, message content and delivery records | UK AWS processing. Delivery reports 90 days; archived records up to 7 years where applicable. AI Optimisation is disabled. No UK international transfer for UK processing. |
 | Railway Corporation | Application hosting, databases, object storage, logs and backups | Selected service region plus US West for operational logs. Retention follows the service plan; backup expiry can be up to 90 days. EU SCCs with UK Addendum. |
@@ -278,7 +278,7 @@ We do not ask for special category data. Do not put it into the service (Terms c
 
 ### 3. AI features and zero training
 
-AI drafting uses API services from Kimi (Moonshot AI) and OpenAI. Direct contact identifiers are redacted from job notes before outbound drafting, and customer photos are excluded from Moonshot's first-party vision API. Optional photo analysis is available only through OVHcloud AI Endpoints (France, Gravelines) using Qwen vision models, and only when a separate UK/EEA endpoint is configured and OVHcloud is listed in this notice and the sub-processor register; it remains inactive until Art. 28 DPA verification and explicit configuration.
+AI drafting uses API services from Kimi (Moonshot AI) and OpenAI. Direct contact identifiers are redacted from job notes before outbound drafting, and customer photos are excluded from Moonshot's first-party vision API. Optional photo analysis is available only through OVHcloud AI Endpoints (EU datacentres; not France-guaranteed and no region choice) using Qwen vision models, and only when a separate UK/EEA endpoint is configured and OVHcloud is listed in this notice and the sub-processor register; it remains inactive until Art. 28 DPA verification and explicit configuration.
 
 Prompts, redacted job notes, eligible site photos and outputs are processed solely to generate your draft and are not used to train, fine-tune or improve shared, foundation or third-party AI models. Provider-specific retention and processing locations are listed in Schedule 1, Annex B and my sub-processor register.
 

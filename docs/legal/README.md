@@ -10,7 +10,7 @@ The owner approved legal publication and web deployment on 28 December 2026 and 
 - Final web prices, no VAT charged, seven-day payment grace, 30-day annual renewal reminders and paid-period cancellation.
 - Fourteen-day standard trials extending to 30 days in total after three sent AI-drafted quotes.
 - The approved provider matrix and operational retention defaults from #528.
-- OVHcloud AI Endpoints (France, Gravelines) as the optional UK/EEA photo-AI sub-processor, inactive until DPA verification and explicit production configuration.
+- OVHcloud AI Endpoints (EU datacentres; not France-guaranteed and no region choice) as the optional UK/EEA photo-AI sub-processor, inactive until DPA verification and explicit production configuration.
 - England/Wales, Scotland and Northern Ireland regulatory coverage.
 
 `06_Legal_Pack_Draft_2026-12-27.md` and files `01`–`05` remain review history. `03_Consumer_Portal_Terms.md` remains a separate unpublished draft and `/consumer-terms` is not public.

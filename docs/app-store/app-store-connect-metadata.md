@@ -91,6 +91,6 @@ electrician,quotes,invoices,jobs,CRM,schedule,estimates,AI,contractor,UK
 
 Location is not requested in the current build. Photo library access is used, not camera.
 
-Optional photo-AI analysis of job photos is performed by **OVHcloud AI Endpoints (France, Gravelines)** using Qwen vision models. OVHcloud was confirmed as the launch photo-AI provider under #528 / AI-PRIVACY-023 (2026-12-29); first-party Moonshot vision remains blocked. Photo-AI is active only after Art. 28 DPA verification and explicit UK/EEA endpoint configuration in Railway. Photo inputs are processed in real time, not retained, and not used for model training.
+Optional photo-AI analysis of job photos is performed by **OVHcloud AI Endpoints (EU datacentres; not France-guaranteed and no region choice)** using Qwen vision models. OVHcloud was confirmed as the launch photo-AI provider under #528 / AI-PRIVACY-023 (2026-12-29); first-party Moonshot vision remains blocked. Photo-AI is active only after Art. 28 DPA verification and explicit UK/EEA endpoint configuration in Railway. Photo inputs are processed in real time, not retained, and not used for model training.
 
 [OWNER: reconcile with the final release IPA, merged Info.plist, SDK privacy report and App Store Connect privacy questionnaire]
