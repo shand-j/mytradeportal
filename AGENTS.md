@@ -58,6 +58,11 @@ as the source of truth for the *current* layout.
   unexecuted test, or code inspection is not a live-verification pass.
 - Do not add operational-alert work to launch tickets. Existing product
   notifications and webhook retry correctness are not operational-alert scope.
+- **Standing review rule (CTO, 2026-12-30):** demo seeds must not mask missing
+  functional/integration capability. Every UI journey PR must evidence real
+  staging API integration with a real account; demo seeds must be clearly
+  separated and marked as demo-only. Do not recommend merge until that evidence
+  is present.
 
 ## Project overview
 
