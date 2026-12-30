@@ -1155,10 +1155,10 @@ def _refresh_ai_feedback(quote: Quote) -> None:
 
 
 def _fallback_line_items(description: str) -> list[dict[str, Any]]:
-    """Beta demo fallback: plausible guide-priced line items for common jobs.
+    """Demo fallback: plausible guide-priced line items for common jobs.
 
-    Used only when the LLM returns an empty quote so the Beta demo flows never
-    hard-fail for the categories exercised in the app.
+    Used only when the LLM returns an empty quote so onboarding and demo flows
+    never hard-fail for the categories exercised in the app.
     """
     lower = description.lower()
     if "ev charger" in lower or "ev-charger" in lower or "electric vehicle" in lower:
@@ -1573,7 +1573,7 @@ async def _generate_rag_quote(
     )
     build_quote_from_validation(quote, validated, retrieval_status=retrieval_status)
     if not quote.line_items:
-        # Beta safety net: if the LLM returns no line items, seed the quote with
+        # Safety net: if the LLM returns no line items, seed the quote with
         # sensible defaults for the demo categories so the electrician can still
         # review, edit and send.
         for line in _fallback_line_items(data.description):

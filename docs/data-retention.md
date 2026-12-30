@@ -25,11 +25,11 @@ One transaction performs, in order:
 1. **Provider detachment (best-effort).** When Paddle billing is enabled, the
    Paddle SaaS subscription is cancelled with `effective_from=immediately`
    (`app/paddle_client.py::cancel_subscription`) and the local subscription
-   row is marked `canceled`. While the beta `paddle_billing` flag is disabled,
+   row is marked `canceled`. While the operational `paddle_billing` flag is disabled,
    no Paddle call is made; local access revocation still completes, and any
    legacy live provider subscription requires separately recorded provider
    cleanup. In-app account deletion attempts immediate Paddle cancellation for
-   every active Paddle subscription regardless of that beta flag. For an App
+   every active Paddle subscription regardless of that flag. For an App
    Store entitlement it keeps the provider status unchanged, records local access
    revocation separately, and returns a clear instruction that cancellation/revocation
    must be completed by the client through StoreKit or iOS Settings; the server never
@@ -79,7 +79,7 @@ One transaction performs, in order:
 | Quotes and quote line items (accepted) | 6 years, as supporting evidence for the retained invoices | HMRC |
 | Quotes (draft/declined/expired) | 24 months, then deletable | Legitimate interest (pipeline analysis) |
 | Audit logs | 6 years | SOC2 / dispute evidence |
-| Product analytics events (`analytics.*` in `events`) | Kept with the tenant event history until hard deletion; there is no separate time-based purge | Legitimate interest: beta product improvement, reliability and security. Client payloads are allow-listed and exclude free-text customer content, credentials, access tokens and raw error messages; pseudonymous actor/entity IDs and normalised routes remain |
+| Product analytics events (`analytics.*` in `events`) | Kept with the tenant event history until hard deletion; there is no separate time-based purge | Legitimate interest: product improvement, reliability and security. Client payloads are allow-listed and exclude free-text customer content, credentials, access tokens and raw error messages; pseudonymous actor/entity IDs and normalised routes remain |
 | Anonymised operational rows (jobs, appointments, contacts stub rows) | Until hard deletion with the tenant's financial rows | Referential integrity of retained records |
 | Staff/customer accounts, credentials, tokens | Anonymised/revoked **immediately** at offboarding | GDPR data minimisation |
 | Paddle/Stripe references on retained invoices | Kept (transaction ids are financial records) | HMRC / chargeback evidence |
@@ -99,8 +99,8 @@ used for anything other than disaster recovery. Deleted/anonymised personal
 data is therefore unrecoverable from platform backups after the rotation
 window.
 
-Backup existence is not recovery evidence. Before beta, perform the isolated
-restore drill required by [beta-readiness.md](beta-readiness.md), targeting
+Backup existence is not recovery evidence. Before launch, perform the isolated
+restore drill required by [restore-drill.md](restore-drill.md), targeting
 RPO ≤24 hours and RTO ≤60 minutes. Cover PostgreSQL, RustFS object storage,
 and Qdrant recovery/rebuild; verify `/ready`, RLS/tenant isolation,
 representative financial journeys, and media. Restore only into an isolated,

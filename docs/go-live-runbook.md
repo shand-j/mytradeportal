@@ -90,7 +90,7 @@ forecasting. No UI path leads to any of these.
 | `APP_STORE_URL` / `VITE_APP_STORE_URL` | `https://apps.apple.com/gb/app/id6809771299` | api, landing |
 | `VITE_API_BASE_URL` | `https://<api-domain>` (build arg) | web |
 | `EXPO_PUBLIC_API_BASE_URL` | `https://<api-domain>` (EAS build) | mobile |
-| `PLATFORM_STAFF_EMAILS` | comma-separated founder/ops emails allowed to read cross-tenant AI and beta analytics; empty denies everyone | api |
+| `PLATFORM_STAFF_EMAILS` | comma-separated founder/ops emails allowed to read cross-tenant AI and product analytics; empty denies everyone | api |
 | `POSTHOG_API_KEY` / `POSTHOG_HOST` | optional server-side mirror; product analytics work without a client SDK or key | api |
 | `VITE_APP_VERSION` | optional release/version string attached to browser events | web, landing |
 
@@ -218,10 +218,10 @@ service. Server journey events and batched client events are stored as
 Set `PLATFORM_STAFF_EMAILS` before trying to read the cross-tenant summaries.
 With an authenticated platform-staff session, use:
 
-- `GET /staff/ops/beta-analytics?days=30` for activation funnel conversion,
+- `GET /staff/ops/product-analytics?days=30` for activation funnel conversion,
   active users/organisations/sessions, daily activity, top screens/actions,
   grouped errors, client performance and per-organisation activation.
-- `GET /staff/ops/beta-events?days=7&limit=200` for newest-first raw drill-down;
+- `GET /staff/ops/product-events?days=7&limit=200` for newest-first raw drill-down;
   optionally filter `tenant_id` and `event_type` (for example
   `event_type=screen_view` or `event_type=error`).
 - `GET /staff/ops/ai-costs` for the existing AI unit-economics leaderboard.
@@ -253,7 +253,7 @@ doc's caveat).
 | Item | Impact | Effort |
 |---|---|---|
 | Amendment 4 EICR drafting is P0 under #49 | Qualified template review and physical-device evidence required | Release gate |
-| Voice features deferred (post-beta) | none — no UI leads to them | scoped separately |
+| Voice features deferred (post-launch) | none — no UI leads to them | scoped separately |
 | OCERP/BoQ parked (501) | none — UI removed | product decision |
 | `web/app` mock layer (`src/lib/mock`, `dataStore`) is dead code | bundle weight only | 1–2 h |
 | Mobile e2e suite covers the regression journeys (G-series) against a live backend but native-only UX (date wheels, push, deep links) stays manual — see `docs/beta-test-plan.md` §3 | less regression safety on device-only paths | ongoing |

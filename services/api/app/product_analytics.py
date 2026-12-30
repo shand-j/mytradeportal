@@ -1,4 +1,4 @@
-"""Beta-scale aggregation of product analytics events for platform staff."""
+"""Cross-tenant product analytics aggregation for platform staff."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def _percentile(values: list[float], percentile: int) -> float | None:
     return ordered[min(rank, len(ordered)) - 1]
 
 
-def summarise_beta_events(
+def summarise_product_events(
     events: Sequence[Event],
     tenants: dict[UUID, Tenant],
     *,
@@ -248,4 +248,4 @@ def summarise_beta_events(
     }
 
 
-__all__ = ["FUNNEL_EVENTS", "summarise_beta_events"]
+__all__ = ["FUNNEL_EVENTS", "summarise_product_events"]

@@ -66,4 +66,4 @@ go out as `My Trade Portal <no-reply@…>` with no Reply-To
 
 Only needed if a customer manually writes to `quotes@` instead of replying.
 Resend Inbound (webhook) can receive and forward it to the tenant's email.
-Skipped for beta — Reply-To covers the real journey.
+Deferred for launch — Reply-To covers the real journey.

@@ -264,11 +264,11 @@ async def test_ai_costs_empty_allowlist_rejects_everyone(
     assert response.json()["detail"] == "Insufficient permissions"
 
 
-async def test_beta_analytics_aggregates_cross_tenant_product_usage(
+async def test_product_analytics_aggregates_cross_tenant_product_usage(
     client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     staff = await _platform_staff_client(client, db, monkeypatch)
-    tenant = Tenant(slug="beta-sparks", name="Beta Sparks", settings={"beta_comped": True})
+    tenant = Tenant(slug="product-sparks", name="Product Sparks", settings={"beta_comped": True})
     db.add(tenant)
     await db.flush()
     user_id = uuid4()
@@ -316,7 +316,7 @@ async def test_beta_analytics_aggregates_cross_tenant_product_usage(
         session_id=str(session_id),
     )
 
-    response = await staff.get("/staff/ops/beta-analytics?days=30")
+    response = await staff.get("/staff/ops/product-analytics?days=30")
     assert response.status_code == 200
     payload = response.json()
     # The platform-staff fixture's own login is a real analytics event too.
@@ -329,20 +329,20 @@ async def test_beta_analytics_aggregates_cross_tenant_product_usage(
     assert payload["actions"][0]["action"] == "quote_create_submit"
     assert payload["performance"][0]["p95_ms"] == 125.0
     assert payload["errors"][0]["error_code"] == "500"
-    assert payload["organisations"][0]["slug"] == "beta-sparks"
+    assert payload["organisations"][0]["slug"] == "product-sparks"
     assert payload["organisations"][0]["funnel"]["tenant_signup"] is True
 
-    drilldown = await staff.get("/staff/ops/beta-events?event_type=action")
+    drilldown = await staff.get("/staff/ops/product-events?event_type=action")
     assert drilldown.status_code == 200
     assert drilldown.json()["count"] == 1
     assert drilldown.json()["events"][0]["payload"]["name"] == "quote_create_submit"
 
 
-async def test_beta_analytics_requires_platform_staff(
+async def test_product_analytics_requires_platform_staff(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(app_config, "PLATFORM_STAFF_EMAILS", PLATFORM_STAFF_EMAIL)
 
-    response = await client.get("/staff/ops/beta-analytics")
+    response = await client.get("/staff/ops/product-analytics")
 
     assert response.status_code == 401

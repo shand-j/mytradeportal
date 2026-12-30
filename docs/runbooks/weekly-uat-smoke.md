@@ -1,6 +1,6 @@
 # Weekly UAT smoke on staging
 
-This runbook maps the 9-item Beta UAT smoke list from
+This runbook maps the 9-item launch UAT smoke list from
 [Dev-Test-Strategy.md §5](../../docs/mytradeportal-research/Dev-Test-Strategy.md)
 to the automation that exercises it on staging.
 

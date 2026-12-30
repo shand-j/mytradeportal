@@ -7,7 +7,7 @@
 | # | Step | Expected | Observed | Result |
 |---|------|----------|----------|--------|
 | 1 | Entry screen (no session) | Role selection: tradesperson vs customer | "Get started" screen with "I'm an Electrician" / "I'm a Customer" cards — [01-entry-role-select.png](01-entry-role-select.png) | PASS |
-| 2 | Tap "I'm an Electrician" | Electrician entry with Log in / Register | "Log in" + "Register my business — Free during beta" — [02-electrician-choice.png](02-electrician-choice.png) | PASS |
+| 2 | Tap "I'm an Electrician" | Electrician entry with Log in / Register | "Log in" + "Register my business" — [02-electrician-choice.png](02-electrician-choice.png) | PASS |
 | 3 | Tap "Log in" | Login form | "Electrician login" — email + password fields, "Sign in", "Forgot password?", invite and help links — [03-login-form.png](03-login-form.png) | PASS |
 | 4 | Submit wrong password | Error shown, no session | Inline amber "Invalid email or password." under the password field — [04-invalid-password-error.png](04-invalid-password-error.png) | PASS |
 | 5 | Submit correct credentials | Routed to trade dashboard | Dashboard loads as "Shand 1 Electrical / Hi John Shand" with live figures (Outstanding quotes £1299, revenue cards); a local "Quote ready for review" notification banner arrived on login — [05-dashboard-after-login.png](05-dashboard-after-login.png) | PASS |

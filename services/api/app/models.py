@@ -800,7 +800,7 @@ class Subscription(Base, TimestampMixin):
     __tablename__ = "subscriptions"
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
-    # One live subscription per tenant for beta.
+    # One live subscription per tenant.
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
         ForeignKey("tenants.id", ondelete="CASCADE"),

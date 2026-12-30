@@ -22,10 +22,10 @@ from fastapi import APIRouter, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.beta_analytics import summarise_beta_events
 from app.dependencies import DbDep, PlatformStaffDep
 from app.limiter import limiter
 from app.models import AiRollupOrgDay, Event, Tenant
+from app.product_analytics import summarise_product_events
 from app.rls import bypass_rls_for_transaction
 from app.scheduler import _percentile
 
@@ -159,9 +159,9 @@ async def ai_cost_leaderboard(
     }
 
 
-@router.get("/beta-analytics")
+@router.get("/product-analytics")
 @limiter.limit("30/minute")
-async def beta_product_analytics(
+async def product_analytics(
     request: Request,
     staff: PlatformStaffDep,
     db: DbDep,
@@ -182,12 +182,12 @@ async def beta_product_analytics(
         .all()
     )
     tenants = {tenant.id: tenant for tenant in (await db.execute(select(Tenant))).scalars().all()}
-    return summarise_beta_events(events, tenants, days=days, since=since, generated_at=now)
+    return summarise_product_events(events, tenants, days=days, since=since, generated_at=now)
 
 
-@router.get("/beta-events")
+@router.get("/product-events")
 @limiter.limit("30/minute")
-async def beta_event_drilldown(
+async def product_event_drilldown(
     request: Request,
     staff: PlatformStaffDep,
     db: DbDep,

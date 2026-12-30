@@ -54,7 +54,7 @@ electrician. Every finding below was reproduced against the running system.
   but the spinner experience needs to set expectations. Watch Kimi latency in
   the morning; consider a faster model tier for the triage chat if it drifts.
 - Re-generating from an already-converted lead creates an additional quote
-  (linkage moves to the newest). Acceptable for beta; consider a "quote
+  (linkage moves to the newest). Acceptable for launch; consider a "quote
   exists — refine instead" prompt later.
 - XSS payloads in customer text are stored verbatim; rendering is safe today
   (React/RN escape by default, PDF is plain text) but any future HTML surface

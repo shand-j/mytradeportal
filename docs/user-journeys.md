@@ -231,6 +231,20 @@ QE evidence matrix (`/tmp/mtp-qe/matrix.md`, RC6 cycle) where noted.
   `POST /businesses/{slug}/quote-requests/uploads` (public photo upload).
 - **Evidence:** simulator + web.
 
+### E19. Certificates (EICR)
+- **Entry:** `app/(trade)/certificates.tsx` → certificate list; `app/(trade)/certificate/new.tsx`
+  → `CertificateCreateScreen` → dictate inspection/test results, attach a job
+  photo, draft a BS 7671:2018+A4:2026 EICR. C1/C2 observations create a linked
+  draft remedial quote.
+- **Flow:** AI-assisted Amendment 4 drafting requires a completed job and a Pro
+  or Team subscription. The electrician reviews every field, attests before
+  issue, and issued records become immutable. Draft quotes remain unsent until
+  reviewed.
+- **API:** `GET/POST /certificates`, `GET /certificates/{id}/pdf`,
+  `POST /certificates/{id}/issue`.
+- **Evidence:** simulator; qualified template review and physical-device
+  acceptance pending (#49, #464).
+
 ---
 
 ## Customer (homeowner)
@@ -384,12 +398,10 @@ QE evidence matrix (`/tmp/mtp-qe/matrix.md`, RC6 cycle) where noted.
 
 Deliberately absent or stubbed — do not document as working journeys:
 
-- **Certificates (EICR)** — certificate routes and UI actions are excluded
-  from beta. There is **no certificates router/model in the API**.
 - **Deposits** — no code anywhere (no model, endpoint, or UI).
-- **Offline mode** — connected mode only by design. Offline saving and
-  background synchronization are not beta features; the app does not claim
-  that work is persisted or synced locally.
+- **Offline mode** — recent jobs and job details are cached per tenant/user;
+  job edits queue locally and replay on reconnection. The app does not claim
+  that all work is persisted or synced locally.
 - **BoQ engine (ocerp)** — service deleted; the parked 501 client shim
   (`app/clients/ocerp.py`) and `POST /quotes/generate-boq`,
   `GET/PATCH /quotes/{id}/boq` remain intentionally parked.
