@@ -180,23 +180,39 @@ jobs:
         run: |
           mkdir -p build-artifact
           cd build-artifact
-          eas build:download \
+          # EAS CLI downloads to a cached path and prints the path.
+          # There is no --output flag, so parse the line and stage it here.
+          download_out=$(eas build:download \
             --build-id "${{ steps.eas_build.outputs.build_id }}" \
-            --non-interactive
+            --non-interactive 2>&1)
+          echo "$download_out"
+          downloaded_path=$(echo "$download_out" \
+            | grep -m1 'Build downloaded to ' \
+            | sed 's/^Build downloaded to //' \
+            | sed 's/[[:space:]]*$//')
+          if [ -z "$downloaded_path" ]; then
+            echo "Could not determine downloaded build path from EAS CLI output"
+            exit 1
+          fi
+          if [ ! -e "$downloaded_path" ]; then
+            echo "Downloaded path does not exist: $downloaded_path"
+            exit 1
+          fi
           ls -la
           # EAS may deliver a .app bundle or an archive containing one.
-          app_path=$(find . -maxdepth 2 -name "*.app" -type d | head -1)
-          if [ -z "$app_path" ]; then
-            for archive in *.tar.gz *.zip; do
-              [ -f "$archive" ] || continue
-              case "$archive" in
-                *.tar.gz) tar -xzf "$archive" ;;
-                *.zip) unzip -q "$archive" ;;
-              esac
-            done
+          if [ -d "$downloaded_path" ]; then
+            cp -R "$downloaded_path" ./MyTradePortal.app
+            app_path="./MyTradePortal.app"
+          else
+            cp "$downloaded_path" .
+            archive=$(basename "$downloaded_path")
+            case "$archive" in
+              *.tar.gz) tar -xzf "$archive" ;;
+              *.zip) unzip -q "$archive" ;;
+            esac
             app_path=$(find . -maxdepth 2 -name "*.app" -type d | head -1)
           fi
-          if [ -z "$app_path" ]; then
+          if [ -z "$app_path" ] || [ ! -e "$app_path" ]; then
             echo "Could not locate a .app bundle after download"
             exit 1
           fi

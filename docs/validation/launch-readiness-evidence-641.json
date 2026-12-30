@@ -3,7 +3,7 @@
   "issue": "641",
   "title": "Launch readiness test report: staging build + EAS simulator + automation + exploratory",
   "base_ref": "main",
-  "base_sha": "97cadeb5b9ad30bbaa1ef209622800d997881874",
+  "base_sha": "da83d1cabe195ef3d479c2d035487d6bc8f317cb",
   "date": "2026-12-30",
   "approach": "Q2 deterministic QE/evidence approach adapted to My Trade Portal: stable journey IDs, machine-readable evidence manifest, per-run artifacts, explicit blockers, no demo seeds, synthetic staging accounts only.",
   "environment": {
@@ -52,6 +52,16 @@
       "e2e_status": "BLOCKED",
       "blocker": "EAS iOS simulator build failed on commit 97cadeb (#650) with build ID 687ef814-e06a-4191-adff-605bc24bd6e5. The GitHub Actions log only prints 'Build failed'; the Expo dashboard page for this failed simulator build returns 404, and EAS CLI was invoked with --json which suppresses streamed logs. The minimal share-extension fix in the working tree was not on main when this run executed.",
       "url": "https://github.com/shand-j/mytradeportal/actions/runs/52840608729"
+    },
+    {
+      "id": "52848649442",
+      "trigger": "workflow_dispatch",
+      "flow_filter": "",
+      "api_base_input": "https://api-staging-402432f9.up.railway.app",
+      "conclusion": "failure",
+      "e2e_status": "BLOCKED",
+      "blocker": "EAS iOS simulator build succeeded (build ea0f0318-654c-4be9-a423-87dd1a1b995d), confirming the #651 Share Extension fix. The subsequent eas build:download step failed because EAS CLI downloaded the .app to a temp cache path (/var/folders/.../eas-cli-nodejs/eas-build-run-cache/...ea0f0318....app) instead of the working directory; the working tree now parses the 'Build downloaded to' line.",
+      "url": "https://github.com/shand-j/mytradeportal/actions/runs/52848649442"
     }
   ],
   "journeys": [
@@ -96,12 +106,18 @@
           "note": "Reverted the extra Xcode build-settings added in #650; local prebuild now generates a clean extension target."
         },
         {
+          "type": "workflow_run",
+          "run_id": "52848649442",
+          "url": "https://github.com/shand-j/mytradeportal/actions/runs/52848649442",
+          "note": "EAS iOS simulator build succeeded on post-#651 main with build ID ea0f0318-654c-4be9-a423-87dd1a1b995d; --verbose-logs streamed the build output. Download step failed because eas build:download wrote the .app to a temp cache path."
+        },
+        {
           "type": "workflow_fix",
           "path": ".github/workflows/mobile-maestro-smoke.yml",
-          "note": "Added --verbose-logs to eas build so future failures stream the exact EAS error into the GitHub log."
+          "note": "Added --verbose-logs to eas build so failures stream the exact EAS error. Updated the download step to parse the 'Build downloaded to' line and stage the .app from EAS CLI's temp cache path."
         }
       ],
-      "blocker": "A green EAS simulator build is required to unblock the harness. The minimal share-extension fix and verbose logging are in the working tree but have not yet been executed on EAS because workflow_dispatch runs from main use the already-merged #650 code. Merge the PR (or run from the branch) and re-run agent-eas-simulator-qa.yml with MAESTRO_API_BASE set."
+      "blocker": "EAS build is now green, but install/Maestro are blocked by the download-path defect. The working-tree workflow fix must land and be re-run before flows can execute."
     },
     {
       "id": "MTP-641-02",
@@ -139,9 +155,15 @@
           "type": "local_prebuild",
           "path": "mobile/ios/MyTradePortalShareExtension/MyTradePortalShareExtension-Info.plist",
           "note": "npx expo prebuild --platform ios --clean produced an extension target with CFBundlePackageType = XPC! and no extra build settings."
+        },
+        {
+          "type": "workflow_run",
+          "run_id": "52848649442",
+          "url": "https://github.com/shand-j/mytradeportal/actions/runs/52848649442",
+          "note": "EAS iOS simulator build succeeded on post-#651 main with build ID ea0f0318-654c-4be9-a423-87dd1a1b995d, confirming the Share Extension target compiles and archives. Install blocked by the download-path defect."
         }
       ],
-      "blocker": "A green EAS simulator build/install is required to verify the share extension. The working-tree fix is prebuild-verified but not yet EAS-verified."
+      "blocker": "A green EAS simulator install is required to verify the share extension. The build now succeeds; the working-tree download-path fix must land and be re-run."
     },
     {
       "id": "MTP-641-05",
@@ -159,7 +181,7 @@
     }
   ],
   "remaining_gates": [
-    "Merge the working-tree share-extension fix and --verbose-logs workflow change so the next EAS run exercises the corrected code and streams the exact error if it still fails.",
+    "Merge the working-tree share-extension fix and download-path workflow fix so the next EAS run can install the app and execute Maestro flows.",
     "Configure MAESTRO_API_BASE repository variable (or pass api_base input) and re-run agent-eas-simulator-qa.yml.",
     "Run the full Maestro suite (01-08 plus new 12) against a seeded staging tenant.",
     "Capture JUnit report, Maestro videos, and screenshots from the Actions artifacts.",
