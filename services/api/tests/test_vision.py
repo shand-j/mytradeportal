@@ -9,7 +9,7 @@ import pytest
 from app import config as generation_config
 from app.rag.generation import _build_user_prompt, generate_quote_from_prompt
 from app.rag.ovhcloud import PhotoBatchNotAllowedError, is_ovhcloud_endpoint
-from app.rag.vision import ImageRef, build_data_url, caption_images
+from app.rag.vision import ImageRef, build_data_url, caption_images, observe_images
 from app.schemas import QuoteRead
 
 
@@ -288,3 +288,107 @@ async def test_caption_images_sends_one_call_per_image(_ovh_vision_route: None) 
             if block.get("type") == "image_url"
         ]
         assert len(image_blocks) == 1
+
+
+@pytest.mark.asyncio
+async def test_observe_images_returns_structured_observations() -> None:
+    structured = (
+        '{"summary": "Old consumer unit with rewireable fuses", '
+        '"equipment": "consumer unit", "condition": "aged", '
+        '"safety_notes": "no RCD", "confidence": "high"}'
+    )
+    with patch(
+        "app.rag.vision.acompletion", new=AsyncMock(return_value=_mock_vision_response(structured))
+    ):
+        generation_config.settings.openai_api_key = "sk-test"
+        observations = await observe_images([ImageRef(url="data:image/jpeg;base64,AAAA")])
+
+    assert len(observations) == 1
+    assert observations[0].summary == "Old consumer unit with rewireable fuses"
+    assert observations[0].equipment == "consumer unit"
+    assert observations[0].confidence == "high"
+
+
+@pytest.mark.asyncio
+async def test_caption_images_formats_structured_observations() -> None:
+    structured = (
+        '{"summary": "Old consumer unit", "equipment": "consumer unit", '
+        '"condition": "aged", "safety_notes": "none", "confidence": "medium"}'
+    )
+    with patch(
+        "app.rag.vision.acompletion", new=AsyncMock(return_value=_mock_vision_response(structured))
+    ):
+        generation_config.settings.openai_api_key = "sk-test"
+        texts = await caption_images([ImageRef(url="data:image/jpeg;base64,AAAA")])
+
+    assert len(texts) == 1
+    assert "Old consumer unit" in texts[0]
+    assert "Equipment: consumer unit" in texts[0]
+
+
+def test_redact_observations_strips_identifiers() -> None:
+    from app.rag.vision import PhotoObservation, redact_observations
+
+    observations = [
+        PhotoObservation(
+            summary="The customer john@example.com lives at 12 High Street",
+            equipment="meter",
+            condition="good",
+        )
+    ]
+    redacted = redact_observations(observations, ["john@example.com", "12 High Street"])
+    assert "[redacted]" in redacted[0].summary
+    assert "john@example.com" not in redacted[0].summary
+    assert "12 High Street" not in redacted[0].summary
+    assert redacted[0].equipment == "meter"
+
+
+@pytest.mark.asyncio
+async def test_diagnose_faults_parses_structured_json() -> None:
+    from app.rag.vision import DiagnosticDraft, diagnose_faults
+
+    payload = (
+        '{"summary": "Photo shows a blown fuse carrier", '
+        '"suggestions": ["Check fuse rating", "Inspect for overload"], '
+        '"safety_notes": "Isolate before opening", "confidence": "medium"}'
+    )
+    with patch(
+        "app.rag.vision.acompletion", new=AsyncMock(return_value=_mock_vision_response(payload))
+    ):
+        generation_config.settings.openai_api_key = "sk-test"
+        draft = await diagnose_faults([ImageRef(url="data:image/jpeg;base64,AAAA")])
+
+    assert isinstance(draft, DiagnosticDraft)
+    assert "blown fuse carrier" in draft.summary
+    assert len(draft.suggestions) == 2
+    assert draft.confidence == "medium"
+
+
+@pytest.mark.asyncio
+async def test_transcribe_test_results_parses_structured_json() -> None:
+    from app.rag.vision import TestResultTranscript, transcribe_test_results
+
+    payload = (
+        '{"summary": "RCD test sheet", '
+        '"readings": [{"label": "RCD trip time", "value": "18", "unit": "ms"}], '
+        '"safety_notes": "none", "confidence": "high"}'
+    )
+    with patch(
+        "app.rag.vision.acompletion", new=AsyncMock(return_value=_mock_vision_response(payload))
+    ):
+        generation_config.settings.openai_api_key = "sk-test"
+        transcript = await transcribe_test_results([ImageRef(url="data:image/jpeg;base64,AAAA")])
+
+    assert isinstance(transcript, TestResultTranscript)
+    assert transcript.readings == [{"label": "RCD trip time", "value": "18", "unit": "ms"}]
+    assert transcript.confidence == "high"
+
+
+@pytest.mark.asyncio
+async def test_diagnose_faults_fail_open_when_unconfigured() -> None:
+    from app.rag.vision import diagnose_faults
+
+    generation_config.settings.openai_api_key = ""
+    generation_config.settings.llm_api_key = ""
+    draft = await diagnose_faults([ImageRef(url="data:image/jpeg;base64,AAAA")])
+    assert draft.summary == "Vision route unavailable"

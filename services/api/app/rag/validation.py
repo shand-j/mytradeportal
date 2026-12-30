@@ -171,6 +171,7 @@ _CONFIDENCE_WEIGHTS = {
     "catalogue_grounding": 0.15,
     "estimated_hours": 0.10,
     "intake_completeness": 0.05,
+    "photo_evidence": 0.0,
 }
 
 # Request-coverage fraction that earns full marks. Verbose briefs mention
@@ -195,6 +196,7 @@ def _mechanical_confidence(
     completeness: float | None,
     clamped_count: int,
     min_charge_applied: bool,
+    photo_evidence: bool,
 ) -> tuple[float, list[dict[str, Any]]]:
     """Score a validated draft with a rubric of deterministic checks.
 
@@ -202,9 +204,10 @@ def _mechanical_confidence(
     specified, prices inside plausible ranges without clamping, the request's
     own words covered by the line descriptions, materials grounded to real
     catalogue prices, a duration estimate that agrees with the time-billed
-    lines, and how complete the customer's intake was. Returns the 0-1
-    confidence plus a per-check breakdown (stored on the quote so the score
-    is explainable, not a black box).
+    lines, how complete the customer's intake was, and whether usable photo
+    evidence was available. Returns the 0-1 confidence plus a per-check
+    breakdown (stored on the quote so the score is explainable, not a black
+    box).
     """
     total = len(lines)
     checks: list[dict[str, Any]] = []
@@ -304,7 +307,14 @@ def _mechanical_confidence(
     else:
         _record("intake_completeness", 0.5, "intake completeness unknown")
 
-    score = sum(check["score"] * check["weight"] for check in checks)
+    if photo_evidence:
+        _record("photo_evidence", 1.0, "usable photo observations available")
+        # A small bonus so the confidence score reflects that the draft is
+        # grounded in observed site facts; capped at 1.0.
+        score = min(1.0, sum(check["score"] * check["weight"] for check in checks) + 0.05)
+    else:
+        _record("photo_evidence", 0.0, "no usable photo observations")
+        score = sum(check["score"] * check["weight"] for check in checks)
     if min_charge_applied:
         score -= _MIN_CHARGE_PENALTY
     return round(max(0.0, min(1.0, score)), 2), checks
@@ -317,6 +327,7 @@ def validate_generated_quote(
     completeness: float | None = None,
     retrieval_quality: dict[str, Any] | None = None,
     job_description: str | None = None,
+    image_observations: list[Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble editable guide-priced line items from the LLM output.
 
@@ -330,9 +341,9 @@ def validate_generated_quote(
     Confidence is mechanical: a weighted rubric of deterministic checks over
     the validated draft (see :func:`_mechanical_confidence`) — line validity,
     request coverage, price plausibility, catalogue grounding, duration
-    estimate consistency, and intake completeness. The per-check breakdown is
-    returned as ``confidence_checks`` so the score is explainable. No line
-    items: 0.0.
+    estimate consistency, intake completeness, and whether usable photo
+    evidence was available. The per-check breakdown is returned as
+    ``confidence_checks`` so the score is explainable. No line items: 0.0.
 
     When ``retrieval_quality`` is supplied (from
     :func:`app.rag.retrieval.compute_retrieval_quality`) and its ``passes_gates``
@@ -508,6 +519,7 @@ def validate_generated_quote(
             completeness=completeness,
             clamped_count=clamped_count,
             min_charge_applied=min_charge_applied,
+            photo_evidence=bool(image_observations),
         )
 
     confidence_capped = False
