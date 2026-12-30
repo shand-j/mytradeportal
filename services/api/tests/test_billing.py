@@ -1,5 +1,8 @@
 """Tests for the tenant-subscription billing endpoints."""
 
+import hashlib
+import hmac
+import json
 from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -7,7 +10,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from app.models import Subscription, Tenant, User
+from app.models import Subscription, SubscriptionEntitlement, Tenant, User
 from fastapi import HTTPException
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -90,6 +93,34 @@ async def test_checkout_returns_paddle_url(
     # page prefills the email and keeps it non-editable.
     assert kwargs["customer_id"] == "ctm_test_1"
     assert paddle_customer.call_args.args[0] == "admin@test.local"
+
+
+async def test_checkout_uses_new_per_interval_price_env_var(
+    admin_client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    paddle_customer: AsyncMock,
+) -> None:
+    """The six Paddle price IDs are env-driven, not hard-coded.
+
+    POST /billing/checkout reads ``PADDLE_PRICE_ID_{TIER}_{MONTH,YEAR}`` from
+    the process environment and passes the resolved price id to Paddle. This
+    test exercises the annual Team variant; the catalog in ``app.plans``
+    documents the full set of six env var names.
+    """
+    monkeypatch.setenv("PADDLE_PRICE_ID_TEAM_YEAR", "pri_team_year_env")
+
+    fake = AsyncMock(
+        return_value={"transaction_id": "txn_1", "checkout_url": "https://pay.paddle.com/x"}
+    )
+    with patch("app.routers.billing.create_subscription_transaction", new=fake):
+        response = await admin_client.post(
+            "/billing/checkout", json={"plan_key": "team", "interval": "year"}
+        )
+
+    assert response.status_code == 200, response.text
+    _, kwargs = fake.call_args
+    assert kwargs["price_id"] == "pri_team_year_env"
+    assert kwargs["plan_key"] == "team"
 
 
 async def test_checkout_rejects_unknown_plan(admin_client: AsyncClient) -> None:
@@ -470,6 +501,120 @@ async def test_get_subscription_returns_state_when_present(
     assert body["plan_key"] == "pro"
     assert body["status"] == "trialing"
     assert body["paddle_subscription_id"] == "sub_test_1"
+
+
+async def test_checkout_and_activated_webhook_grant_entitlement_and_confirmation(
+    admin_client: AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    paddle_customer: AsyncMock,
+) -> None:
+    """Sandbox money-path proof: checkout creates an incomplete row; a forged
+    Paddle ``subscription.activated`` webhook (the shape the sandbox sends after
+    a successful checkout) hydrates the subscription, creates the entitlement,
+    and triggers the confirmation email once.
+
+    No Paddle console access or live keys are needed: the Paddle API call is
+    mocked, and the webhook is signed locally with a test secret.
+    """
+    monkeypatch.setenv("PADDLE_PRICE_ID_PRO_MONTH", "pri_sandbox_pro_m")
+    monkeypatch.setattr("app.paddle_client.settings.paddle_webhook_secret", "whsec_sandbox_proof")
+
+    fake = AsyncMock(
+        return_value={
+            "transaction_id": "txn_sandbox_1",
+            "checkout_url": "https://sandbox-checkout.paddle.com/x",
+        }
+    )
+    with patch("app.routers.billing.create_subscription_transaction", new=fake):
+        response = await admin_client.post("/billing/checkout", json={"plan_key": "pro"})
+
+    assert response.status_code == 200, response.text
+    checkout = response.json()
+    assert checkout["transaction_id"] == "txn_sandbox_1"
+
+    tenant_id = admin_client.headers["X-Tenant-ID"]
+    sub_before = await db.scalar(select(Subscription).where(Subscription.tenant_id == tenant_id))
+    assert sub_before is not None
+    assert sub_before.status == "incomplete"
+    assert sub_before.paddle_transaction_id == "txn_sandbox_1"
+
+    send_email = AsyncMock(return_value=True)
+    monkeypatch.setattr("app.subscription_notifications.send_event_email", send_email)
+
+    # The webhook handler normally opens a fresh DB session from the module
+    # engine. In this transaction-isolated test the checkout row lives in the
+    # test session, so route the webhook into the same session so it can find
+    # and hydrate the pre-created subscription.
+    class _SameSession:
+        def __init__(self, session: AsyncSession) -> None:
+            self._session = session
+
+        async def __aenter__(self) -> AsyncSession:
+            return self._session
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr("app.routers.webhooks.AsyncSession", lambda _engine: _SameSession(db))
+
+    payload = {
+        "event_id": "evt_sandbox_activated_1",
+        "event_type": "subscription.activated",
+        "occurred_at": "2026-12-30T10:00:00.000000Z",
+        "data": {
+            "id": "sub_sandbox_1",
+            "status": "active",
+            "customer_id": "ctm_sandbox_1",
+            "custom_data": {"tenant_id": tenant_id, "plan_key": "pro"},
+            "items": [
+                {
+                    "price": {"id": "pri_sandbox_pro_m", "product_id": "pro_sandbox_pro"},
+                    "product": {"id": "pro_sandbox_pro"},
+                }
+            ],
+            "current_billing_period": {
+                "starts_at": "2026-12-30T10:00:00.000000Z",
+                "ends_at": "2027-01-30T10:00:00.000000Z",
+            },
+        },
+    }
+    body = json.dumps(payload).encode()
+    signature = hmac.new(b"whsec_sandbox_proof", b"1234567890:" + body, hashlib.sha256).hexdigest()
+
+    response = await admin_client.post(
+        "/webhooks/paddle",
+        content=body,
+        headers={
+            "Paddle-Signature": f"ts=1234567890;h1={signature}",
+            "Content-Type": "application/json",
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "ok"
+
+    sub_after = await db.scalar(select(Subscription).where(Subscription.tenant_id == tenant_id))
+    assert sub_after is not None
+    assert sub_after.status == "active"
+    assert sub_after.plan_key == "pro"
+    assert sub_after.paddle_subscription_id == "sub_sandbox_1"
+    assert sub_after.paddle_price_id == "pri_sandbox_pro_m"
+    assert sub_after.paddle_customer_id == "ctm_sandbox_1"
+
+    entitlement = await db.scalar(
+        select(SubscriptionEntitlement).where(SubscriptionEntitlement.tenant_id == tenant_id)
+    )
+    assert entitlement is not None
+    assert entitlement.channel == "paddle"
+    assert entitlement.status == "active"
+    assert entitlement.plan_key == "pro"
+    assert entitlement.subscription_id == "sub_sandbox_1"
+
+    assert send_email.await_count == 1
+    assert send_email.await_args is not None
+    email = send_email.await_args.kwargs
+    assert email["template"] == "subscription_confirmed"
+    assert email["to_email"] == "admin@test.local"
 
 
 async def test_subscription_confirmation_has_app_store_link_and_dedupes(

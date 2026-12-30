@@ -82,7 +82,7 @@ forecasting. No UI path leads to any of these.
 | `PUBLIC_DOCS_BASE_URL` / `PASSWORD_RESET_BASE_URL` | `https://www.mytradeportal.co.uk` — public token pages, Stripe bounce page, emailed reset/invite links | api |
 | `CALENDAR_FEED_BASE_URL` | `https://api.mytradeportal.co.uk`; verify Apple Calendar subscription on device (#36/#181) | api |
 | `paddle_billing` Railway Signal | Operational Paddle checkout switch. Enable only after #459 catalogue and sandbox acceptance; trial/subscription enforcement remains active in either state | api |
-| Paddle keys / webhook secret / `PADDLE_PRICE_ID_*` | Production values for the reviewed £39/£59/£119 flat per-business catalogue; annual = 10x monthly | api |
+| Paddle keys / webhook secret / `PADDLE_PRICE_ID_*` | Production values for the reviewed £39/£59/£119 flat per-business catalogue; annual = 10x monthly. Sandbox setup steps are in `docs/runbooks/paddle-sandbox-setup.md` | api |
 | `XERO_CLIENT_ID` / `XERO_CLIENT_SECRET` / `XERO_WEBHOOK_KEY` | Xero developer app and webhook subscription; enter only in Railway | api |
 | `XERO_REDIRECT_URI` | `https://api.mytradeportal.co.uk/accounting/xero/callback` | api |
 | `ACCOUNTING_TOKEN_ENCRYPTION_KEY` | Independent production token-encryption key; required before connecting Xero | api |
