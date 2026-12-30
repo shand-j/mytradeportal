@@ -176,7 +176,7 @@ export const MTP_PLANS = [
   { key: 'team' as const, name: 'Team', seats: 15, monthlyGbp: 119, annualGbp: 1190 },
 ]
 
-export const CHECKED_AT = '2026-12-27'
+export const CHECKED_AT = '2026-12-30'
 export const JOBBER_USD_TO_GBP = 0.775
 
 export const PLATFORMS: CompetitorPlatform[] = [
@@ -491,13 +491,13 @@ const YES_TRIAL = '14-day free trial'
 const FEATURE_ROWS: Array<{ label: string; ours: FeatureSupport; values: Record<PlatformId, FeatureSupport>; note?: string }> = [
   { label: 'Flat business price', ours: 'yes', values: { tradify: 'no', powered_now: 'no', fergus: 'no', servicem8: 'yes', jobber: 'no', none: 'unknown' }, note: 'ServiceM8 paid plans include unlimited users; its free plan is single-user.' },
   { label: 'AI quoting', ours: 'yes', values: { tradify: 'unknown', powered_now: 'partial', fergus: 'unknown', servicem8: 'yes', jobber: 'unknown', none: 'no' } },
-  { label: 'Branded customer portal', ours: 'yes', values: { tradify: 'yes', powered_now: 'yes', fergus: 'unknown', servicem8: 'partial', jobber: 'yes', none: 'no' } },
+  { label: 'Branded customer portal', ours: 'yes', values: { tradify: 'yes', powered_now: 'yes', fergus: 'unknown', servicem8: 'partial', jobber: 'unknown', none: 'no' } },
   { label: 'Customer AI chat', ours: 'yes', values: { tradify: 'unknown', powered_now: 'unknown', fergus: 'unknown', servicem8: 'unknown', jobber: 'unknown', none: 'no' } },
-  { label: 'Certificates', ours: 'partial', values: { tradify: 'unknown', powered_now: 'yes', fergus: 'yes', servicem8: 'partial', jobber: 'unknown', none: 'no' }, note: 'My Trade Portal includes AI-assisted EICR drafts and C1/C2 remedial quotes on Pro and Team. A competent electrician must review and issue them. Other certificate types are not included.' },
+  { label: 'Certificates', ours: 'partial', values: { tradify: 'unknown', powered_now: 'yes', fergus: 'unknown', servicem8: 'partial', jobber: 'unknown', none: 'no' }, note: 'My Trade Portal includes AI-assisted EICR drafts and C1/C2 remedial quotes on Pro and Team. A competent electrician must review and issue them. Other certificate types are not included.' },
   { label: 'Deposits / partial payments', ours: 'no', values: { tradify: 'yes', powered_now: 'yes', fergus: 'unknown', servicem8: 'yes', jobber: 'unknown', none: 'no' } },
   { label: 'Offline mode', ours: 'partial', values: { tradify: 'unknown', powered_now: 'yes', fergus: 'unknown', servicem8: 'unknown', jobber: 'unknown', none: 'yes' }, note: 'My Trade Portal supports recent-job viewing and queued job edits. AI, payments and uploads require a connection.' },
   { label: 'Review requests', ours: 'yes', values: { tradify: 'unknown', powered_now: 'partial', fergus: 'unknown', servicem8: 'unknown', jobber: 'unknown', none: 'no' } },
-  { label: 'Accounting sync', ours: 'yes', values: { tradify: 'yes', powered_now: 'yes', fergus: 'yes', servicem8: 'yes', jobber: 'yes', none: 'no' } },
+  { label: 'Accounting sync', ours: 'yes', values: { tradify: 'yes', powered_now: 'yes', fergus: 'unknown', servicem8: 'yes', jobber: 'unknown', none: 'no' } },
 ]
 
 export function featureComparison(platformId: PlatformId): FeatureComparisonRow[] {
