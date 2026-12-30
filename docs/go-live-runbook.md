@@ -107,6 +107,26 @@ must fail with `llm_response_truncated` rather than producing a partial quote.
 `settings.validate_production()` fails the API boot fast if dev secrets or
 wildcard CORS survive — if the API won't boot, check its logs first.
 
+### Source of truth for Railway variables
+
+| Class | Where set | Examples | IaC behaviour |
+|---|---|---|---|
+| Infrastructure constants | `railway.ts` | `ENVIRONMENT`, `PORT`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `LLM_MODEL` routing, `ALLOWED_ORIGINS`, `CALENDAR_FEED_BASE_URL`, `PUBLIC_API_BASE_URL`, `PASSWORD_RESET_BASE_URL`, `XERO_REDIRECT_URI`, `ACCOUNTING_SYNC_ENABLED` | Hardcoded per environment; applied on deploy |
+| Secrets and API keys | Railway dashboard | `OPENAI_API_KEY`, `LLM_API_KEY`, `LLM_API_BASE`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `AUTH_SECRET_KEY`, `SETUP_TOKEN`, `RAILWAY_TOKEN`, `RESEND_API_KEY`, `SMSWORKS_API_TOKEN`, `METABASE_DB_PASSWORD`, `APP_ROLE_PASSWORD`, `SECRET_KEY` | Declared as `preserve()` in `railway.ts`; never overwritten or deleted by an apply |
+| Paddle checkout | Railway dashboard | `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`, all `PADDLE_PRICE_ID_*`, `PADDLE_PRODUCT_ID_AI_OVERAGE`, AI-overage price/toggle vars | Declared as `preserve()`; price IDs are environment-scoped and must match the Paddle catalogue |
+| Stripe Connect | Railway dashboard | `STRIPE_SECRET_KEY`, `STRIPE_CONNECT_CLIENT_ID`, `STRIPE_PUBLISHABLE_KEY`, all Stripe webhook signing secrets | Declared as `preserve()` |
+| Xero / QuickBooks | Railway dashboard | `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `XERO_WEBHOOK_KEY`, `ACCOUNTING_TOKEN_ENCRYPTION_KEY`, `QUICKBOOKS_CLIENT_ID`, `QUICKBOOKS_CLIENT_SECRET` | Declared as `preserve()`; redirect URIs are IaC-owned constants |
+| OVHcloud photo AI | Railway dashboard | `LLM_VISION_API_BASE`, `LLM_VISION_API_KEY`, `LLM_VISION_PROCESSING_REGION`, `LLM_VISION_MODEL` | Declared as `preserve()`; remains inactive until a UK/EEA endpoint and DPA verification are in place |
+| App Store Server Notifications | Railway dashboard | `APP_STORE_ROOT_CA_PEM`, `APP_STORE_NOTIFICATION_PUBLIC_KEY`, `APP_STORE_PRODUCT_PLAN_MAP` | Declared as `preserve()` |
+| Portal / AI tunables | Railway dashboard | `PORTAL_MAGIC_TTL_DAYS`, `INTAKE_TRIAGE_MODEL`, `INTAKE_TRIAGE_TIMEOUT_SECONDS`, `GUEST_THREAD_TTL_MINUTES` | Declared as `preserve()`; code defaults apply while unset |
+| Paddle environment | Derived by IaC | `PADDLE_SANDBOX` (api), `VITE_PADDLE_ENV` (landing) | Computed from `RAILWAY_ENVIRONMENT`: production = `false` / `production`, all other environments = `true` / `sandbox` |
+
+A `railway config apply` removes undeclared variables, so every UI-managed
+variable must be listed in `railway.ts` with `preserve()`. The staging config
+script (`scripts/ci/configure_staging.py`) applies only its explicit allow-list
+and never touches production secrets. `services/api/tests/test_staging_config.py`
+statically verifies these rules.
+
 ## 3. Deploy order (Railway)
 
 1. Infra services: `postgres`, `redis`, `qdrant`, `minio` (IaC in
