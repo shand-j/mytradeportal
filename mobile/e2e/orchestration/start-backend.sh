@@ -30,6 +30,10 @@ export SUPABASE_SERVICE_ROLE_KEY=""
 # the parameter entirely.
 export LLM_TEMPERATURE=""
 
+# Deterministic, quota-free AI responses for E2E assertions (certificates,
+# quotes, follow-ups). This mirrors the Maestro smoke requirement.
+export LLM_PROVIDER_MODE="staging_double"
+
 echo "Starting mobile backend stack..."
 # The API health dependencies do not include object storage, and teardown stops
 # it, so start MinIO explicitly before the bucket check.

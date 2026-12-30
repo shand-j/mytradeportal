@@ -96,10 +96,22 @@ async function main() {
   }
 
   // Print shell-compatible exports for the GitHub Actions workflow to source.
+  const job = await api("/jobs", {
+    method: "POST",
+    auth,
+    body: {
+      contact_id: contact.id,
+      title: "Maestro EICR inspection",
+      scheduled_start: new Date().toISOString(),
+    },
+  });
+  await api(`/jobs/${job.id}/complete`, { method: "POST", auth });
+
   console.log(`MAESTRO_API_BASE=${API_BASE}`);
   console.log(`MAESTRO_TENANT_SLUG=${auth.tenantSlug}`);
   console.log(`MAESTRO_CONTACT_ID=${contact.id}`);
   console.log(`MAESTRO_CUSTOMER_NAME=${encodeURIComponent(contact.name)}`);
+  console.log(`MAESTRO_JOB_ID=${job.id}`);
 }
 
 main().catch((err) => {

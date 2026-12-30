@@ -1,0 +1,123 @@
+---
+# Maestro smoke flow: create an AI-drafted Amendment 4 EICR for a completed job,
+# review and issue it, then preview the A4 PDF.
+# Preconditions: 01-login.yaml has run earlier in the same suite and the app
+# retains the trade auth session; MAESTRO_JOB_ID is seeded by
+# mobile/maestro/scripts/seed.mjs before the suite runs. The target tenant must
+# be Pro or Team so the certificates feature is enabled.
+appId: com.mytradeportal.mobile
+name: Create certificate
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+
+- openLink: "mtp://job/${MAESTRO_JOB_ID}"
+
+- assertVisible: "Inspection report"
+
+- tapOn:
+    id: "job-create-certificate"
+
+- assertVisible: "Dictate or enter inspection results"
+
+- tapOn:
+    id: "certificate-transcript"
+- inputText: "Circuit 1 has no RCD protection, code C2. Circuit 2 has exposed live parts, code C1."
+
+- scrollUntilVisible:
+    element:
+      id: "certificate-generate"
+    direction: DOWN
+
+- tapOn:
+    id: "certificate-generate"
+
+# Wait for the draft review screen to load.
+- assertVisible: "Draft: verify every field"
+
+- tapOn:
+    id: "certificate-inspection-date"
+- inputText: "29-12-2026"
+
+- tapOn:
+    id: "certificate-qualification"
+- inputText: "CPS-MAESTRO-001"
+
+- tapOn:
+    id: "certificate-extent"
+- inputText: "Whole installation, all final circuits"
+
+- tapOn:
+    id: "certificate-limitations"
+- inputText: "No access above fixed loft insulation"
+
+- tapOn:
+    id: "certificate-supply"
+- inputText: "TN-C-S, 100A supply"
+
+- scrollUntilVisible:
+    element:
+      id: "certificate-add-circuit"
+    direction: DOWN
+
+- tapOn:
+    id: "certificate-add-circuit"
+
+- tapOn:
+    id: "certificate-circuit-0-reference"
+- inputText: "Circuit 1"
+
+- tapOn:
+    id: "certificate-circuit-0-description"
+- inputText: "Kitchen sockets"
+
+- tapOn:
+    id: "certificate-circuit-0-device"
+- inputText: "RCBO"
+
+- tapOn:
+    id: "certificate-circuit-0-rating"
+- inputText: "32"
+
+- tapOn:
+    id: "certificate-circuit-0-zs"
+- inputText: "0.45"
+
+- tapOn:
+    id: "certificate-circuit-0-ir"
+- inputText: "500"
+
+- tapOn:
+    id: "certificate-circuit-0-rcd"
+- inputText: "22"
+
+- scrollUntilVisible:
+    element:
+      id: "certificate-assessment-unsatisfactory"
+    direction: DOWN
+
+- tapOn:
+    id: "certificate-assessment-unsatisfactory"
+
+- scrollUntilVisible:
+    element:
+      id: "certificate-save-review"
+    direction: DOWN
+
+- tapOn:
+    id: "certificate-save-review"
+
+- assertVisible: "Verification confirmed"
+
+- tapOn:
+    id: "certificate-attestation"
+
+- tapOn:
+    id: "certificate-issue"
+
+- assertVisible: "Issued EICR"
+
+- tapOn:
+    id: "certificate-view-pdf"
+
+- assertVisible: "EICR A4 PDF"

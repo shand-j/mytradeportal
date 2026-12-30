@@ -44,7 +44,8 @@ export type IconName =
   | "chevron-down"
   | "chevron-up"
   | "thumbs-up"
-  | "thumbs-down";
+  | "thumbs-down"
+  | "share";
 
 const ICONS: Record<IconName, keyof typeof Ionicons.glyphMap> = {
   dashboard: "home",
@@ -91,6 +92,7 @@ const ICONS: Record<IconName, keyof typeof Ionicons.glyphMap> = {
   "chevron-up": "chevron-up",
   "thumbs-up": "thumbs-up",
   "thumbs-down": "thumbs-down",
+  share: "share-outline",
 };
 
 export function Icon({

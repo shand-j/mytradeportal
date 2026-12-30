@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, ScrollView, View } from "react-native";
+import { Linking, Modal, Platform, ScrollView, Share, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { WebView } from "react-native-webview";
@@ -23,6 +23,7 @@ import { ApiError } from "../../lib/apiClient";
 import { AiProcessingNotice } from "../../components/ui/AiProcessingNotice";
 import { Button } from "../../components/ui/Button";
 import { FormField } from "../../components/ui/FormField";
+import { IconButton } from "../../components/ui/IconButton";
 import { Header } from "../../components/ui/Header";
 import { Screen } from "../../components/ui/Screen";
 import { Text } from "../../components/ui/Text";
@@ -181,6 +182,23 @@ export function CertificateIntakeScreen() {
     setError(null);
     try {
       setPdfUri(await downloadCertificatePdf(certificate.id));
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sharePdf = async () => {
+    if (!certificate || !pdfUri) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (Platform.OS === "web") {
+        await Linking.openURL(pdfUri);
+      } else {
+        await Share.share({ url: pdfUri, title: "EICR A4 report" });
+      }
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -426,7 +444,18 @@ export function CertificateIntakeScreen() {
 
       <Modal visible={!!pdfUri} animationType="slide" onRequestClose={() => setPdfUri(null)}>
         <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
-          <Header title="EICR A4 PDF" onBack={() => setPdfUri(null)} />
+          <Header
+            title="EICR A4 PDF"
+            onBack={() => setPdfUri(null)}
+            rightAction={
+              <IconButton
+                testID="certificate-share-pdf"
+                icon="share"
+                accessibilityLabel="Share PDF"
+                onPress={() => void sharePdf()}
+              />
+            }
+          />
           {pdfUri && (
             <WebView
               source={{ uri: pdfUri }}
