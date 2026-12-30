@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     # The manual environment input must select the matching GitHub
     # environment. Scheduled runs have no input and remain production.
-    environment: ${{ inputs.environment == 'staging' && 'MyTradePortal / staging' || 'MyTradePortal / production' }}
+    environment: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging' && 'MyTradePortal / staging' || 'MyTradePortal / production' }}
     env:
       # Scheduled runs carry no inputs; they always target production.
       SECURITY_ENVIRONMENT: ${{ github.event.inputs.environment || 'production' }}
