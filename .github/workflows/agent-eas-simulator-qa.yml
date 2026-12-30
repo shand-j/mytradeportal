@@ -18,8 +18,9 @@ permissions:
 #     distribution build that points at the staging API. No TestFlight slot or
 #     store submission is consumed.
 #   * Requires EXPO_TOKEN, MAESTRO_API_BASE and a seeded staging API target.
-#     If any prerequisite is missing, the reusable smoke workflow skips the E2E
-#     steps and reports the missing config name (never values).
+#     Missing EXPO_TOKEN or MAESTRO_EAS_PROFILE skips the E2E steps and reports
+#     the missing config name (never values). Missing MAESTRO_API_BASE fails the
+#     run so an unconfigured target does not report green.
 #   * The `flow_filter` input lets agents run a single Maestro journey instead
 #     of the whole suite when validating one surface.
 #   * Build artefacts (screenshots, JUnit report, Maestro video logs) are kept

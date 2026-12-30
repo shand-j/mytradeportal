@@ -9,10 +9,14 @@ permissions:
 # agent EAS cloud-simulator QA workflow (`.github/workflows/agent-eas-simulator-qa.yml`).
 #
 # Cost guardrails:
-#   * The E2E steps are skipped unless EXPO_TOKEN, MAESTRO_API_BASE and
-#     MAESTRO_EAS_PROFILE (or caller-provided overrides) are configured.
+#   * The E2E steps are skipped unless EXPO_TOKEN and MAESTRO_EAS_PROFILE (or
+#     caller-provided overrides) are configured. MAESTRO_API_BASE must be set;
+#     an unset value fails the run instead of skipping green.
 #   * The reusable path defaults to the `staging-simulator` EAS profile so the
 #     build points at the staging API and never consumes TestFlight slots.
+#   * A local iOS prebuild + xcodeproj parse check runs before EAS to fail fast
+#     on native project generation errors (e.g. malformed
+#     LD_RUNPATH_SEARCH_PATHS) without spending EAS quota.
 #   * Artifact retention is capped at 14 days.
 on:  # yamllint disable-line rule:truthy
   pull_request:
@@ -136,12 +140,11 @@ jobs:
             exit 0
           fi
           if [ -z "$MAESTRO_API_BASE" ]; then
-            echo '::notice::MAESTRO_API_BASE is not configured;' \
-              'skipping Maestro E2E. Set a repository variable to a' \
-              'seeded staging API (or http://localhost:8002 for a local' \
-              'stack started outside this runner).'
-            echo "SKIP_E2E=true" >> "$GITHUB_ENV"
-            exit 0
+            echo '::error::MAESTRO_API_BASE is not configured. Set a' \
+              'repository variable to a seeded staging API (or' \
+              'http://localhost:8002 for a local stack started outside' \
+              'this runner).'
+            exit 1
           fi
           if [ -z "$MAESTRO_EAS_PROFILE" ]; then
             echo '::notice::MAESTRO_EAS_PROFILE is not configured;' \
@@ -152,6 +155,25 @@ jobs:
             exit 0
           fi
           echo "SKIP_E2E=false" >> "$GITHUB_ENV"
+
+      - name: Local iOS prebuild and project parse check
+        if: env.SKIP_E2E != 'true'
+        run: |
+          # Fail fast on native project generation errors (e.g. malformed
+          # LD_RUNPATH_SEARCH_PATHS) before spending EAS quota.
+          npx expo prebuild --platform ios --clean --no-install
+          cd ios
+          project=$(find . -maxdepth 1 -name "*.xcodeproj" -type d | head -1)
+          if [ -z "$project" ]; then
+            echo '::error::No .xcodeproj found after local prebuild'
+            exit 1
+          fi
+          echo "::notice::Parsing $project locally before EAS"
+          if ! ruby -e "require 'xcodeproj'" 2>/dev/null; then
+            gem install xcodeproj --no-document
+          fi
+          ruby -e "require 'xcodeproj'; Xcodeproj::Project.open('$project')"
+          echo '::notice::Local iOS project parsed successfully'
 
       - name: Set up EAS
         if: env.SKIP_E2E != 'true'

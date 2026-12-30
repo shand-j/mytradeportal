@@ -96,7 +96,7 @@ function withShareExtensionXcodeProject(config: any) {
         PRODUCT_NAME: EXTENSION_NAME,
         EXECUTABLE_NAME: EXTENSION_NAME,
         PRODUCT_MODULE_NAME: EXTENSION_NAME,
-        PRODUCT_BUNDLE_PACKAGE_TYPE: "XPC!",
+        PRODUCT_BUNDLE_PACKAGE_TYPE: '"XPC!"',
         MARKETING_VERSION: appVersion,
         CURRENT_PROJECT_VERSION: buildNumber,
         DEVELOPMENT_LANGUAGE: "en",
@@ -107,11 +107,13 @@ function withShareExtensionXcodeProject(config: any) {
         SWIFT_VERSION: "5.0",
         TARGETED_DEVICE_FAMILY: ["1", "2"],
         IPHONEOS_DEPLOYMENT_TARGET: "15.0",
-        LD_RUNPATH_SEARCH_PATHS: [
-          "$(inherited)",
-          "@executable_path/Frameworks",
-          "@executable_path/../../Frameworks",
-        ],
+        // Use a single quoted string rather than an array. The xcode writer
+        // serialises arrays with commas, but CocoaPods' Nanaimo parser in
+        // EAS builds has rejected the generated array as missing commas for
+        // this target. The string form is the default used by the xcode
+        // package for extension targets and is parsed correctly by Nanaimo.
+        LD_RUNPATH_SEARCH_PATHS:
+          '"$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"',
       };
     }
 

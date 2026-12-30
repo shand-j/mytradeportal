@@ -84,10 +84,12 @@ Items are enabled when the menu is opened from a job with the right context
 clearly labelled as unavailable.
 
 `.github/workflows/mobile-maestro-smoke.yml` runs the flows in CI: lint +
-unit tests, an EAS iOS simulator build, Maestro install, API data seed, then
-`maestro test maestro/flows`. It skips the E2E steps gracefully when
-`EXPO_TOKEN`, `MAESTRO_API_BASE` or `MAESTRO_EAS_PROFILE` are not configured.
-Set those repository variables/secrets to target a seeded staging environment.
+unit tests, a local iOS prebuild + project parse check, an EAS iOS simulator
+build, Maestro install, API data seed, then `maestro test maestro/flows`.
+It skips the E2E steps gracefully when `EXPO_TOKEN` or `MAESTRO_EAS_PROFILE`
+are not configured, but a missing `MAESTRO_API_BASE` fails the run so an
+unconfigured target never reports green. Set those repository
+variables/secrets to target a seeded staging environment.
 The target API should use `LLM_PROVIDER_MODE=staging_double` so quote and
 certificate generation is deterministic, quota-free and safe for PR gates.
 The `05-create-certificate.yaml` flow requires a Pro or Team-tier tenant
