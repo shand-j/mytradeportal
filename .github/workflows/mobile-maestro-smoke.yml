@@ -5,6 +5,15 @@ permissions:
   contents: read
   actions: write
 
+# PR gate for mobile paths + manual dispatch + reusable entry point for the
+# agent EAS cloud-simulator QA workflow (`.github/workflows/agent-eas-simulator-qa.yml`).
+#
+# Cost guardrails:
+#   * The E2E steps are skipped unless EXPO_TOKEN, MAESTRO_API_BASE and
+#     MAESTRO_EAS_PROFILE (or caller-provided overrides) are configured.
+#   * The reusable path defaults to the `staging-simulator` EAS profile so the
+#     build points at the staging API and never consumes TestFlight slots.
+#   * Artifact retention is capped at 14 days.
 on:  # yamllint disable-line rule:truthy
   pull_request:
     paths:
@@ -12,12 +21,50 @@ on:  # yamllint disable-line rule:truthy
       - 'packages/shared/ts/**'
       - 'services/api/**'
       - '.github/workflows/mobile-maestro-smoke.yml'
+      - '.github/workflows/agent-eas-simulator-qa.yml'
   workflow_dispatch:
     inputs:
+      reason:
+        description: 'Reason for this run (cost tracking)'
+        required: false
+        default: 'manual'
+        type: string
       eas_profile:
         description: 'EAS build profile for the simulator app'
         required: true
         default: 'development-simulator'
+        type: string
+      api_base:
+        description: 'Target API base URL (overrides MAESTRO_API_BASE variable)'
+        required: false
+        default: ''
+        type: string
+      flow_filter:
+        description: 'Optional Maestro flow file/path filter (e.g. 01-login.yaml)'
+        required: false
+        default: ''
+        type: string
+  workflow_call:
+    inputs:
+      reason:
+        description: 'Reason for this run (cost tracking)'
+        required: false
+        default: 'reusable'
+        type: string
+      eas_profile:
+        description: 'EAS build profile for the simulator app'
+        required: false
+        default: ''
+        type: string
+      api_base:
+        description: 'Target API base URL (overrides MAESTRO_API_BASE variable)'
+        required: false
+        default: ''
+        type: string
+      flow_filter:
+        description: 'Optional Maestro flow file/path filter (e.g. 01-login.yaml)'
+        required: false
+        default: ''
         type: string
 
 concurrency:
@@ -28,15 +75,17 @@ env:
   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
   # Target API must be a seeded staging environment running with
   # LLM_PROVIDER_MODE=staging_double for deterministic, quota-free flows.
-  MAESTRO_API_BASE: ${{ vars.MAESTRO_API_BASE }}
+  MAESTRO_API_BASE: ${{ inputs.api_base || vars.MAESTRO_API_BASE }}
   MAESTRO_EAS_PROFILE: >-
     ${{
-      github.event.inputs.eas_profile
+      inputs.eas_profile
       || vars.MAESTRO_EAS_PROFILE
       || ''
     }}
+  MAESTRO_FLOW_FILTER: ${{ inputs.flow_filter || '' }}
   MAESTRO_TRADE_EMAIL: ${{ secrets.MAESTRO_TRADE_EMAIL || 'owner@demo.trade' }}
   MAESTRO_TRADE_PASSWORD: ${{ secrets.MAESTRO_TRADE_PASSWORD || 'demo123' }}
+  RUN_REASON: ${{ inputs.reason || 'pr-smoke' }}
 
 jobs:
   smoke:
@@ -77,6 +126,10 @@ jobs:
       - name: Check E2E prerequisites
         id: ready
         run: |
+          echo '::notice::reason="${{ env.RUN_REASON }}"' \
+            'profile="${{ env.MAESTRO_EAS_PROFILE }}"' \
+            'api_base="${{ env.MAESTRO_API_BASE }}"' \
+            'flow_filter="${{ env.MAESTRO_FLOW_FILTER }}"'
           if [ -z "$EXPO_TOKEN" ]; then
             echo '::notice::EXPO_TOKEN is not configured; skipping Maestro E2E.'
             echo "SKIP_E2E=true" >> "$GITHUB_ENV"
@@ -113,6 +166,7 @@ jobs:
           npx eas-cli build \
             --platform ios \
             --profile "$MAESTRO_EAS_PROFILE" \
+            --message "maestro-smoke: ${{ env.RUN_REASON }} (run ${{ github.run_id }})" \
             --non-interactive \
             --wait
 
@@ -141,7 +195,11 @@ jobs:
         if: env.SKIP_E2E != 'true'
         run: |
           mkdir -p maestro-artefacts
-          maestro test maestro/flows \
+          flow_path="maestro/flows"
+          if [ -n "$MAESTRO_FLOW_FILTER" ]; then
+            flow_path="maestro/flows/$MAESTRO_FLOW_FILTER"
+          fi
+          maestro test "$flow_path" \
             --format junit \
             --output maestro-artefacts/maestro-test-report.xml
         env:

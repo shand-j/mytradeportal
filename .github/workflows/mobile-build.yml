@@ -8,8 +8,10 @@ permissions:
 #
 # What builds:
 #   * workflow_dispatch (manual) — choose preview/staging/production.
-#   * workflow_call — reusable hook for #635 (EAS cloud simulators)
-#     and any future caller that needs an EAS iOS build.
+#   * workflow_call — reusable hook for any future caller that needs an
+#     EAS iOS store build. EAS cloud-simulator QA lives in
+#     `.github/workflows/agent-eas-simulator-qa.yml` and reuses
+#     `mobile-maestro-smoke.yml` instead.
 #   * Tag pushes:
 #       - rc* and v* -> production profile + auto-submit to TestFlight.
 #       - staging-candidate* -> staging profile + auto-submit to TestFlight.
@@ -23,7 +25,7 @@ permissions:
 #
 # Concurrency cancels superseded non-manual runs so queued builds do not waste
 # EAS quota. pnpm/setup-node caching is already enabled for the local quality
-# gates; EAS server-side build caching is left for #635.
+# gates; EAS server-side build caching is left for future optimisation.
 on:  # yamllint disable-line rule:truthy
   workflow_dispatch:
     inputs:

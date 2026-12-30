@@ -982,6 +982,8 @@ pytest -m security -v --no-cov
 |---|---|---|
 | `ci.yml` | Active | Python (ruff/mypy/pytest) + mobile typecheck and unit-test gates, schema-sync job, Railway IaC deploy on push to main; hard rules in `docs/ci-hard-rules.md` |
 | `mobile-build.yml` | Active | Conservative EAS iOS builds (issue #633): manual dispatch, reusable `workflow_call`, `rc*`/`v*`/`staging-candidate*` tags, and a weekly `staging` batch schedule; ordinary `main` pushes do not build; `staging` profile points at `https://api-staging-402432f9.up.railway.app`; skips EAS steps when `EXPO_TOKEN` is absent |
+| `mobile-maestro-smoke.yml` | Active | PR smoke gate + manual dispatch + reusable `workflow_call`; EAS iOS simulator build + Maestro YAML flows on `macos-latest`; skips E2E steps when `EXPO_TOKEN`, `MAESTRO_API_BASE` or `MAESTRO_EAS_PROFILE` are absent |
+| `agent-eas-simulator-qa.yml` | Active | Agent-invokable EAS cloud-simulator QA (issue #635): `workflow_dispatch` only, uses `staging-simulator` profile, calls `mobile-maestro-smoke.yml`; `flow_filter` input for single-journey runs; concurrency cancels superseded runs |
 | `pr-verify.yml` | Active | Spins up a Railway PR preview env and smokes it (health, landing token pages, quote-request submit); `pnpm audit --audit-level=high` is a hard gate here |
 | `staging-e2e.yml` | Active | Staging E2E suites; the write suite signs Paddle webhook payloads locally with the sandbox secret — never calls the live Paddle API |
 | `security-audit.yml` | Weekly cron + manual | Runs the security suite against live backend |

@@ -1,0 +1,62 @@
+---
+name: Agent EAS cloud simulator QA
+
+permissions:
+  contents: read
+  actions: write
+
+# Agent-invokable EAS cloud-simulator QA for the My Trade Portal iOS app.
+#
+# Trigger rules:
+#   * workflow_dispatch only — agents (or humans) choose when to spend EAS quota.
+#   * No automatic triggers on push, pull_request or schedule.
+#
+# Cost/quota guardrails:
+#   * Concurrency group cancels superseded agent QA runs so only one simulator
+#     build is in flight at a time.
+#   * Uses the `staging-simulator` EAS profile: a simulator-only, internal
+#     distribution build that points at the staging API. No TestFlight slot or
+#     store submission is consumed.
+#   * Requires EXPO_TOKEN, MAESTRO_API_BASE and a seeded staging API target.
+#     If any prerequisite is missing, the reusable smoke workflow skips the E2E
+#     steps and reports the missing config name (never values).
+#   * The `flow_filter` input lets agents run a single Maestro journey instead
+#     of the whole suite when validating one surface.
+#   * Build artefacts (screenshots, JUnit report, Maestro video logs) are kept
+#     for 14 days.
+#
+# Security:
+#   * Target API must be a seeded staging environment with synthetic accounts.
+#   * No customer data, no demo seeds, no production API calls.
+on:  # yamllint disable-line rule:truthy
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Reason for this simulator QA run (cost tracking)'
+        required: false
+        default: 'agent-qa'
+        type: string
+      api_base:
+        description: 'Staging API base URL (optional; overrides MAESTRO_API_BASE)'
+        required: false
+        default: ''
+        type: string
+      flow_filter:
+        description: 'Optional Maestro flow filter (e.g. 06-share-in-quote.yaml)'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: agent-eas-simulator-qa
+  cancel-in-progress: true
+
+jobs:
+  simulator-qa:
+    uses: ./.github/workflows/mobile-maestro-smoke.yml
+    with:
+      reason: ${{ inputs.reason || 'agent-qa' }}
+      eas_profile: staging-simulator
+      api_base: ${{ inputs.api_base }}
+      flow_filter: ${{ inputs.flow_filter }}
+    secrets: inherit
