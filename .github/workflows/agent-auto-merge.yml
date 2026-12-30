@@ -1,0 +1,198 @@
+name: Agent auto-merge
+
+on:
+  pull_request:
+    types:
+      - labeled
+      - unlabeled
+      - opened
+      - synchronize
+      - ready_for_review
+      - edited
+  check_suite:
+    types: [completed]
+  check_run:
+    types: [completed]
+
+permissions:
+  contents: write
+  checks: read
+  pull-requests: write
+
+env:
+  GH_TOKEN: ${{ secrets.ACTIONS_PAT || github.token }}
+
+concurrency:
+  group: >-
+    agent-auto-merge-${{
+      github.event.pull_request.number
+      || github.event.check_suite.pull_requests[0].number
+      || github.event.check_run.pull_requests[0].number
+      || github.run_id
+    }}
+  cancel-in-progress: true
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve PR number
+        id: meta
+        run: |
+          set -euo pipefail
+          pr_number=""
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            pr_number="${{ github.event.pull_request.number }}"
+          elif [[ "${{ github.event_name }}" == "check_suite" ]]; then
+            pr_number="$(jq -r '.check_suite.pull_requests[0].number // empty' "$GITHUB_EVENT_PATH")"
+          elif [[ "${{ github.event_name }}" == "check_run" ]]; then
+            pr_number="$(jq -r '.check_run.pull_requests[0].number // empty' "$GITHUB_EVENT_PATH")"
+          fi
+          if [[ -z "$pr_number" ]]; then
+            echo "No PR number resolved; skipping."
+            exit 0
+          fi
+          echo "pr_number=$pr_number" >> "$GITHUB_OUTPUT"
+
+      - name: Check merge conditions
+        id: check
+        if: steps.meta.outputs.pr_number != ''
+        run: |
+          set -euo pipefail
+          pr_number="${{ steps.meta.outputs.pr_number }}"
+          owner_repo="$GITHUB_REPOSITORY"
+          owner="${owner_repo%%/*}"
+          repo="${owner_repo##*/}"
+
+          read -r -d '' query <<'GRAPHQL' || true
+          query($owner: String!, $repo: String!, $number: Int!) {
+            repository(owner: $owner, name: $repo) {
+              pullRequest(number: $number) {
+                isDraft
+                labels(first: 100) {
+                  nodes {
+                    name
+                  }
+                }
+                files(first: 100) {
+                  nodes {
+                    path
+                  }
+                }
+                commits(last: 1) {
+                  nodes {
+                    commit {
+                      statusCheckRollup {
+                        state
+                        contexts(first: 100) {
+                          nodes {
+                            __typename
+                            ... on CheckRun {
+                              name
+                              status
+                              conclusion
+                              isRequired
+                            }
+                            ... on StatusContext {
+                              context
+                              state
+                              isRequired
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          GRAPHQL
+
+          response="$(gh api graphql \
+            -F owner="$owner" \
+            -F repo="$repo" \
+            -F number="$pr_number" \
+            -f query="$query")"
+
+          pr_data="$(jq '.data.repository.pullRequest' <<< "$response")"
+
+          if [[ "$(jq -r '.isDraft' <<< "$pr_data")" == "true" ]]; then
+            echo "PR #$pr_number is draft; skipping."
+            exit 0
+          fi
+
+          labels="$(jq -r '.labels.nodes[].name' <<< "$pr_data" 2>/dev/null || true)"
+          if ! grep -qx 'techlead-approved' <<< "$labels"; then
+            echo "PR #$pr_number is missing the techlead-approved label; skipping."
+            exit 0
+          fi
+
+          high_risk_patterns=(
+            '^\.github/workflows/'
+            '^\.github/kimi/'
+            '^services/api/app/legal\.py$'
+            '^services/api/app/routers/payments\.py$'
+            '^services/api/app/payment_margin\.py$'
+            '^docs/payments-model\.md$'
+          )
+          mapfile -t pr_files < <(jq -r '.files.nodes[].path' <<< "$pr_data" 2>/dev/null || true)
+          high_risk=false
+          for file in "${pr_files[@]}"; do
+            for pattern in "${high_risk_patterns[@]}"; do
+              if [[ "$file" =~ $pattern ]]; then
+                high_risk=true
+                echo "High-risk file changed: $file"
+                break 2
+              fi
+            done
+          done
+
+          if [[ "$high_risk" == "true" ]]; then
+            if ! grep -qx 'cto-approved' <<< "$labels"; then
+              echo "PR #$pr_number changes high-risk paths and requires the" \
+                "cto-approved label; skipping."
+              exit 0
+            fi
+          fi
+
+          check_rollup="$(jq '.commits.nodes[0].commit.statusCheckRollup' <<< "$pr_data")"
+          if [[ "$check_rollup" == "null" ]]; then
+            echo "PR #$pr_number has no status check rollup; skipping."
+            exit 0
+          fi
+
+          required_contexts="$(jq '[.contexts.nodes[] | select(.isRequired == true)]' <<< "$check_rollup")"
+          required_count="$(jq 'length' <<< "$required_contexts")"
+          if [[ "$required_count" -eq 0 ]]; then
+            echo "PR #$pr_number has no required checks; skipping."
+            exit 0
+          fi
+
+          checkrun_pending='[
+            .[]
+            | select(.["__typename"] == "CheckRun")
+            | select(.status != "COMPLETED" or .conclusion != "SUCCESS")
+          ] | length > 0'
+          if jq -e "$checkrun_pending" <<< "$required_contexts" >/dev/null; then
+            echo "PR #$pr_number has required CheckRun jobs that are not green; skipping."
+            exit 0
+          fi
+
+          status_pending='[
+            .[]
+            | select(.["__typename"] == "StatusContext")
+            | select(.state != "SUCCESS")
+          ] | length > 0'
+          if jq -e "$status_pending" <<< "$required_contexts" >/dev/null; then
+            echo "PR #$pr_number has required StatusContext checks that are not green; skipping."
+            exit 0
+          fi
+
+          echo "merge=true" >> "$GITHUB_OUTPUT"
+
+      - name: Squash merge and delete branch
+        if: steps.check.outputs.merge == 'true'
+        run: |
+          set -euo pipefail
+          gh pr merge "${{ steps.meta.outputs.pr_number }}" --squash --delete-branch
