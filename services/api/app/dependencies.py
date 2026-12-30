@@ -410,11 +410,18 @@ def ai_action_key() -> Any:
 
 
 async def monthly_fair_use_threshold(tenant: Tenant, db: AsyncSession) -> int:
-    """Team firms legitimately use more capacity; review later than small firms."""
+    """Return the tenant's plan-specific soft review point.
+
+    The catalog (``app.plans.PLAN_CATALOG``) owns the defaults:
+    Sole Trader 500, Pro 750, Team 1,500. Operational env vars override the
+    catalog when set to a positive value.
+    """
     plan = await _tenant_plan(tenant, db)
     if plan.key == "team":
-        return app_config.AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM
-    return app_config.AI_FAIR_USE_MONTHLY_THRESHOLD
+        return app_config.AI_FAIR_USE_MONTHLY_THRESHOLD_TEAM or plan.ai_fair_use_monthly_threshold
+    if plan.key == "pro":
+        return app_config.AI_FAIR_USE_MONTHLY_THRESHOLD_PRO or plan.ai_fair_use_monthly_threshold
+    return app_config.AI_FAIR_USE_MONTHLY_THRESHOLD or plan.ai_fair_use_monthly_threshold
 
 
 async def _fire_fair_use_alert_once(
@@ -468,7 +475,9 @@ async def fair_use_guard(tenant: TenantDep, db: DbDep) -> None:
       ``Retry-After`` header (seconds until the hour rolls over). This is
       plain rate protection for the API caller — never surface it as a quota.
     - Monthly threshold: once the tenant's current-month AI action count
-      reaches ``AI_FAIR_USE_MONTHLY_THRESHOLD``, set
+      reaches the plan's soft review point (Sole Trader 500, Pro 750,
+      Team 1,500 by default; env overrides in
+      ``AI_FAIR_USE_MONTHLY_THRESHOLD*``), set
       ``tenant.settings["ai_cheap_route"] = True`` (generation reads it to
       pick cheaper models) and fire ONE staff alert per org per month.
 

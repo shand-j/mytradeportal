@@ -421,7 +421,6 @@ async def test_latency_p95_spike_anomaly(db: AsyncSession, monkeypatch: pytest.M
 async def test_fair_use_alert_fires_once_per_org_per_month(
     db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(scheduler, "AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
     monkeypatch.setattr("app.config.AI_FAIR_USE_MONTHLY_THRESHOLD", 3)
     sent = _capture_alerts(monkeypatch)
     tenant_id, other_tenant = uuid4(), uuid4()
@@ -466,7 +465,7 @@ async def test_fair_use_alert_fires_once_per_org_per_month(
 async def test_fair_use_below_threshold_no_alert(
     db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(scheduler, "AI_FAIR_USE_MONTHLY_THRESHOLD", 5)
+    monkeypatch.setattr("app.config.AI_FAIR_USE_MONTHLY_THRESHOLD", 5)
     sent = _capture_alerts(monkeypatch)
     db.add(_event(tenant_id=uuid4()))
     db.add(_event(tenant_id=uuid4()))

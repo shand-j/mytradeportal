@@ -44,8 +44,9 @@ export default function FairUse() {
                 Why is there a limit?
               </h2>
               <p className="mt-[var(--space-xs)]">
-                The monthly soft review point is 500 actions for Sole Trader and Pro,
-                and 1,500 for Team. These are not credits and there is no hard stop.
+                The monthly soft review point is 500 actions for Sole Trader, 750
+                for Pro and 1,500 for Team. These are not credits and there is no hard
+                stop.
                 Routine busy firms are welcome; the review helps us keep capacity and
                 service quality reliable. Automated copying or reselling access is a
                 separate acceptable-use issue, not the normal reason for a review.

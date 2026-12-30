@@ -110,7 +110,8 @@ test('blog states scheduling and job tracking are available', async ({ page }) =
 test('fair use defines actions and gives Team a higher soft review point', async ({ page }) => {
   await page.goto('/fair-use')
   await expect(page.getByText(/One quote draft, photo\/drawing check, or customer chat exchange counts as one action/i)).toBeVisible()
-  await expect(page.getByText(/500 actions for Sole Trader and Pro/i)).toBeVisible()
+  await expect(page.getByText(/500 actions for Sole Trader/i)).toBeVisible()
+  await expect(page.getByText(/750 for Pro/i)).toBeVisible()
   await expect(page.getByText(/1,500 for Team/i)).toBeVisible()
   await expect(page.getByText(/not credits.*no hard stop/i)).toBeVisible()
   await expect(page.locator('main')).not.toContainText(/only exists to stop abuse|switch you off/i)
