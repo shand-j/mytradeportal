@@ -49,14 +49,25 @@ psql via Railway proxy). No webhook UI exists, so query output is committed as t
 
 Dashboard access was not available, so verification is configuration + code:
 
-- Prod env vars set on both services: `NEW_RELIC_LICENSE_KEY` +
-  `NEW_RELIC_APP_NAME=mytradeportal-api` (api) / `=mytradeportal-admin` (admin).
-- Both Dockerfiles wrap the server process:
-  `newrelic-admin run-program uvicorn app.main:app …` (`services/api/Dockerfile:29`)
-  and `newrelic-admin run-program gunicorn admin_project.wsgi …`
-  (`services/admin/Dockerfile:23`).
+- Prod env vars set on all three backend services: `NEW_RELIC_LICENSE_KEY` +
+  `NEW_RELIC_APP_NAME=mytradeportal-api` (api) / `=mytradeportal-admin` (admin) /
+  `=mytradeportal-data-pipeline` (data-pipeline). `NEW_RELIC_CONFIG_FILE` in each
+  Dockerfile points the agent at the service's own `newrelic.ini`.
+- All three Dockerfiles wrap the server process with `newrelic-admin run-program`
+  (`services/api/Dockerfile`, `services/admin/Dockerfile`,
+  `services/data-pipeline/Dockerfile` / `railway.ts` `start` override).
 - `newrelic>=9.0.0` is a declared dependency (root `pyproject.toml` for the API,
-  `services/admin/requirements.txt` for the admin), so `newrelic-admin` is present
-  in both images and the agent initialises at process boot.
+  `services/admin/requirements.txt` for admin, `services/data-pipeline/pyproject.toml`
+  for data-pipeline), so `newrelic-admin` is present in all images and the agent
+  initialises at process boot.
+- Per-service `newrelic.ini` files configure defense-in-depth PII redaction
+  (`strip_exception_messages.enabled`, `transaction_tracer.record_sql = obfuscated`,
+  `attributes.exclude = request.parameters.*`). Structured logs from all three
+  services also pass through `mtp_shared.redaction.redact_sensitive_processor`,
+  scrubbing credentials, tokens, emails, phone numbers and card numbers.
+- Deployment markers are recorded automatically on API and data-pipeline startup,
+  and via the Django `record_newrelic_deployment` management command for admin,
+  when `NEW_RELIC_API_KEY` is configured. A CLI helper lives at
+  `scripts/record_newrelic_deployment.py`.
 - Boot-time agent registration lines are outside the `railway logs` tail window;
   APM data receipt itself is only confirmable from the New Relic UI (owner action).

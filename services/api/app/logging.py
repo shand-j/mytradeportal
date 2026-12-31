@@ -21,6 +21,7 @@ import logging
 import sys
 
 import structlog
+from mtp_shared.redaction import redact_sensitive_processor
 from structlog.typing import Processor
 
 # Processors shared by structlog loggers (run inline) and stdlib records
@@ -31,6 +32,14 @@ _SHARED_PROCESSORS: list[Processor] = [
     structlog.processors.add_log_level,
     structlog.processors.TimeStamper(fmt="iso"),
     structlog.stdlib.ExtraAdder(),
+]
+
+# Redaction runs after shared enrichment so sensitive keys/values are scrubbed
+# before JSON rendering, for both structlog and stdlib log records.
+_RENDER_PROCESSORS: list[Processor] = [
+    structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+    redact_sensitive_processor,
+    structlog.processors.JSONRenderer(),
 ]
 
 
@@ -54,10 +63,7 @@ def configure_logging(log_level: str = "INFO") -> None:
 
     formatter = structlog.stdlib.ProcessorFormatter(
         foreign_pre_chain=_SHARED_PROCESSORS,
-        processors=[
-            structlog.stdlib.ProcessorFormatter.remove_processors_meta,
-            structlog.processors.JSONRenderer(),
-        ],
+        processors=_RENDER_PROCESSORS,
     )
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)

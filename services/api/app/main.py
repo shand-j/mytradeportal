@@ -2,12 +2,14 @@
 
 import asyncio
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from mtp_shared.newrelic import record_deployment_marker
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -108,6 +110,9 @@ async def lifespan(app: FastAPI) -> "AsyncIterator[None]":
             "allowed_origins": settings.allowed_origins,
         },
     )
+    # Record a New Relic deployment marker when credentials are available.
+    # Synchronous, fail-open: failures are logged but never block startup.
+    record_deployment_marker(os.environ.get("NEW_RELIC_APP_NAME", "mytradeportal-api"))
     # In-process reminder scheduler (quote/invoice follow-up emails). Runs as
     # a background asyncio task; stopped cleanly on shutdown. The first sweep
     # happens one full tick after startup.
