@@ -61,10 +61,10 @@ export const articles: HelpArticle[] = [
           '**Compliance** — your competent-person scheme (NICEIC, NAPIT and so on), if you’re registered.',
           '**Services** — the work you take on, so quote requests are triaged properly.',
           '**Branding** — your colour and logo (you can skip and do it later).',
+          '**Plan** — review the available plans. Every new business starts with a 14-day free trial and no card is required.',
           '**Review** — check everything, then launch. Your business is created here.',
           '**Bank details** — sort code and account number. These print on every invoice so customers can pay by bank transfer.',
           '**Card payments** — “Will you take card payments?” Say yes to complete Stripe’s secure setup without leaving the app (takes a few minutes), or **Not now** and do it later from **Settings → Payments**.',
-          '**Plan** — review the available plans. Every new business starts with a 14-day free trial and no card is required.',
         ],
       },
       {

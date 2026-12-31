@@ -40,7 +40,9 @@ export function AccountStep({ data, onNext, emailTaken = false }: AccountStepPro
   const checkedEmail = useRef(emailTaken ? ((data?.email as string) ?? "").trim().toLowerCase() : "");
 
   const handleEmailChange = (value: string) => {
-    setEmail(value);
+    // Normalise casing as typed so signup matches login (no capitalised
+    // first letter confusion, #690).
+    setEmail(value.toLowerCase());
     if (value.trim().toLowerCase() !== checkedEmail.current) {
       setEmailStatus("idle");
     }
@@ -199,7 +201,16 @@ export function AccountStep({ data, onNext, emailTaken = false }: AccountStepPro
             className={`h-6 w-6 rounded-md border ${termsAccepted ? "border-primary bg-primary" : "border-slate-300 bg-white"}`}
           />
           <Text variant="body" style={{ flex: 1 }}>
-            I confirm I am subscribing on behalf of a business (sole trader, partnership, or company) and agree to the Terms & Conditions and Data Processing Agreement.
+            I confirm I am subscribing on behalf of a business (sole trader, partnership, or company) and agree to the{" "}
+            <Text
+              variant="body"
+              color="primary"
+              style={{ textDecorationLine: "underline" }}
+              onPress={() => void openInAppBrowser(config.termsUrl)}
+            >
+              Terms & Conditions
+            </Text>{" "}
+            and Data Processing Agreement.
           </Text>
         </Pressable>
         <View className="flex-row gap-3">

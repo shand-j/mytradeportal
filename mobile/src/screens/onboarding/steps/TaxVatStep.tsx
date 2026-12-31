@@ -84,6 +84,7 @@ export function TaxVatStep({ data, onNext }: TaxVatStepProps) {
           </View>
         )}
 
+        {vatRegistered && (
         <View className="rounded-2xl bg-slate-100 p-4">
           <Text variant="body" weight="semibold">
             Default VAT rate
@@ -95,6 +96,7 @@ export function TaxVatStep({ data, onNext }: TaxVatStepProps) {
             Some energy-saving materials may qualify for reduced VAT — you’ll confirm per quote.
           </Text>
         </View>
+        )}
 
         <Button
           title="Continue"

@@ -205,6 +205,9 @@ export function EntryScreen() {
                   Enter your electrician&apos;s code or business slug
                 </Text>
                 <CodeInput value={code} onChange={setCode} />
+                <Text variant="caption" color="secondary" align="center">
+                  Enter the full 6-digit code from your electrician.
+                </Text>
                 {isLoading ? (
                   <ActivityIndicator color={theme.colors.primary} />
                 ) : (
@@ -212,7 +215,7 @@ export function EntryScreen() {
                     testID="entry-find-business"
                     title="Find my electrician"
                     onPress={lookupBusiness}
-                    disabled={code.trim().length === 0}
+                    disabled={code.trim().length < 6}
                   />
                 )}
                 {error && (

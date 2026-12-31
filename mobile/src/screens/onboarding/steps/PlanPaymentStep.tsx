@@ -129,10 +129,13 @@ export function PlanPaymentStep({
   const plans = catalog.map(toDisplayPlan);
   const trialDays = catalog[0]?.trialDays ?? 14;
   const initialPlan = data?.planKey;
+  // Preselect the featured plan: it is rendered highlighted/MOST POPULAR on
+  // arrival, so Continue must be live without re-tapping the apparent choice
+  // (#690 P1 dead Continue).
   const [selectedPlan, setSelectedPlan] = useState<BillingPlanKey | null>(
     initialPlan === "sole_trader" || initialPlan === "pro" || initialPlan === "team"
       ? initialPlan
-      : null
+      : (catalog.find((plan) => plan.featured)?.key ?? "pro")
   );
 
   return (
