@@ -13,12 +13,12 @@ vi.mock("../../../hooks/useSteeringFlag", () => ({
 }));
 
 describe("PlanPaymentStep selection", () => {
-  it("requires a tier and returns the selected tier", async () => {
+  it("preselects the featured tier so Continue is live on arrival (#690)", async () => {
     const onNext = vi.fn();
     await renderWithProviders(<PlanPaymentStep onNext={onNext} />);
 
     fireEvent.click(screen.getByTestId("plan-continue"));
-    expect(onNext).not.toHaveBeenCalled();
+    expect(onNext).toHaveBeenCalledWith({ planKey: "pro" });
 
     fireEvent.click(screen.getByTestId("plan-pro"));
     fireEvent.click(screen.getByTestId("plan-continue"));
