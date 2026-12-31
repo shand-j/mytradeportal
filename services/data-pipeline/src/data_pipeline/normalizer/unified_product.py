@@ -106,6 +106,7 @@ class UnifiedProduct:
     scraped_at: str = ""
     updated_at: str = ""
     data_quality_score: float = 0.0  # 0-1, confidence in data accuracy
+    is_demo: bool = False  # demo/mock fallback record; ingestion rejects these
 
     def __post_init__(self):
         if not self.scraped_at:
@@ -341,6 +342,7 @@ class ProductNormalizer:
             specifications=p.specifications if p.specifications else {},
             scraped_at=p.scraped_at,
             data_quality_score=0.85,  # High quality from major retailer
+            is_demo=bool(getattr(p, "is_demo", False)),
         )
 
         self._update_stats(Supplier.SCREWFIX, category)
@@ -373,6 +375,7 @@ class ProductNormalizer:
             product_url=p.product_url,
             scraped_at=p.scraped_at,
             data_quality_score=0.85,
+            is_demo=bool(getattr(p, "is_demo", False)),
         )
 
         self._update_stats(Supplier.TOOLSTATION, category)

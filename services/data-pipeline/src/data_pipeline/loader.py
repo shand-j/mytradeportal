@@ -24,6 +24,11 @@ from data_pipeline.normalizer.unified_product import (
     ProductNormalizer,
     UnifiedProduct,
 )
+from data_pipeline.provenance import (
+    assert_cost_item_candidate_provenance,
+    assert_not_production,
+    assert_product_provenance,
+)
 from data_pipeline.qdrant import ensure_collection, get_qdrant_client
 from data_pipeline.scrapers.screwfix_scraper import ScrewfixScraper
 from data_pipeline.scrapers.toolstation_scraper import ToolstationScraper
@@ -193,6 +198,10 @@ async def _upsert_cost_items(
 
     Returns the list of CostItem rows that were created or updated.
     """
+    # Last gate: mock/demo/seed candidates never enter the catalogue,
+    # whichever caller (pipeline, Apify import, local seed) offered them.
+    for candidate in candidates:
+        assert_cost_item_candidate_provenance(candidate)
     codes = [c["code"] for c in candidates]
     result = await db.execute(select(CostItem).where(CostItem.code.in_(codes)))
     existing_by_code = {item.code: item for item in result.scalars().all()}
@@ -285,6 +294,15 @@ def _cost_item_to_payload(item: CostItem) -> dict[str, Any]:
 
 async def _index_in_qdrant(items: list[CostItem]) -> None:
     """Embed and upsert cost items into the shared Qdrant collection."""
+    # Mock/seed rows already in Postgres must not be (re)indexed either.
+    for item in items:
+        assert_cost_item_candidate_provenance(
+            {
+                "code": item.code,
+                "source": item.source,
+                "extra_data": item.extra_data or {},
+            }
+        )
     if not items:
         return
 
@@ -345,6 +363,14 @@ async def _sync_stale_qdrant_points(stale_items: list[CostItem]) -> None:
 
 async def _run_with_session(db: AsyncSession, skip_qdrant: bool) -> dict[str, Any]:
     """Execute the pipeline using the supplied database session."""
+    if settings.pipeline_demo_mode:
+        # Demo mode exists for local standalone scraper demos only. It must
+        # never feed the catalogue/Qdrant, and is refused outright in prod.
+        assert_not_production(settings.environment, what="PIPELINE_DEMO_MODE product pipeline")
+        raise ValueError(
+            "PIPELINE_DEMO_MODE is on: refusing to run the product pipeline, "
+            "mock Screwfix/Toolstation demo data must not be ingested."
+        )
     scraper_screwfix = ScrewfixScraper(api_token=settings.apify_api_token)
 
     raw_products: list[Any] = []
@@ -367,6 +393,11 @@ async def _run_with_session(db: AsyncSession, skip_qdrant: bool) -> dict[str, An
             )
             raw_products.extend(toolstation_products)
 
+    # Fail closed on any mock/demo/synthetic record a scraper returned
+    # (e.g. demo fallback), before normalisation or pricing can see it.
+    for raw in raw_products:
+        assert_product_provenance(raw, context=f"{getattr(raw, 'source', 'supplier')} product")
+
     normalizer = ProductNormalizer()
     unified: list[UnifiedProduct] = []
     for raw in raw_products:
@@ -375,6 +406,8 @@ async def _run_with_session(db: AsyncSession, skip_qdrant: bool) -> dict[str, An
         elif hasattr(raw, "source") and raw.source == "toolstation":
             unified.append(normalizer.from_toolstation(raw))
 
+    for product in unified:
+        assert_product_provenance(product, context="normalized product")
     unified = deduplicate_products(unified)
 
     candidates = []

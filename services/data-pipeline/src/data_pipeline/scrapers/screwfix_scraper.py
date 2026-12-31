@@ -43,6 +43,8 @@ class ScrewfixProduct:
     image_url: str = ""
     product_url: str = ""
     scraped_at: str = ""
+    # True only for the hard-coded demo fallback; ingestion rejects these.
+    is_demo: bool = False
 
     def __post_init__(self):
         if self.specifications is None:
@@ -467,6 +469,8 @@ class ScrewfixScraper:
             ),
         ]
 
+        for product in demo_products:
+            product.is_demo = True
         return demo_products[:max_items]
 
     def search_products(self, query: str, max_items: int = 50) -> list[ScrewfixProduct]:

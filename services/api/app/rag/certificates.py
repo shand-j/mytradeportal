@@ -78,6 +78,31 @@ async def generate_certificate_draft(
     content = f"Transcript:\n{transcript}\n\nPhoto observations:\n" + (
         "\n".join(f"- {item}" for item in photo_observations) or "None available"
     )
+    # Knowledge retrieval seam: licensed safety/regulation guidance (GS38,
+    # asbestos switchgear/fuse-box sheets, Approved Document P) informs
+    # observation/remedial wording only — never measurements or compliance.
+    knowledge_chunks: list[dict[str, Any]] = []
+    try:
+        from app.rag.retrieval import search_knowledge_chunks
+
+        knowledge_chunks = await search_knowledge_chunks(
+            transcript[:2000], top_k=3, doc_types=["safety", "regulation"]
+        )
+    except Exception:  # retrieval is supplementary; drafting must not break
+        knowledge_chunks = []
+    if knowledge_chunks:
+        from app.rag.generation import _citation_label
+
+        guidance = "\n".join(
+            f"[{_citation_label(c)}]\n{str(c.get('text') or '').strip()}"
+            for c in knowledge_chunks
+            if str(c.get("text") or "").strip()
+        )
+        if guidance:
+            content += (
+                "\n\nLicensed guidance for observation/remedial wording only "
+                "(do not invent facts from it):\n" + guidance
+            )
     content = redact_customer_text(content, privacy_identifiers)
     tracker = AiCallTracker(
         telemetry,
@@ -111,8 +136,11 @@ async def generate_certificate_draft(
         payload = CertificatePayload.model_validate(parsed)
     except (json.JSONDecodeError, ValueError) as exc:
         raise RuntimeError("Certificate AI returned an invalid draft") from exc
+    from app.rag.generation import knowledge_citations
+
     return payload, {
         "provider": "llm",
         "model": settings.llm_model,
         "review_required": True,
+        "knowledge_citations": knowledge_citations(knowledge_chunks),
     }

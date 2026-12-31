@@ -161,6 +161,13 @@ def test_chunk_labour_norms(tmp_path: Path) -> None:
     path.write_text(
         json.dumps(
             {
+                "metadata": {
+                    "title": "UK labour norms",
+                    "publisher": "My Trade Portal",
+                    "edition": "2026-12",
+                    "licence": "Proprietary",
+                    "attribution": "My Trade Portal",
+                },
                 "norms": [
                     {
                         "task_key": "consumer_unit_replacement",
@@ -180,7 +187,7 @@ def test_chunk_labour_norms(tmp_path: Path) -> None:
                         "job_type_tags": ["eicr"],
                         "assumptions": [],
                     },
-                ]
+                ],
             }
         ),
         encoding="utf-8",
