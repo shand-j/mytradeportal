@@ -102,7 +102,7 @@ def _table(
         lines = 1
         for text, width in zip(row, widths, strict=True):
             wrapped = pdf.multi_cell(width, 4, _safe_text(text), dry_run=True, output="LINES")
-            lines = max(lines, len(wrapped))
+            lines = max(lines, len(wrapped) if isinstance(wrapped, list) else 1)
         height = max(6, lines * 4 + 1)
         if pdf.get_y() + height > pdf.h - 20:
             pdf.add_page()
