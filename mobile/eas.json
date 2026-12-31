@@ -63,6 +63,15 @@
       "ios": {
         "image": "latest"
       }
+    },
+    "production-simulator": {
+      "extends": "production",
+      "distribution": "internal",
+      "channel": "production-simulator",
+      "ios": {
+        "simulator": true,
+        "image": "latest"
+      }
     }
   },
   "submit": {

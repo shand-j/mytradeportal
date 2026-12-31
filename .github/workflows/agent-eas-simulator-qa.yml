@@ -14,9 +14,9 @@ permissions:
 # Cost/quota guardrails:
 #   * Concurrency group cancels superseded agent QA runs so only one simulator
 #     build is in flight at a time.
-#   * Uses the `staging-simulator` EAS profile: a simulator-only, internal
-#     distribution build that points at the staging API. No TestFlight slot or
-#     store submission is consumed.
+#   * Uses a simulator-only EAS profile (`staging-simulator` by default, or
+#     `production-simulator`): internal distribution, no TestFlight slot or
+#     store submission consumed.
 #   * Requires EXPO_TOKEN, MAESTRO_API_BASE and a seeded staging API target.
 #     If any prerequisite is missing, the reusable smoke workflow skips the E2E
 #     steps and reports the missing config name (never values).
@@ -26,8 +26,10 @@ permissions:
 #     for 14 days.
 #
 # Security:
-#   * Target API must be a seeded staging environment with synthetic accounts.
-#   * No customer data, no demo seeds, no production API calls.
+#   * Synthetic accounts only; no real customer data, no demo seeds.
+#   * Production profile is for pre-launch exploratory testing against the
+#     production API with synthetic tenants only (CTO decision 31 Dec 2026,
+#     not live yet). Revisit before public launch.
 on:  # yamllint disable-line rule:truthy
   workflow_dispatch:
     inputs:
@@ -41,6 +43,14 @@ on:  # yamllint disable-line rule:truthy
         required: false
         default: ''
         type: string
+      eas_profile:
+        description: 'Simulator EAS profile'
+        required: false
+        default: staging-simulator
+        type: choice
+        options:
+          - staging-simulator
+          - production-simulator
       flow_filter:
         description: 'Optional Maestro flow filter (e.g. 06-share-in-quote.yaml)'
         required: false
@@ -56,7 +66,15 @@ jobs:
     uses: ./.github/workflows/mobile-maestro-smoke.yml
     with:
       reason: ${{ inputs.reason || 'agent-qa' }}
-      eas_profile: staging-simulator
+      eas_profile: ${{ inputs.eas_profile }}
       api_base: ${{ inputs.api_base }}
+      eas_profile:
+        description: 'Simulator EAS profile'
+        required: false
+        default: staging-simulator
+        type: choice
+        options:
+          - staging-simulator
+          - production-simulator
       flow_filter: ${{ inputs.flow_filter }}
     secrets: inherit
