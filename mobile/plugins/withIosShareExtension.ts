@@ -198,9 +198,11 @@ function withResourceBundleSigning(config: any) {
   return withPodfile(config, (config) => {
     const marker = "# mtp-resource-bundle-signing";
     if (!config.modResults.contents.includes(marker)) {
-      config.modResults.contents += `
-${marker}
-post_install do |installer|
+      // CocoaPods rejects multiple post_install hooks, and the Expo template
+      // Podfile already declares one — inject into that block instead of
+      // appending a second hook (which broke every EAS build in pod install).
+      const snippet = `
+  ${marker}
   installer.pods_project.targets.each do |target|
     if target.respond_to?(:product_type) and target.product_type == "com.apple.product-type.bundle"
       target.build_configurations.each do |config|
@@ -208,8 +210,16 @@ post_install do |installer|
       end
     end
   end
-end
 `;
+      const hook = "post_install do |installer|";
+      if (config.modResults.contents.includes(hook)) {
+        config.modResults.contents = config.modResults.contents.replace(
+          hook,
+          `${hook}${snippet}`,
+        );
+      } else {
+        config.modResults.contents += `\n${hook}${snippet}end\n`;
+      }
     }
     return config;
   });
