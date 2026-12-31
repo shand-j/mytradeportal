@@ -3,7 +3,7 @@
   "issue": "641",
   "title": "Launch readiness test report: staging build + EAS simulator + automation + exploratory",
   "base_ref": "main",
-  "base_sha": "2eeb2749df73010badad32c2f6a3b5fbae444ce9",
+  "base_sha": "bd1d4be32ae9f0f8436f78334db30b56ca3beba3",
   "date": "2026-12-31",
   "approach": "Q2 deterministic QE/evidence approach adapted to My Trade Portal: stable journey IDs, machine-readable evidence manifest, per-run artifacts, explicit blockers, no demo seeds, synthetic staging accounts only.",
   "environment": {
@@ -82,6 +82,26 @@
       "e2e_status": "BLOCKED",
       "blocker": "EAS iOS simulator build succeeded (build 323d3c41-b8a7-4ccc-91ed-d7663e58d103) and the simulator-discovery fix found/creating a UDID (74815C59-F2D8-41E2-BEEC-1E9FF785356A). The app install failed with: 'Simulator device failed to install the application. Invalid placeholder attributes. Underlying error: Failed to create app extension placeholder for .../MyTradePortal.app/PlugIns/MyTradePortalShareExtension.appex'. Root cause: the share extension target's build settings did not define EXECUTABLE_NAME, PRODUCT_MODULE_NAME, MARKETING_VERSION, CURRENT_PROJECT_VERSION or DEVELOPMENT_LANGUAGE, so the compiled Info.plist still contained unresolved placeholders. Fixed in the working tree by adding those build settings in mobile/plugins/withIosShareExtension.ts.",
       "url": "https://github.com/shand-j/mytradeportal/actions/runs/52869385362"
+    },
+    {
+      "id": "52874281221",
+      "trigger": "workflow_dispatch",
+      "flow_filter": "",
+      "api_base_input": "",
+      "conclusion": "success",
+      "e2e_status": "SKIPPED",
+      "blocker": "Repository variable MAESTRO_API_BASE is empty; the reusable smoke workflow skipped all E2E steps. The run served only to confirm the lint/unit gates and prerequisite check are green on main @ bd1d4be.",
+      "url": "https://github.com/shand-j/mytradeportal/actions/runs/52874281221"
+    },
+    {
+      "id": "52874641637",
+      "trigger": "workflow_dispatch",
+      "flow_filter": "",
+      "api_base_input": "https://api-staging-402432f9.up.railway.app",
+      "conclusion": "failure",
+      "e2e_status": "BLOCKED",
+      "blocker": "EAS iOS simulator build succeeded, download succeeded, and xcrun simctl install succeeded on main @ bd1d4be, confirming the #676 Share Extension placeholder fix. The 'Seed Maestro test data' step failed with: POST /auth/token -> 401: {\"detail\":\"Invalid or inactive tenant\"}. The default fallback credentials (owner@demo.trade / demo123) are not valid on the staging API; MAESTRO_TRADE_EMAIL and MAESTRO_TRADE_PASSWORD repository secrets are not configured.",
+      "url": "https://github.com/shand-j/mytradeportal/actions/runs/52874641637"
     }
   ],
   "journeys": [
@@ -89,7 +109,7 @@
       "id": "MTP-641-01",
       "journey": "Simulator harness",
       "automation": "EAS staging-simulator build + download/install + Maestro",
-      "status": "BLOCKED",
+      "status": "PASS_INSTALL_BLOCKED_SEED",
       "evidence": [
         {
           "type": "workflow_run",
@@ -157,9 +177,15 @@
           "type": "code_fix",
           "path": "mobile/plugins/withIosShareExtension.ts",
           "note": "Added EXECUTABLE_NAME, PRODUCT_MODULE_NAME, MARKETING_VERSION, CURRENT_PROJECT_VERSION and DEVELOPMENT_LANGUAGE build settings to the extension target so the compiled Info.plist resolves all placeholders."
+        },
+        {
+          "type": "workflow_run",
+          "run_id": "52874641637",
+          "url": "https://github.com/shand-j/mytradeportal/actions/runs/52874641637",
+          "note": "EAS iOS simulator build succeeded, download succeeded, and xcrun simctl install succeeded on main @ bd1d4be, confirming the #676 Share Extension placeholder fix. No 'Invalid placeholder attributes' error. The 'Seed Maestro test data' step then failed with POST /auth/token -> 401 {\"detail\":\"Invalid or inactive tenant\"} because the default fallback credentials are invalid on staging."
         }
       ],
-      "blocker": "EAS build, download and simulator discovery are now green, but the app install is blocked by unresolved Info.plist placeholders in the share extension .appex. The working-tree plugin fix must be re-run before Maestro flows can execute."
+      "blocker": "EAS build, download, simulator discovery and app install are now green on main @ bd1d4be. The next blocker is the Maestro seed step: the default owner@demo.trade/demo123 credentials are rejected by the staging API (401 Invalid or inactive tenant). Configure MAESTRO_TRADE_EMAIL and MAESTRO_TRADE_PASSWORD repository secrets with valid synthetic staging trade credentials before re-running the full Maestro pack."
     },
     {
       "id": "MTP-641-02",
@@ -167,7 +193,7 @@
       "automation": "Maestro 01-login.yaml",
       "status": "BLOCKED",
       "evidence": [],
-      "blocker": "Blocked by simulator harness: the install step could not discover an iOS simulator UDID in run 52856155246. The workflow fix is applied; a re-run is required before flows can execute."
+      "blocker": "Blocked by simulator harness: the Maestro seed step failed with 401 Invalid or inactive tenant in run 52874641637 because the staging synthetic trade credentials are not configured. Install is now green; configure MAESTRO_TRADE_EMAIL/MAESTRO_TRADE_PASSWORD and re-run."
     },
     {
       "id": "MTP-641-03",
@@ -175,7 +201,7 @@
       "automation": "Maestro 02-create-quote.yaml",
       "status": "BLOCKED",
       "evidence": [],
-      "blocker": "Blocked by simulator harness: the install step could not discover an iOS simulator UDID in run 52856155246. The workflow fix is applied; a re-run is required before flows can execute."
+      "blocker": "Blocked by simulator harness: the Maestro seed step failed with 401 Invalid or inactive tenant in run 52874641637 because the staging synthetic trade credentials are not configured. Install is now green; configure MAESTRO_TRADE_EMAIL/MAESTRO_TRADE_PASSWORD and re-run."
     },
     {
       "id": "MTP-641-04",
@@ -216,7 +242,7 @@
           "note": "Added the missing string build settings to the extension target so all Info.plist placeholders resolve at build time."
         }
       ],
-      "blocker": "A green EAS simulator install is required to verify the share extension. The build and download now succeed and the simulator-discovery fix works, but the install is blocked by unresolved Info.plist placeholders in the extension .appex. The working-tree plugin fix must be re-run."
+      "blocker": "EAS simulator install is now green on main @ bd1d4be (run 52874641637) with no 'Invalid placeholder attributes' error, confirming the share extension build-settings fix. The Maestro seed step failed with 401 Invalid or inactive tenant because the staging synthetic trade credentials are not configured; configure MAESTRO_TRADE_EMAIL/MAESTRO_TRADE_PASSWORD and re-run."
     },
     {
       "id": "MTP-641-05",
@@ -230,7 +256,7 @@
           "note": "New flow covering all reachable settings rows; lint passes."
         }
       ],
-      "blocker": "Blocked by simulator harness: the install step could not discover an iOS simulator UDID in run 52856155246. The workflow fix is applied; a re-run is required before flows can execute."
+      "blocker": "Blocked by simulator harness: the Maestro seed step failed with 401 Invalid or inactive tenant in run 52874641637 because the staging synthetic trade credentials are not configured. Install is now green; configure MAESTRO_TRADE_EMAIL/MAESTRO_TRADE_PASSWORD and re-run."
     },
     {
       "id": "MTP-641-06",
@@ -244,15 +270,14 @@
           "note": "New flow that converts the seeded quote to a scheduled job via the native date/time pickers; lint passes."
         }
       ],
-      "blocker": "Blocked by simulator harness: the working-tree fix for simulator discovery must be re-run before any flow (including this new one) can execute."
+      "blocker": "Blocked by simulator harness: the Maestro seed step failed with 401 Invalid or inactive tenant in run 52874641637 because the staging synthetic trade credentials are not configured. Install is now green; configure MAESTRO_TRADE_EMAIL/MAESTRO_TRADE_PASSWORD and re-run."
     }
   ],
   "remaining_gates": [
-    "Merge the working-tree share-extension fix, download-path workflow fix, and macos-latest simulator-discovery fix so the next EAS run can install the app and execute Maestro flows.",
-    "Re-run agent-eas-simulator-qa.yml from a branch containing the simulator-discovery fix (api_base override no longer needed once MAESTRO_API_BASE is configured).",
-    "Run the full Maestro suite (01-08 plus new 12) against a seeded staging tenant.",
-    "Capture JUnit report, Maestro videos, and screenshots from the Actions artifacts.",
-    "Add remaining recommended flows: 09-signup/trial, 10-job-schedule, 11-account-deletion, 13-photo-vision, 14-deep-links, 15-offline.",
+    "Configure MAESTRO_TRADE_EMAIL and MAESTRO_TRADE_PASSWORD repository secrets with valid synthetic staging trade credentials. The staging API rejects the default owner@demo.trade/demo123 fallback (401 Invalid or inactive tenant), so the Maestro seed script cannot create test data.",
+    "Re-run agent-eas-simulator-qa.yml from main (with explicit api_base until the MAESTRO_API_BASE repository variable is set) to execute the full Maestro suite (01-08, 10 and 12) against a seeded staging tenant.",
+    "Capture JUnit report, Maestro videos, and screenshots from the Actions artifacts on a green run.",
+    "Add remaining recommended flows: 09-signup/trial, 11-account-deletion, 13-photo-vision, 14-deep-links, 15-offline.",
     "Execute owner/provider verification: Paddle sandbox, Xero synthetic, Stripe sandbox, App Store sandbox, push/SMS, reviewer accounts."
   ],
   "notes": [
