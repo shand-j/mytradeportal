@@ -20,9 +20,6 @@ set -euo pipefail
 
 SIM_NAME="${1:-iPhone 17}"
 API_BASE_URL="${EXPO_PUBLIC_API_BASE_URL:-http://localhost:8000}"
-# Any non-empty value: the dev API leaves POST /tenants open, so this simply
-# enables the in-app "Register my business" flow to provision a real tenant.
-SETUP_TOKEN_VALUE="${EXPO_PUBLIC_SETUP_TOKEN:-dev-manual-testing}"
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 MOBILE_DIR="$REPO_ROOT/mobile"
@@ -52,5 +49,4 @@ echo
 
 cd "$MOBILE_DIR"
 EXPO_PUBLIC_API_BASE_URL="$API_BASE_URL" \
-EXPO_PUBLIC_SETUP_TOKEN="$SETUP_TOKEN_VALUE" \
   pnpm exec expo run:ios --device "$SIM_NAME"

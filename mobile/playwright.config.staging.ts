@@ -55,7 +55,6 @@ export default defineConfig({
       EXPO_PUBLIC_API_BASE_URL: API_BASE_URL,
       // No white-label slug here: each test group creates its own tenant and
       // the helpers navigate to it via the generic marketplace entry.
-      EXPO_PUBLIC_SETUP_TOKEN: process.env.E2E_STAGING_SETUP_TOKEN ?? "",
       // The paywall tests exercise mocked StoreKit products; without this the
       // web build shows the iOS-only placeholder and the suite times out.
       EXPO_PUBLIC_STOREKIT_MOCK: "true",
