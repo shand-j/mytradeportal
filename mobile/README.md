@@ -158,8 +158,8 @@ Notes:
 
 `maestro/` holds YAML black-box flows for the iOS simulator smoke gate. Spike
 flows cover login, create quote, create invoice, tool kit, create EICR
-certificate, share-in to quote intake, quote share-out and vision/photo picker
-affordance.
+certificate, share-in to quote intake, quote share-out, vision/photo picker
+affordance, job schedule and settings navigation.
 
 ```bash
 # Validate flow YAML syntax

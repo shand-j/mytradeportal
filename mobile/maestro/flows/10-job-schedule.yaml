@@ -1,0 +1,55 @@
+---
+# Maestro smoke flow: convert the seeded quote to a scheduled job.
+# Preconditions: 01-login.yaml has run earlier in the same suite and the app
+# retains the trade auth session; MAESTRO_QUOTE_ID is seeded by
+# mobile/maestro/scripts/seed.mjs before the suite runs.
+appId: com.mytradeportal.mobile
+name: Job schedule
+---
+- launchApp:
+    appId: com.mytradeportal.mobile
+
+- openLink: "mtp://quote/${MAESTRO_QUOTE_ID}"
+
+- assertVisible: "Quote"
+
+- scrollUntilVisible:
+    element:
+      id: "quote-convert"
+    direction: DOWN
+
+- tapOn:
+    id: "quote-convert"
+
+- assertVisible: "Convert to…"
+- tapOn: "Job"
+
+- assertVisible: "New job"
+
+# The seed quote pre-fills customer and title.
+- tapOn:
+    id: "job-create-duration"
+- inputText: "2"
+
+# Use the native date/time spinners with today's defaults.
+- tapOn:
+    id: "job-create-date"
+- tapOn:
+    id: "job-create-date-done"
+
+- tapOn:
+    id: "job-create-time"
+- tapOn:
+    id: "job-create-time-done"
+
+- scrollUntilVisible:
+    element:
+      id: "job-create-submit"
+    direction: DOWN
+
+- tapOn:
+    id: "job-create-submit"
+
+# Successful conversion lands on the job detail screen.
+- assertVisible:
+    id: "job-start"
