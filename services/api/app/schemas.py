@@ -2592,6 +2592,22 @@ class CertificateObservation(BaseModel):
     location: str = ""
     remedial_action: str = ""
 
+    @field_validator("code", mode="before")
+    @classmethod
+    def _normalise_code(cls, value: Any) -> Any:
+        return value.strip().upper() if isinstance(value, str) else value
+
+    @field_validator(
+        "description", "circuit_reference", "location", "remedial_action", mode="before"
+    )
+    @classmethod
+    def _coerce_text(cls, value: Any) -> Any:
+        if value is None:
+            return ""
+        if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
+            return format(Decimal(str(value)).normalize(), "f")
+        return value
+
 
 class CertificateCircuitResult(BaseModel):
     circuit_reference: str = ""
@@ -2626,6 +2642,18 @@ class CertificateCircuitResult(BaseModel):
             return format(Decimal(str(value)).normalize(), "f")
         return value
 
+    @field_validator("polarity_verified", mode="before")
+    @classmethod
+    def _coerce_polarity(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            lowered = value.strip().lower()
+            if lowered in {"yes", "true", "pass", "passed", "verified", "ok"}:
+                return True
+            if lowered in {"no", "false", "fail", "failed", "not verified"}:
+                return False
+            return None
+        return value
+
 
 class CertificatePayload(BaseModel):
     client_name: str = ""
@@ -2653,6 +2681,34 @@ class CertificatePayload(BaseModel):
     observations: list[CertificateObservation] = Field(default_factory=list)
     circuits: list[CertificateCircuitResult] = Field(default_factory=list)
     notes: str = ""
+
+    @field_validator("inspection_date", "next_inspection_date", mode="before")
+    @classmethod
+    def _coerce_dates(cls, value: Any) -> Any:
+        # AI may emit prose ("5 years") or datetimes; keep ISO dates only.
+        if isinstance(value, str):
+            text = value.strip()
+            if not text:
+                return None
+            try:
+                return date.fromisoformat(text[:10])
+            except ValueError:
+                return None
+        return value
+
+    @field_validator("overall_assessment", mode="before")
+    @classmethod
+    def _coerce_assessment(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            lowered = value.strip().lower().replace(" ", "_").replace("-", "_")
+            if lowered in {"satisfactory", "unsatisfactory", "needs_review"}:
+                return lowered
+            if "unsatisfactory" in lowered:
+                return "unsatisfactory"
+            if "satisfactory" in lowered:
+                return "satisfactory"
+            return "needs_review"
+        return value
 
 
 class CertificateDraftCreate(BaseModel):
