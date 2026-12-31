@@ -31,11 +31,12 @@ occur:
 
 - a label is added or removed
 - the PR is opened, synchronized, edited, or marked ready for review
-- a required check suite, check run, or workflow run completes
+- a required check suite or check run completes for an open PR
 
-If a completion payload does not include the associated PR, the workflow looks
-up the open PR from the head branch or commit SHA before evaluating merge
-guardrails.
+If a completion payload does not include the associated PR, the `evaluate` job
+is skipped. When the payload does include a PR but the number is missing, the
+workflow looks up the open PR from the head branch or commit SHA before
+evaluating merge guardrails.
 
 A PR is squash merged and its branch deleted **only** when **all** of the
 following are true:
