@@ -48,9 +48,9 @@ name: Settings navigation
 - tapOn:
     id: "back-button"
 
-# Tool Kit > Browse tools
+# Tool Kit > Open Tool Kit
 - tapOn:
-    id: "more-browse-tools"
+    id: "more-open-tool-kit"
 - assertVisible: "Tool Kit"
 - tapOn:
     id: "back-button"

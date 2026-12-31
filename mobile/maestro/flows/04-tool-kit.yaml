@@ -15,11 +15,11 @@ name: Tool Kit menu
 
 - scrollUntilVisible:
     element:
-      id: "more-browse-tools"
+      id: "more-open-tool-kit"
     direction: DOWN
 
 - tapOn:
-    id: "more-browse-tools"
+    id: "more-open-tool-kit"
 
 - assertVisible: "EICR / certificates"
 - assertVisible: "Job costs & live margin"

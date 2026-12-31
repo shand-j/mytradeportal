@@ -119,6 +119,16 @@ export function SettingsScreen() {
 
   const sections = [
     {
+      title: "Tool Kit",
+      items: [
+        {
+          title: "Open Tool Kit",
+          subtitle: "EICR, certificates, testing aids and more",
+          onPress: () => router.push("/(trade)/toolkit"),
+        },
+      ],
+    },
+    {
       title: "Workspace",
       items: [
         {
@@ -155,16 +165,6 @@ export function SettingsScreen() {
           title: "Team",
           subtitle: "Invite users, see pending invites",
           onPress: () => router.push("/(trade)/team"),
-        },
-      ],
-    },
-    {
-      title: "Tool Kit",
-      items: [
-        {
-          title: "Browse tools",
-          subtitle: "EICR, testing aids and more",
-          onPress: () => router.push("/(trade)/toolkit"),
         },
       ],
     },
