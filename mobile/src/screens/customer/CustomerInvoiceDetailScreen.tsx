@@ -113,12 +113,14 @@ export function CustomerInvoiceDetailScreen({ invoice, onBack }: CustomerInvoice
             </Text>
             <Text variant="body">{formatMoneyGBP(parseFloat(invoice.subtotal) || 0)}</Text>
           </View>
-          <View style={styles.lineRow}>
-            <Text variant="body" color="secondary" style={{ flex: 1 }}>
-              VAT ({vatPercent}%)
-            </Text>
-            <Text variant="body">{formatMoneyGBP(parseFloat(invoice.vatAmount) || 0)}</Text>
-          </View>
+          {vatPercent > 0 && (
+            <View style={styles.lineRow}>
+              <Text variant="body" color="secondary" style={{ flex: 1 }}>
+                VAT ({vatPercent}%)
+              </Text>
+              <Text variant="body">{formatMoneyGBP(parseFloat(invoice.vatAmount) || 0)}</Text>
+            </View>
+          )}
           <View style={styles.lineRow}>
             <Text variant="body" weight="semibold" style={{ flex: 1 }}>
               Total

@@ -32,6 +32,8 @@ type CurrentTenantResponse = {
   /** Free-form tenant settings; bank payment details live here. */
   settings?: TenantSettings | null;
   /** Onboarding quoting metrics, when the tenant provided them. */
+  vatRegistered?: boolean;
+  vatRate?: number;
   quotesPerWeek?: number | null;
   avgMinutesPerQuote?: number | null;
 };
@@ -315,6 +317,25 @@ export async function updateFollowUpSettings(input: FollowUpSettings): Promise<F
  * that preview a total the backend will round (quote totals, scratch-invoice
  * totals) use this so the preview matches the stored value.
  */
+/**
+ * Effective VAT rate (fraction) for previews the backend will price:
+ * 0 when the tenant is not VAT-registered, else their configured rate.
+ * Undefined while loading so callers can avoid labelling a total with VAT
+ * before the registration status is known.
+ */
+export function useTenantVatRate(): number | undefined {
+  const query = useQuery({
+    queryKey: ["tenant-vat"],
+    queryFn: async () => {
+      const data = await api.get<CurrentTenantResponse>("/tenants/me");
+      if (!data.vatRegistered) return 0;
+      const percent = Number(data.vatRate);
+      return Number.isFinite(percent) && percent > 0 ? percent / 100 : 0.2;
+    },
+  });
+  return query.data;
+}
+
 export function useQuoteRoundingIncrement(): number {
   const query = useQuery({ queryKey: ["follow-up-settings"], queryFn: fetchFollowUpSettings });
   return query.data?.quoteRounding ?? 0;

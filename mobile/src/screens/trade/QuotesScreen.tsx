@@ -237,7 +237,7 @@ function QuoteCard({ quote, onPress, testID }: { quote: Quote; onPress: () => vo
           {quote.customerName} · {quote.postcode}
         </Text>
         <Text variant="body" weight="semibold">
-          £{displayTotal.toFixed(2)} inc VAT
+          £{displayTotal.toFixed(2)}{quote.vatRate > 0 ? " inc VAT" : ""}
         </Text>
       </View>
     </Pressable>

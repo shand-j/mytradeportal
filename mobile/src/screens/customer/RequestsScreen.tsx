@@ -373,14 +373,16 @@ function CustomerQuoteView({
               £{subtotal.toFixed(2)}
             </Text>
           </View>
-          <View className="flex-row items-center justify-between">
-            <Text variant="caption" color="secondary">
-              VAT ({(quote.vatRate * 100).toFixed(0)}%)
-            </Text>
-            <Text variant="caption" color="secondary">
-              £{vat.toFixed(2)}
-            </Text>
-          </View>
+          {quote.vatRate > 0 && (
+            <View className="flex-row items-center justify-between">
+              <Text variant="caption" color="secondary">
+                VAT ({(quote.vatRate * 100).toFixed(0)}%)
+              </Text>
+              <Text variant="caption" color="secondary">
+                £{vat.toFixed(2)}
+              </Text>
+            </View>
+          )}
           <View className="flex-row items-center justify-between">
             <Text variant="body" weight="bold">
               Total
