@@ -593,6 +593,13 @@ async def seed_cost_items(database_url: str) -> dict[str, int]:
 
 
 def main() -> None:
+    # Curated plausible prices are seed data, not real supplier offers:
+    # local/dev only, hard refusal in production (CTO 2026-12-31).
+    if str(getattr(settings, "environment", "")).strip().lower() == "production":
+        raise RuntimeError(
+            "Refusing to seed curated cost items in production: mock/seed "
+            "prices must never reach quoting or pricing."
+        )
     database_url = os.environ.get("DATABASE_URL") or settings.database_url
     counts = asyncio.run(seed_cost_items(database_url))
     print(

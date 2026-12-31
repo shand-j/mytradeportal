@@ -38,6 +38,8 @@ class ToolstationProduct:
     image_url: str = ""
     product_url: str = ""
     scraped_at: str = ""
+    # True only for the hard-coded demo fallback; ingestion rejects these.
+    is_demo: bool = False
 
     def __post_init__(self):
         if not self.scraped_at:
@@ -110,8 +112,13 @@ class ToolstationScraper:
             List of ToolstationProduct records
         """
         if not self.api_token:
-            print("WARNING: No Apify API token. Using demo mode.")
-            return self._get_demo_data(query, max_items)
+            from data_pipeline.config import settings
+
+            if settings.pipeline_demo_mode:
+                print("WARNING: No Apify API token. Using demo mode with sample data.")
+                return self._get_demo_data(query, max_items)
+            print("WARNING: No Apify API token and demo mode is disabled. Skipping scrape.")
+            return []
 
         run_input = {"mode": "searchProducts", "query": query, "maxItems": min(max_items, 500)}
 
@@ -127,7 +134,13 @@ class ToolstationScraper:
             max_items: Maximum products to return
         """
         if not self.api_token:
-            return self._get_demo_data(category_url, max_items)
+            from data_pipeline.config import settings
+
+            if settings.pipeline_demo_mode:
+                print("WARNING: No Apify API token. Using demo mode with sample data.")
+                return self._get_demo_data(category_url, max_items)
+            print("WARNING: No Apify API token and demo mode is disabled. Skipping scrape.")
+            return []
 
         # Ensure it's a path, not full URL
         if category_url.startswith("http"):
@@ -339,6 +352,8 @@ class ToolstationScraper:
             ),
         ]
 
+        for product in demo_products:
+            product.is_demo = True
         return demo_products[:max_items]
 
 

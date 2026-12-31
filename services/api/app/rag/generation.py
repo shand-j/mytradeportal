@@ -307,6 +307,39 @@ Respond with valid JSON in exactly this shape:
 """
 
 
+def _citation_label(chunk: dict[str, Any]) -> str:
+    """Source citation for a knowledge chunk (OGL attribution surface)."""
+    title = str(chunk.get("title") or "").strip()
+    if not title:
+        return ""
+    label = title
+    if chunk.get("edition"):
+        label += f" ({chunk['edition']})"
+    if chunk.get("page"):
+        label += f", p.{chunk['page']}"
+    if chunk.get("licence"):
+        label += f" — {chunk['licence']}"
+    return label
+
+
+def knowledge_citations(chunks: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Deduplicated citation records to store/surface with a draft."""
+    seen: dict[str, dict[str, Any]] = {}
+    for chunk in chunks or []:
+        label = _citation_label(chunk)
+        if label and label not in seen:
+            seen[label] = {
+                "label": label,
+                "document_id": chunk.get("document_id") or "",
+                "title": chunk.get("title") or "",
+                "edition": chunk.get("edition") or "",
+                "page": chunk.get("page"),
+                "licence": chunk.get("licence") or "",
+                "attribution": chunk.get("attribution") or "",
+            }
+    return list(seen.values())
+
+
 def _build_user_prompt(
     job_description: str,
     property_type: str | None,
@@ -371,7 +404,8 @@ def _build_user_prompt(
             text = str(chunk.get("text") or "").strip()
             if not text:
                 continue
-            lines.append(f"---\n{text}")
+            citation = _citation_label(chunk)
+            lines.append(f"---\n[{citation}]\n{text}" if citation else f"---\n{text}")
         lines.append("")
 
     if cost_items:

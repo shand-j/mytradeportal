@@ -121,6 +121,12 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if str(settings.environment).strip().lower() == "production":
+        raise RuntimeError(
+            "Refusing to run the local cost-item seed in production; "
+            "production catalogue data comes from the real supplier pipeline."
+        )
+
     with_qdrant = args.with_qdrant
     if with_qdrant and not settings.resolved_embedding_api_key:
         print(

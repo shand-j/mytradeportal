@@ -19,6 +19,12 @@ from qdrant_client.models import Distance, PointStruct, VectorParams
 
 from data_pipeline.config import settings
 from data_pipeline.embeddings import embed_texts, get_embedding_dimension
+from data_pipeline.provenance import (
+    ProvenanceError,
+    assert_knowledge_chunk_provenance,
+    assert_not_production,
+    assert_not_synthetic,
+)
 from data_pipeline.qdrant import get_qdrant_client
 
 
@@ -32,6 +38,19 @@ class KnowledgeChunk(BaseModel):
     rule_tier: str = "reference"
     job_types: list[str] = Field(default_factory=list)
     doc_type: str = "prose"
+    # Citation / provenance payload (OGL attribution requires source+licence).
+    document_id: str = ""
+    title: str = ""
+    publisher: str = ""
+    edition: str = ""
+    jurisdiction: str = ""
+    licence: str = ""
+    attribution: str = ""
+    source_url: str = ""
+    page: int | None = None
+    # False for unverified AI-generated archived KB prose (quarantined:
+    # excluded from seeding by default, see load_knowledge).
+    verified: bool = True
 
 
 DEFAULT_KB_MARKDOWN = Path("docs/archived/UK_Domestic_Electrical_Quoting_Knowledge_Base.md")
@@ -330,6 +349,16 @@ def _chunk_payload(chunk: KnowledgeChunk) -> dict[str, Any]:
         "rule_tier": chunk.rule_tier,
         "job_types": chunk.job_types,
         "doc_type": chunk.doc_type,
+        "document_id": chunk.document_id,
+        "title": chunk.title,
+        "publisher": chunk.publisher,
+        "edition": chunk.edition,
+        "jurisdiction": chunk.jurisdiction,
+        "licence": chunk.licence,
+        "attribution": chunk.attribution,
+        "source_url": chunk.source_url,
+        "page": chunk.page,
+        "verified": chunk.verified,
     }
 
 
@@ -341,8 +370,24 @@ def chunk_labour_norms(path: Path, source: str) -> list[KnowledgeChunk]:
     ``job_type_tags`` field so the same retrieval-side intent tags apply.
     """
     data = json.loads(path.read_text(encoding="utf-8"))
+    # Fail closed: hand-curated norms ingest only with recorded provenance
+    # (real source, licence/ownership, edition/date). An unprovenanced file
+    # is indistinguishable from AI-generated seed data.
+    metadata = data.get("metadata") or {}
+    assert_not_synthetic(metadata, context="labour norms metadata")
+    missing = [
+        field
+        for field in ("title", "publisher", "edition", "licence", "attribution")
+        if not str(metadata.get(field) or "").strip()
+    ]
+    if missing:
+        raise ProvenanceError(
+            "Labour norms file lacks provenance metadata "
+            f"({', '.join(missing)}); refusing to ingest unprovenanced norms."
+        )
     chunks: list[KnowledgeChunk] = []
     for idx, norm in enumerate(data.get("norms", [])):
+        assert_not_synthetic(norm, context="labour norm row")
         title = str(norm.get("title", "")).strip()
         task_key = str(norm.get("task_key", "")).strip()
         typical = norm.get("typical_hours")
@@ -366,9 +411,25 @@ def chunk_labour_norms(path: Path, source: str) -> list[KnowledgeChunk]:
                 rule_tier="reference",
                 job_types=job_types,
                 doc_type="labour_norm",
+                document_id=str(metadata.get("document_id") or source),
+                title=str(metadata["title"]),
+                publisher=str(metadata["publisher"]),
+                edition=str(metadata["edition"]),
+                jurisdiction=str(metadata.get("jurisdiction") or "UK"),
+                licence=str(metadata["licence"]),
+                attribution=str(metadata["attribution"]),
+                source_url=str(metadata.get("source_url") or ""),
+                verified=True,
             )
         )
     return chunks
+
+
+ARCHIVED_KB_SOURCES = {
+    "uk_domestic_electrical_kb",
+    "uk_domestic_electrical_kb_tables",
+    "job_capture_data_model",
+}
 
 
 async def load_knowledge(
@@ -376,6 +437,9 @@ async def load_knowledge(
     reset: bool = True,
     dry_run: bool = False,
     batch_size: int = 8,
+    include_archived_kb: bool = False,
+    pdf_source_dir: Path | None = None,
+    manifest_path: Path | None = None,
 ) -> list[KnowledgeChunk]:
     """Load all quoting knowledge into Qdrant.
 
@@ -384,12 +448,44 @@ async def load_knowledge(
         dry_run: If True, chunk and return without embedding or upserting.
         batch_size: Number of chunks to embed per batch.
     """
+    if include_archived_kb:
+        # Quarantined AI-generated KB may only be restored outside
+        # production, explicitly, for comparison — never customer-facing.
+        assert_not_production(settings.environment, what="--include-archived-kb knowledge seeding")
     chunks: list[KnowledgeChunk] = []
-    chunks.extend(chunk_markdown(DEFAULT_KB_MARKDOWN, "uk_domestic_electrical_kb"))
-    chunks.extend(chunk_json_tables(DEFAULT_KB_JSON, "uk_domestic_electrical_kb_tables"))
-    chunks.extend(chunk_job_capture_data_model(DEFAULT_JOB_CAPTURE_JSON, "job_capture_data_model"))
+    # Quarantine: the archived KB is unverified AI-generated prose with known
+    # suspect regulatory claims. It is excluded by default now that licensed
+    # OGL sources are ingested; pass include_archived_kb=True to restore it
+    # (chunks are tagged verified=False so retrieval can demote/filter).
+    if include_archived_kb:
+        archived: list[KnowledgeChunk] = []
+        archived.extend(chunk_markdown(DEFAULT_KB_MARKDOWN, "uk_domestic_electrical_kb"))
+        archived.extend(chunk_json_tables(DEFAULT_KB_JSON, "uk_domestic_electrical_kb_tables"))
+        archived.extend(
+            chunk_job_capture_data_model(DEFAULT_JOB_CAPTURE_JSON, "job_capture_data_model")
+        )
+        for chunk in archived:
+            chunk.verified = False
+        chunks.extend(archived)
     if DEFAULT_LABOUR_NORMS_JSON.exists():
         chunks.extend(chunk_labour_norms(DEFAULT_LABOUR_NORMS_JSON, "labour_norms_uk"))
+    if pdf_source_dir is not None:
+        from data_pipeline.pdf_knowledge import (
+            DEFAULT_MANIFEST,
+            chunk_manifest_documents,
+            load_manifest,
+        )
+
+        manifest = load_manifest(manifest_path or DEFAULT_MANIFEST)
+        pdf_chunks, warnings = chunk_manifest_documents(manifest, pdf_source_dir)
+        for warning in warnings:
+            print(f"WARNING: {warning}")
+        chunks.extend(pdf_chunks)
+
+    # Fail-closed gate: every chunk must prove provenance before it can be
+    # embedded or upserted (dry-run included, so CI catches bad sources).
+    for chunk in chunks:
+        assert_knowledge_chunk_provenance(chunk, allow_unverified=include_archived_kb)
 
     if dry_run:
         return chunks
@@ -444,6 +540,18 @@ def main() -> None:
         help="Chunk documents and print counts without embedding or upserting.",
     )
     parser.add_argument(
+        "--include-archived-kb",
+        action="store_true",
+        help="Also seed the quarantined unverified archived KB (verified=False).",
+    )
+    parser.add_argument(
+        "--pdf-source-dir",
+        type=Path,
+        default=None,
+        help="Directory containing manifest PDFs (not committed to repo).",
+    )
+    parser.add_argument("--manifest", type=Path, default=None, help="Knowledge manifest JSON.")
+    parser.add_argument(
         "--batch-size",
         type=int,
         default=8,
@@ -458,6 +566,9 @@ def main() -> None:
             reset=not args.no_reset,
             dry_run=args.dry_run,
             batch_size=args.batch_size,
+            include_archived_kb=args.include_archived_kb,
+            pdf_source_dir=args.pdf_source_dir,
+            manifest_path=args.manifest,
         )
     )
     print(f"Processed {len(chunks)} knowledge chunks.")

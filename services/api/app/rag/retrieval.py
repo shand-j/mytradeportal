@@ -220,6 +220,10 @@ async def _lexical_search_cost_items_with_status(
                     CostItem.trade == trade,
                     CostItem.region == region,
                     CostItem.is_active.is_(True),
+                    # Mock/seed rows (e.g. curated_seed plausible prices)
+                    # must never ground a customer quote, lexical path
+                    # included — only real supplier pipeline rows.
+                    CostItem.source == "domestic_pipeline",
                     or_(*token_filters),
                 )
             )
@@ -417,6 +421,7 @@ async def search_knowledge_chunks(
     *,
     top_k: int = 3,
     doc_types: list[str] | None = None,
+    jurisdiction: str | None = None,
 ) -> list[dict[str, Any]]:
     """Search the quoting-knowledge collection for guidance chunks.
 
@@ -445,9 +450,21 @@ async def search_knowledge_chunks(
     ):
         return []
 
-    must_conditions: list[FilterCondition] = []
+    # Quarantine at retrieval too: only verified, provenance-carrying
+    # chunks (licensed manifest sources) may ground customer-facing
+    # output. Legacy/unverified AI-generated KB points are excluded even
+    # if still present in the collection.
+    must_conditions: list[FilterCondition] = [
+        FieldCondition(key="verified", match=MatchValue(value=True))
+    ]
     if doc_types:
         must_conditions.append(FieldCondition(key="doc_type", match=MatchAny(any=list(doc_types))))
+    if jurisdiction:
+        # Nation-specific guidance (e.g. England Part P) must not leak into
+        # other nations; UK-wide chunks always apply.
+        must_conditions.append(
+            FieldCondition(key="jurisdiction", match=MatchAny(any=[jurisdiction, "UK", ""]))
+        )
 
     started = time.perf_counter()
     try:
@@ -471,6 +488,8 @@ async def search_knowledge_chunks(
     items: list[dict[str, Any]] = []
     for point in response.points:
         payload = point.payload or {}
+        if payload.get("verified") is not True:
+            continue
         items.append(
             {
                 "text": payload.get("text"),
@@ -478,6 +497,14 @@ async def search_knowledge_chunks(
                 "section_path": payload.get("section_path") or [],
                 "doc_type": payload.get("doc_type"),
                 "job_types": payload.get("job_types") or [],
+                "document_id": payload.get("document_id") or "",
+                "title": payload.get("title") or "",
+                "edition": payload.get("edition") or "",
+                "jurisdiction": payload.get("jurisdiction") or "",
+                "licence": payload.get("licence") or "",
+                "attribution": payload.get("attribution") or "",
+                "page": payload.get("page"),
+                "verified": True,
                 "score": point.score,
             }
         )
@@ -517,8 +544,8 @@ async def search_cost_items_with_status(
 
     When no embedding API key is configured, retrieval falls back to a lexical
     token-overlap search of the Postgres ``cost_items`` table (the production
-    LLM has no embeddings API). The lexical path searches all active sources
-    and ignores the ``sources`` filter. The same lexical fallback runs when the
+    LLM has no embeddings API). The lexical path searches only real ``domestic_pipeline`` rows
+    (never mock/seed sources) and ignores the ``sources`` filter. The same lexical fallback runs when the
     vector index is missing, dimension-incompatible, empty, or unreachable —
     every such degradation is logged at error level with its cause. The query
     path is strictly read-only: it never creates, deletes, or recreates the

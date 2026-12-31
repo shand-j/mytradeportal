@@ -460,7 +460,7 @@ def _cost_item_row(code: str, description: str, category: str, unit_price: str) 
         "unit_price": Decimal(unit_price),
         "currency": "GBP",
         "is_active": True,
-        "source": "curated_seed",
+        "source": "domestic_pipeline",
         "extra_data": {"supplier": "Screwfix"},
     }
 
