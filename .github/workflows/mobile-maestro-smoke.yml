@@ -222,9 +222,29 @@ jobs:
       - name: Boot simulator and install app
         if: env.SKIP_E2E != 'true'
         run: |
-          udid=$(xcrun simctl list devices available -j | jq -r 'to_entries[] | select(.key | contains("iOS")) | .value[] | select(.isAvailable) | .udid' | head -1)
+          # simctl can return devices wrapped in a top-level "devices" object
+          # (modern output) or keyed directly by runtime. Handle both.
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            if has("devices") then .devices else . end |
+            to_entries[] |
+            select(.key | contains("iOS")) |
+            .value[] | select(.isAvailable) | .udid
+          ' | head -1)
           if [ -z "$udid" ]; then
-            echo "No available iOS simulator found"
+            # Fallback: create an iPhone simulator on the newest available iOS runtime
+            runtime=$(
+              xcrun simctl list runtimes available -j |
+              jq -r '
+                (.runtimes // []) |
+                map(select(.platform == "iOS" and .isAvailable)) |
+                sort_by(.version) | last | .identifier
+              '
+            )
+            device_type="com.apple.CoreSimulator.SimDeviceType.iPhone-16"
+            udid=$(xcrun simctl create "MyTradePortal QA" "$device_type" "$runtime" 2>/dev/null || true)
+          fi
+          if [ -z "$udid" ]; then
+            echo "No available iOS simulator found and could not create one"
             exit 1
           fi
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"

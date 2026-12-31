@@ -3,7 +3,7 @@
   "issue": "641",
   "title": "Launch readiness test report: staging build + EAS simulator + automation + exploratory",
   "base_ref": "main",
-  "base_sha": "da83d1cabe195ef3d479c2d035487d6bc8f317cb",
+  "base_sha": "98e87f0d3012b42de5a88d34e03245bae42d547b",
   "date": "2026-12-30",
   "approach": "Q2 deterministic QE/evidence approach adapted to My Trade Portal: stable journey IDs, machine-readable evidence manifest, per-run artifacts, explicit blockers, no demo seeds, synthetic staging accounts only.",
   "environment": {
@@ -62,6 +62,16 @@
       "e2e_status": "BLOCKED",
       "blocker": "EAS iOS simulator build succeeded (build ea0f0318-654c-4be9-a423-87dd1a1b995d), confirming the #651 Share Extension fix. The subsequent eas build:download step failed because EAS CLI downloaded the .app to a temp cache path (/var/folders/.../eas-cli-nodejs/eas-build-run-cache/...ea0f0318....app) instead of the working directory; the working tree now parses the 'Build downloaded to' line.",
       "url": "https://github.com/shand-j/mytradeportal/actions/runs/52848649442"
+    },
+    {
+      "id": "52856155246",
+      "trigger": "workflow_dispatch",
+      "flow_filter": "",
+      "api_base_input": "https://api-staging-402432f9.up.railway.app",
+      "conclusion": "failure",
+      "e2e_status": "BLOCKED",
+      "blocker": "EAS iOS simulator build succeeded (build 3e308e7e-999d-40ba-a983-2248cbf60c30) and the download step located the .app. The 'Boot simulator and install app' step failed with the exact error: 'No available iOS simulator found'. The xcrun simctl list output on the macos-latest runner wraps devices under a top-level 'devices' key; the workflow's jq query assumed direct runtime keys. Fixed in the working tree to handle both JSON shapes and create a simulator if needed.",
+      "url": "https://github.com/shand-j/mytradeportal/actions/runs/52856155246"
     }
   ],
   "journeys": [
@@ -115,9 +125,20 @@
           "type": "workflow_fix",
           "path": ".github/workflows/mobile-maestro-smoke.yml",
           "note": "Added --verbose-logs to eas build so failures stream the exact EAS error. Updated the download step to parse the 'Build downloaded to' line and stage the .app from EAS CLI's temp cache path."
+        },
+        {
+          "type": "workflow_run",
+          "run_id": "52856155246",
+          "url": "https://github.com/shand-j/mytradeportal/actions/runs/52856155246",
+          "note": "EAS iOS simulator build succeeded (build 3e308e7e-999d-40ba-a983-2248cbf60c30) and the download step located the .app. The 'Boot simulator and install app' step failed with 'No available iOS simulator found' because xcrun simctl list devices available -j wraps devices under a top-level 'devices' key on the macos-latest runner."
+        },
+        {
+          "type": "workflow_fix",
+          "path": ".github/workflows/mobile-maestro-smoke.yml",
+          "note": "Updated simulator discovery to handle both direct runtime-key JSON and the modern 'devices' wrapper, with a fallback that creates an iPhone simulator on the newest available iOS runtime."
         }
       ],
-      "blocker": "EAS build is now green, but install/Maestro are blocked by the download-path defect. The working-tree workflow fix must land and be re-run before flows can execute."
+      "blocker": "EAS build and download are now green, but install is blocked by simctl device discovery on the macos-latest runner. The working-tree workflow fix must be re-run before Maestro flows can execute."
     },
     {
       "id": "MTP-641-02",
@@ -125,7 +146,7 @@
       "automation": "Maestro 01-login.yaml",
       "status": "BLOCKED",
       "evidence": [],
-      "blocker": "Blocked by simulator harness (MAESTRO_API_BASE missing)."
+      "blocker": "Blocked by simulator harness: the install step could not discover an iOS simulator UDID in run 52856155246. The workflow fix is applied; a re-run is required before flows can execute."
     },
     {
       "id": "MTP-641-03",
@@ -133,7 +154,7 @@
       "automation": "Maestro 02-create-quote.yaml",
       "status": "BLOCKED",
       "evidence": [],
-      "blocker": "Blocked by simulator harness (MAESTRO_API_BASE missing)."
+      "blocker": "Blocked by simulator harness: the install step could not discover an iOS simulator UDID in run 52856155246. The workflow fix is applied; a re-run is required before flows can execute."
     },
     {
       "id": "MTP-641-04",
@@ -160,10 +181,10 @@
           "type": "workflow_run",
           "run_id": "52848649442",
           "url": "https://github.com/shand-j/mytradeportal/actions/runs/52848649442",
-          "note": "EAS iOS simulator build succeeded on post-#651 main with build ID ea0f0318-654c-4be9-a423-87dd1a1b995d, confirming the Share Extension target compiles and archives. Install blocked by the download-path defect."
+          "note": "EAS iOS simulator build succeeded on post-#651 main with build ID ea0f0318-654c-4be9-a423-87dd1a1b995d, confirming the Share Extension target compiles and archives. Install blocked first by the download-path defect and then by simctl device discovery in run 52856155246."
         }
       ],
-      "blocker": "A green EAS simulator install is required to verify the share extension. The build now succeeds; the working-tree download-path fix must land and be re-run."
+      "blocker": "A green EAS simulator install is required to verify the share extension. The build and download now succeed; the working-tree simulator-discovery fix must be re-run."
     },
     {
       "id": "MTP-641-05",
@@ -177,12 +198,12 @@
           "note": "New flow covering all reachable settings rows; lint passes."
         }
       ],
-      "blocker": "Blocked by simulator harness (MAESTRO_API_BASE missing)."
+      "blocker": "Blocked by simulator harness: the install step could not discover an iOS simulator UDID in run 52856155246. The workflow fix is applied; a re-run is required before flows can execute."
     }
   ],
   "remaining_gates": [
-    "Merge the working-tree share-extension fix and download-path workflow fix so the next EAS run can install the app and execute Maestro flows.",
-    "Configure MAESTRO_API_BASE repository variable (or pass api_base input) and re-run agent-eas-simulator-qa.yml.",
+    "Merge the working-tree share-extension fix, download-path workflow fix, and macos-latest simulator-discovery fix so the next EAS run can install the app and execute Maestro flows.",
+    "Re-run agent-eas-simulator-qa.yml from a branch containing the simulator-discovery fix (api_base override no longer needed once MAESTRO_API_BASE is configured).",
     "Run the full Maestro suite (01-08 plus new 12) against a seeded staging tenant.",
     "Capture JUnit report, Maestro videos, and screenshots from the Actions artifacts.",
     "Add remaining recommended flows: 09-signup/trial, 10-job-schedule, 11-account-deletion, 13-photo-vision, 14-deep-links, 15-offline.",
