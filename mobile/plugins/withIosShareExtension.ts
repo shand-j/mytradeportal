@@ -86,6 +86,8 @@ function withShareExtensionXcodeProject(config: any) {
       project,
       target.pbxNativeTarget.buildConfigurationList
     );
+    const appVersion = config.version ?? "1.0.0";
+    const buildNumber = config.ios?.buildNumber ?? "1";
     for (const [, buildConfig] of configs) {
       buildConfig.buildSettings = {
         ...buildConfig.buildSettings,
@@ -96,6 +98,15 @@ function withShareExtensionXcodeProject(config: any) {
         SWIFT_VERSION: "5.0",
         TARGETED_DEVICE_FAMILY: ["1", "2"],
         IPHONEOS_DEPLOYMENT_TARGET: "15.0",
+        // Resolve the placeholder values used in the extension Info.plist so
+        // the compiled .appex can be installed on a simulator/device.
+        PRODUCT_NAME: EXTENSION_NAME,
+        PRODUCT_BUNDLE_IDENTIFIER: extensionBundleId,
+        EXECUTABLE_NAME: EXTENSION_NAME,
+        PRODUCT_MODULE_NAME: EXTENSION_NAME,
+        MARKETING_VERSION: appVersion,
+        CURRENT_PROJECT_VERSION: buildNumber,
+        DEVELOPMENT_LANGUAGE: "en",
       };
     }
 

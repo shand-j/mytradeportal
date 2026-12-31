@@ -75,7 +75,8 @@ etc. The button is hidden on web builds.
 simulator. The spike flows are `01-login.yaml`, `02-create-quote.yaml`,
 `03-create-invoice.yaml`, `04-tool-kit.yaml`, `05-create-certificate.yaml`,
 `06-share-in-quote.yaml`, `07-share-out-quote.yaml`,
-`08-vision-photo-quote.yaml`, and `12-settings-navigation.yaml`. Flows use deep
+`08-vision-photo-quote.yaml`, `10-job-schedule.yaml`, and
+`12-settings-navigation.yaml`. Flows use deep
 links (`mtp://...`) where possible so they do not depend on prior navigation
 state.
 

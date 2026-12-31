@@ -3,8 +3,8 @@
   "issue": "641",
   "title": "Launch readiness test report: staging build + EAS simulator + automation + exploratory",
   "base_ref": "main",
-  "base_sha": "98e87f0d3012b42de5a88d34e03245bae42d547b",
-  "date": "2026-12-30",
+  "base_sha": "2eeb2749df73010badad32c2f6a3b5fbae444ce9",
+  "date": "2026-12-31",
   "approach": "Q2 deterministic QE/evidence approach adapted to My Trade Portal: stable journey IDs, machine-readable evidence manifest, per-run artifacts, explicit blockers, no demo seeds, synthetic staging accounts only.",
   "environment": {
     "api_base": "https://api-staging-402432f9.up.railway.app",
@@ -72,6 +72,16 @@
       "e2e_status": "BLOCKED",
       "blocker": "EAS iOS simulator build succeeded (build 3e308e7e-999d-40ba-a983-2248cbf60c30) and the download step located the .app. The 'Boot simulator and install app' step failed with the exact error: 'No available iOS simulator found'. The xcrun simctl list output on the macos-latest runner wraps devices under a top-level 'devices' key; the workflow's jq query assumed direct runtime keys. Fixed in the working tree to handle both JSON shapes and create a simulator if needed.",
       "url": "https://github.com/shand-j/mytradeportal/actions/runs/52856155246"
+    },
+    {
+      "id": "52869385362",
+      "trigger": "workflow_dispatch",
+      "flow_filter": "",
+      "api_base_input": "https://api-staging-402432f9.up.railway.app",
+      "conclusion": "failure",
+      "e2e_status": "BLOCKED",
+      "blocker": "EAS iOS simulator build succeeded (build 323d3c41-b8a7-4ccc-91ed-d7663e58d103) and the simulator-discovery fix found/creating a UDID (74815C59-F2D8-41E2-BEEC-1E9FF785356A). The app install failed with: 'Simulator device failed to install the application. Invalid placeholder attributes. Underlying error: Failed to create app extension placeholder for .../MyTradePortal.app/PlugIns/MyTradePortalShareExtension.appex'. Root cause: the share extension target's build settings did not define EXECUTABLE_NAME, PRODUCT_MODULE_NAME, MARKETING_VERSION, CURRENT_PROJECT_VERSION or DEVELOPMENT_LANGUAGE, so the compiled Info.plist still contained unresolved placeholders. Fixed in the working tree by adding those build settings in mobile/plugins/withIosShareExtension.ts.",
+      "url": "https://github.com/shand-j/mytradeportal/actions/runs/52869385362"
     }
   ],
   "journeys": [
@@ -136,9 +146,20 @@
           "type": "workflow_fix",
           "path": ".github/workflows/mobile-maestro-smoke.yml",
           "note": "Updated simulator discovery to handle both direct runtime-key JSON and the modern 'devices' wrapper, with a fallback that creates an iPhone simulator on the newest available iOS runtime."
+        },
+        {
+          "type": "workflow_run",
+          "run_id": "52869385362",
+          "url": "https://github.com/shand-j/mytradeportal/actions/runs/52869385362",
+          "note": "EAS iOS simulator build succeeded (build 323d3c41-b8a7-4ccc-91ed-d7663e58d103), download succeeded, and the simulator-discovery fix found/created a UDID. The install step failed with 'Invalid placeholder attributes' because the share extension .appex still contained unresolved Info.plist placeholders."
+        },
+        {
+          "type": "code_fix",
+          "path": "mobile/plugins/withIosShareExtension.ts",
+          "note": "Added EXECUTABLE_NAME, PRODUCT_MODULE_NAME, MARKETING_VERSION, CURRENT_PROJECT_VERSION and DEVELOPMENT_LANGUAGE build settings to the extension target so the compiled Info.plist resolves all placeholders."
         }
       ],
-      "blocker": "EAS build and download are now green, but install is blocked by simctl device discovery on the macos-latest runner. The working-tree workflow fix must be re-run before Maestro flows can execute."
+      "blocker": "EAS build, download and simulator discovery are now green, but the app install is blocked by unresolved Info.plist placeholders in the share extension .appex. The working-tree plugin fix must be re-run before Maestro flows can execute."
     },
     {
       "id": "MTP-641-02",
@@ -182,9 +203,20 @@
           "run_id": "52848649442",
           "url": "https://github.com/shand-j/mytradeportal/actions/runs/52848649442",
           "note": "EAS iOS simulator build succeeded on post-#651 main with build ID ea0f0318-654c-4be9-a423-87dd1a1b995d, confirming the Share Extension target compiles and archives. Install blocked first by the download-path defect and then by simctl device discovery in run 52856155246."
+        },
+        {
+          "type": "workflow_run",
+          "run_id": "52869385362",
+          "url": "https://github.com/shand-j/mytradeportal/actions/runs/52869385362",
+          "note": "Install failed with 'Invalid placeholder attributes / Failed to create app extension placeholder'. The extension target was missing build settings for EXECUTABLE_NAME, PRODUCT_MODULE_NAME, MARKETING_VERSION, CURRENT_PROJECT_VERSION and DEVELOPMENT_LANGUAGE."
+        },
+        {
+          "type": "code_fix",
+          "path": "mobile/plugins/withIosShareExtension.ts",
+          "note": "Added the missing string build settings to the extension target so all Info.plist placeholders resolve at build time."
         }
       ],
-      "blocker": "A green EAS simulator install is required to verify the share extension. The build and download now succeed; the working-tree simulator-discovery fix must be re-run."
+      "blocker": "A green EAS simulator install is required to verify the share extension. The build and download now succeed and the simulator-discovery fix works, but the install is blocked by unresolved Info.plist placeholders in the extension .appex. The working-tree plugin fix must be re-run."
     },
     {
       "id": "MTP-641-05",
@@ -199,6 +231,20 @@
         }
       ],
       "blocker": "Blocked by simulator harness: the install step could not discover an iOS simulator UDID in run 52856155246. The workflow fix is applied; a re-run is required before flows can execute."
+    },
+    {
+      "id": "MTP-641-06",
+      "journey": "Job schedule",
+      "automation": "Maestro 10-job-schedule.yaml (added in this turn)",
+      "status": "BLOCKED",
+      "evidence": [
+        {
+          "type": "code_change",
+          "path": "mobile/maestro/flows/10-job-schedule.yaml",
+          "note": "New flow that converts the seeded quote to a scheduled job via the native date/time pickers; lint passes."
+        }
+      ],
+      "blocker": "Blocked by simulator harness: the working-tree fix for simulator discovery must be re-run before any flow (including this new one) can execute."
     }
   ],
   "remaining_gates": [
