@@ -59,3 +59,27 @@ def test_primary_credentials_are_always_required(monkeypatch: pytest.MonkeyPatch
 
     with pytest.raises(RuntimeError, match="SECURITY_ADMIN_PASSWORD"):
         SecurityConfig.validate()
+
+
+def test_local_synthetic_flag_detects_local_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SECURITY_ENVIRONMENT", "local")
+    monkeypatch.setenv("SECURITY_API_BASE_URL", "https://api.example.com")
+    assert SecurityConfig().is_local_synthetic is True
+
+
+def test_local_synthetic_flag_detects_localhost_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SECURITY_ENVIRONMENT", "staging")
+    monkeypatch.setenv("SECURITY_API_BASE_URL", "http://localhost:8000")
+    assert SecurityConfig().is_local_synthetic is True
+
+
+def test_production_flag_is_not_local_synthetic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SECURITY_ENVIRONMENT", "production")
+    monkeypatch.setenv("SECURITY_API_BASE_URL", "https://api.example.com")
+    assert SecurityConfig().is_local_synthetic is False

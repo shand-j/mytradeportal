@@ -973,7 +973,7 @@ without quoted, on-disk evidence is not a result.
 ### Security tests
 
 Security tests are marked with `pytest.mark.security` and are **not** run by
-default. They require live target credentials:
+default. They require live target credentials for production/staging runs:
 
 ```bash
 export SECURITY_API_BASE_URL=https://api-production-XXXX.up.railway.app
@@ -982,6 +982,14 @@ export SECURITY_ADMIN_EMAIL=admin@example.com
 export SECURITY_ADMIN_PASSWORD=...
 pytest -m security -v --no-cov
 ```
+
+The suite also runs against a local/synthetic stack for harness validation.
+Set `SECURITY_ENVIRONMENT=local` and point `SECURITY_API_BASE_URL` at a local
+API (e.g. `http://localhost:8000`). HTTPS, Secure cookie, setup-token,
+weak-password, rate-limiting and security-header assertions are skipped for
+local HTTP targets because they are only meaningful against production/staging
+configuration. Primary and secondary tenant credentials are still required for
+cross-tenant isolation tests; create two test tenants via `POST /tenants`.
 
 ---
 

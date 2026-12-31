@@ -22,7 +22,7 @@ def validate_target() -> None:
         for label, tenant_slug, email, password in credentials:
             response = client.post(
                 "/auth/login",
-                data={
+                json={
                     "tenant_slug": tenant_slug,
                     "email": email,
                     "password": password,

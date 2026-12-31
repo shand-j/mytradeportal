@@ -26,6 +26,8 @@ security/
 Security tests are marked with `pytest.mark.security` and are **not** run by
 default because they require live credentials.
 
+### Production / staging run
+
 ```bash
 source .venv/bin/activate
 
@@ -34,7 +36,7 @@ export SECURITY_ADMIN_BASE_URL=https://admin-production-XXXX.up.railway.app
 export SECURITY_TENANT_SLUG=demo
 export SECURITY_ADMIN_EMAIL=admin@example.com
 export SECURITY_ADMIN_PASSWORD=...
-# Optional: a second tenant for cross-tenant isolation tests
+# Required for cross-tenant isolation tests
 export SECURITY_SECONDARY_TENANT_SLUG=demo2
 export SECURITY_SECONDARY_ADMIN_EMAIL=admin2@example.com
 export SECURITY_SECONDARY_ADMIN_PASSWORD=...
@@ -42,17 +44,29 @@ export SECURITY_SECONDARY_ADMIN_PASSWORD=...
 pytest -m security -v --no-cov
 ```
 
-`SECURITY_ENVIRONMENT` defaults to `production`, so local runs that do not have
-secondary-tenant credentials should set it explicitly, for example:
+### Local / synthetic run
+
+For harness validation against a local stack, set `SECURITY_ENVIRONMENT=local`
+and point `SECURITY_API_BASE_URL` at the local API. HTTPS, Secure cookie,
+setup-token, weak-password, rate-limiting and security-header assertions are
+skipped because they are only meaningful against production/staging
+configuration. Primary and secondary tenants are still required for
+cross-tenant isolation tests; create them via `POST /tenants`.
 
 ```bash
-export SECURITY_ENVIRONMENT=local
-```
+source .venv/bin/activate
 
-The staging and production security environments require dedicated primary and
-secondary test tenants. The secondary credentials are required for cross-tenant
-isolation tests; the workflow fails fast rather than allowing a partial or
-skipped tenancy verdict.
+export SECURITY_ENVIRONMENT=local
+export SECURITY_API_BASE_URL=http://localhost:8000
+export SECURITY_TENANT_SLUG=security-primary
+export SECURITY_ADMIN_EMAIL=security-primary@example.com
+export SECURITY_ADMIN_PASSWORD=...
+export SECURITY_SECONDARY_TENANT_SLUG=security-secondary
+export SECURITY_SECONDARY_ADMIN_EMAIL=security-secondary@example.com
+export SECURITY_SECONDARY_ADMIN_PASSWORD=...
+
+pytest -m security -v --no-cov
+```
 
 ## Dependency Auditing
 
