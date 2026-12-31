@@ -54,6 +54,7 @@ from app.models import (  # noqa: E402
     Communication,
     Contact,
     Customer,
+    ElectricalCertificate,
     Invoice,
     Job,
     Notification,
@@ -63,9 +64,12 @@ from app.models import (  # noqa: E402
     QuoteRequest,
     Review,
     StripeAccount,
+    Subscription,
+    SubscriptionEntitlement,
     Tenant,
     User,
 )
+from app.plans import DEFAULT_PLAN_KEY  # noqa: E402
 from app.rls import bypass_rls_in_session  # noqa: E402
 from app.security import get_password_hash  # noqa: E402
 from app.utils.tenant_code import generate_unique_tenant_code  # noqa: E402
@@ -361,6 +365,57 @@ def _refresh_ai_feedback(quote: Quote) -> None:
     }
 
 
+async def _seed_subscription_for_tenant(
+    session: AsyncSession,
+    tenant: Tenant,
+    plan_key: str,
+) -> Subscription:
+    """Create an active subscription and entitlement so demo tenants are unlocked.
+
+    Demo tenants are local/staging only; the seed script refuses to run in
+    production. The entitlement channel is ``seed`` so it is clearly synthetic
+    and never conflicts with real Paddle or App Store events.
+    """
+    subscription = Subscription(
+        tenant_id=tenant.id,
+        plan_key=plan_key,
+        status="active",
+        current_period_start=NOW - timedelta(days=30),
+        current_period_end=NOW + timedelta(days=30),
+    )
+    session.add(subscription)
+    await session.flush()
+
+    entitlement = SubscriptionEntitlement(
+        tenant_id=tenant.id,
+        channel="seed",
+        product_id=f"seed-{plan_key}",
+        plan_key=plan_key,
+        subscription_id=f"seed-sub-{tenant.slug}",
+        status="active",
+        auto_renew_enabled=True,
+        expires_at=NOW + timedelta(days=365),
+        started_at=NOW,
+        event_id=f"seed-event-{tenant.slug}",
+        event_occurred_at=NOW,
+        raw_event_json={"source": "seed_demo_estate"},
+    )
+    session.add(entitlement)
+    return subscription
+
+
+def _seed_certificate_for_job(tenant: Tenant, job: Job) -> ElectricalCertificate:
+    """Create a reviewable EICR draft linked to a completed job."""
+    return ElectricalCertificate(
+        tenant_id=tenant.id,
+        job_id=job.id,
+        contact_id=job.contact_id,
+        status="draft",
+        payload={},
+        ai_metadata={"seeded": True, "review_required": True},
+    )
+
+
 def _make_quote(
     tenant: Tenant,
     contact: Contact,
@@ -461,6 +516,9 @@ async def seed_tenant(session: AsyncSession, spec: dict[str, Any]) -> dict[str, 
             onboarding_complete=True,
         )
     )
+
+    plan_key = spec["settings"].get("plan_tier", DEFAULT_PLAN_KEY)
+    await _seed_subscription_for_tenant(session, tenant, plan_key)
 
     password_hash = get_password_hash(SEED_PASSWORD)
 
@@ -849,6 +907,10 @@ async def seed_tenant(session: AsyncSession, spec: dict[str, Any]) -> dict[str, 
     session.add_all([job_scheduled, job_in_progress, job_completed])
     await session.flush()
 
+    # --- Certificates (Pro/Team demo tenants only) ---------------------------
+    if plan_key in {"pro", "business", "team"}:
+        session.add(_seed_certificate_for_job(tenant, job_completed))
+
     # --- Appointments (this week and next) -----------------------------------
     appointments = [
         Appointment(
@@ -1060,15 +1122,19 @@ SCOPED_COUNT_TABLES = (
     ("invoices", Invoice),
     ("payments", Payment),
     ("reviews", Review),
+    ("electrical_certificates", ElectricalCertificate),
+    ("subscriptions", Subscription),
 )
 
 
 async def verify_counts(session: AsyncSession, tenant_id: Any) -> dict[str, int]:
     counts: dict[str, int] = {}
     for name, model in SCOPED_COUNT_TABLES:
-        counts[name] = await session.scalar(
-            select(func.count()).select_from(model).where(model.tenant_id == tenant_id)
-        )
+        counts[name] = (
+            await session.scalar(
+                select(func.count()).select_from(model).where(model.tenant_id == tenant_id)
+            )
+        ) or 0
     return counts
 
 

@@ -4,6 +4,9 @@ Everything below is created by `scripts/seed_demo_estate.py` against the local
 Postgres. **All passwords are `GoLive2026!` — local testing only, never reuse
 anywhere else.**
 
+All staff and customer accounts are created **active and password-verified**;
+there is no email-verification step to complete before logging in.
+
 ## Seeding / reseeding
 
 ```bash
@@ -113,6 +116,16 @@ linked to the in-progress job), tomorrow, +2 days (cancelled), +3 days,
 invoice `payment_url` flow offers card payment exactly as in production.
 Receivables are Stripe-only; Paddle is platform subscription billing and never
 appears on invoice payments.
+
+**Subscriptions** — every seeded tenant gets an active `Subscription` row plus a
+synthetic cross-channel `SubscriptionEntitlement` (channel `seed`), so the demo
+estate is subscription-unlocked without calling Paddle or the App Store. Pro
+and Team tenants unlock certificates, AI follow-up and multi-user scheduling;
+the Bright Sparks tenant is seeded as Sole Trader.
+
+**Certificates** — Pro/Team tenants get one draft EICR (`ElectricalCertificate`)
+linked to the completed EICR job. It is ready to open, edit and issue in the
+certificate flow.
 
 **Reviews** — 3 per tenant: ratings 5/4/5, sources `in_app`/`google`, two
 `approved` (one with a business response), one `pending`.
