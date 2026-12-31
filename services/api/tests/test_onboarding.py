@@ -1,8 +1,14 @@
 """Tests for the progressive business-onboarding endpoints."""
 
 from datetime import datetime
+from uuid import uuid4
 
+from app.models import Tenant
+from app.routers.onboarding import update_onboarding_step
+from app.schemas import OnboardingStepUpdate
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
 _LAUNCH_GATE_STEPS = ["business_identity", "compliance", "services"]
 
@@ -36,6 +42,69 @@ async def test_multiple_steps_persist_across_requests(admin_client: AsyncClient)
         assert progress[step]["completed"] is True
 
     assert body["pending_steps"] == []
+
+
+async def test_step_write_from_stale_read_does_not_clobber_earlier_step(
+    test_database_url: str,
+) -> None:
+    """A step write based on a stale progress read must not drop earlier steps.
+
+    Regression #702: get_db commits after the response is sent, so the next
+    step PATCH could read onboarding_progress before the previous step's
+    commit landed; its whole-blob write then dropped business_identity and
+    launch failed "pending steps: business_identity" on the first attempt.
+    The endpoint now merges atomically in SQL. The shared-session test client
+    cannot overlap requests (and its outer transaction is invisible to other
+    connections), so this drives the endpoint from two sessions against a
+    committed tenant: session A loads the tenant (empty progress), session B
+    records business_identity and commits, then A records compliance from
+    its stale tenant object.
+    """
+    engine = create_async_engine(test_database_url, poolclass=NullPool)
+    tenant_id = None
+    try:
+        async with AsyncSession(engine, expire_on_commit=False) as setup:
+            tenant = Tenant(slug=f"stale-{uuid4().hex[:8]}", name="Stale Read Electrical")
+            setup.add(tenant)
+            await setup.commit()
+            tenant_id = tenant.id
+
+        async with AsyncSession(engine, expire_on_commit=False) as session_a:
+            tenant_a = await session_a.get(Tenant, tenant_id)
+            assert tenant_a is not None
+            assert tenant_a.onboarding_progress == {}
+
+            async with AsyncSession(engine, expire_on_commit=False) as session_b:
+                tenant_b = await session_b.get(Tenant, tenant_id)
+                assert tenant_b is not None
+                await update_onboarding_step(
+                    "business_identity",
+                    OnboardingStepUpdate(step="business_identity", value={"trading_name": "Acme"}),
+                    tenant_b,
+                    None,
+                    session_b,
+                )
+                await session_b.commit()
+
+            result = await update_onboarding_step(
+                "compliance",
+                OnboardingStepUpdate(step="compliance", value={"scheme": "napit"}),
+                tenant_a,
+                None,
+                session_a,
+            )
+            await session_a.commit()
+
+        assert result.onboarding_progress["business_identity"]["completed"] is True
+        assert result.onboarding_progress["compliance"]["completed"] is True
+    finally:
+        if tenant_id is not None:
+            async with AsyncSession(engine) as cleanup:
+                existing = await cleanup.get(Tenant, tenant_id)
+                if existing is not None:
+                    await cleanup.delete(existing)
+                    await cleanup.commit()
+        await engine.dispose()
 
 
 async def test_launch_succeeds_after_all_steps(admin_client: AsyncClient) -> None:
