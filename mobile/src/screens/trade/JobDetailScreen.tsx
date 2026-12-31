@@ -11,7 +11,7 @@ import { Text } from "../../components/ui/Text";
 import { Screen } from "../../components/ui/Screen";
 import { fetchQuote } from "../../api/quotes";
 import { JobPhotoKind, MeasurementEntry } from "../../api/jobs";
-import { useQuoteRoundingIncrement } from "../../api/businesses";
+import { useQuoteRoundingIncrement, useTenantVatRate } from "../../api/businesses";
 import { ApiError } from "../../lib/apiClient";
 import { parseServerDate, toLocalIsoDate } from "../../lib/datetime";
 import { formatDateNumericUK, formatMoneyGBP, roundUpToIncrement } from "../../lib/format";
@@ -219,13 +219,15 @@ export function JobDetailScreen({
   // Quote-less invoices are scratch invoices: the backend rounds the total up
   // once at creation per the tenant setting, so the preview must round too.
   const roundingIncrement = useQuoteRoundingIncrement();
+  const tenantVatRate = useTenantVatRate();
+  const effectiveVatRate = vatRate ?? tenantVatRate ?? 0;
   const totals = useMemo(() => {
     const subtotal = items.reduce((sum, i) => sum + i.amount, 0);
-    const vat = subtotal * (vatRate ?? 0.2);
+    const vat = subtotal * effectiveVatRate;
     const rawTotal = subtotal + vat;
     const total = roundUpToIncrement(rawTotal, roundingIncrement);
     return { subtotal, vat, uplift: total - rawTotal, total };
-  }, [items, vatRate, roundingIncrement]);
+  }, [items, effectiveVatRate, roundingIncrement]);
 
   const handleStart = async () => {
     try {
@@ -870,14 +872,16 @@ export function JobDetailScreen({
                           {formatMoneyGBP(parseFloat(sourceQuote.subtotal) || 0)}
                         </Text>
                       </View>
-                      <View className="flex-row justify-between">
-                        <Text variant="caption" color="secondary">
-                          VAT
-                        </Text>
-                        <Text variant="caption" color="secondary">
-                          {formatMoneyGBP(parseFloat(sourceQuote.vatAmount) || 0)}
-                        </Text>
-                      </View>
+                      {parseFloat(sourceQuote.vatRate) > 0 && (
+                        <View className="flex-row justify-between">
+                          <Text variant="caption" color="secondary">
+                            VAT
+                          </Text>
+                          <Text variant="caption" color="secondary">
+                            {formatMoneyGBP(parseFloat(sourceQuote.vatAmount) || 0)}
+                          </Text>
+                        </View>
+                      )}
                       <View className="flex-row justify-between">
                         <Text variant="body" weight="bold">
                           Total
@@ -932,14 +936,16 @@ export function JobDetailScreen({
                   £{totals.subtotal.toFixed(2)}
                 </Text>
               </View>
-              <View className="flex-row justify-between">
-                <Text variant="caption" color="secondary">
-                  VAT ({((vatRate ?? 0.2) * 100).toFixed(0)}%)
-                </Text>
-                <Text variant="caption" color="secondary">
-                  £{totals.vat.toFixed(2)}
-                </Text>
-              </View>
+              {effectiveVatRate > 0 && (
+                <View className="flex-row justify-between">
+                  <Text variant="caption" color="secondary">
+                    VAT ({(effectiveVatRate * 100).toFixed(0)}%)
+                  </Text>
+                  <Text variant="caption" color="secondary">
+                    £{totals.vat.toFixed(2)}
+                  </Text>
+                </View>
+              )}
               {totals.uplift > 0.004 && (
                 <View className="flex-row justify-between">
                   <Text variant="caption" color="secondary">

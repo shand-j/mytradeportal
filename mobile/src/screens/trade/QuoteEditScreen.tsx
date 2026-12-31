@@ -345,7 +345,7 @@ export function QuoteEditScreen({
       await Share.share({
         url: pdfUri,
         title: `Quote: ${seedQuote.title}`,
-        message: `Quote for ${seedQuote.title} — ${total} inc VAT`,
+        message: `Quote for ${seedQuote.title} — ${total}${vatRate > 0 ? " inc VAT" : ""}`,
       });
     } catch (err) {
       setShareError(err instanceof Error ? err.message : "Couldn't share this quote.");
@@ -929,14 +929,16 @@ export function QuoteEditScreen({
               {formatMoneyGBP(totals.subtotal)}
             </Text>
           </View>
-          <View>
-            <Text variant="caption" color="secondary">
-              VAT ({(vatRate * 100).toFixed(0)}%)
-            </Text>
-            <Text variant="caption" color="secondary">
-              {formatMoneyGBP(totals.vat)}
-            </Text>
-          </View>
+          {isVatRegistered && (
+            <View>
+              <Text variant="caption" color="secondary">
+                VAT ({(vatRate * 100).toFixed(0)}%)
+              </Text>
+              <Text variant="caption" color="secondary">
+                {formatMoneyGBP(totals.vat)}
+              </Text>
+            </View>
+          )}
           {totals.uplift > 0.004 && (
             <View>
               <Text variant="caption" color="secondary">

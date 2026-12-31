@@ -258,6 +258,7 @@ class TenantRead(BaseModel):
     )
     minimum_charge: float = Field(default=0.0, serialization_alias="minimumCharge")
     vat_rate: float = Field(default=20.0, serialization_alias="vatRate")
+    vat_registered: bool = Field(default=False, serialization_alias="vatRegistered")
 
     # Plan / integrations
     plan_tier: str = Field(default="starter", serialization_alias="planTier")

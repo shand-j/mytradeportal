@@ -13,6 +13,7 @@ import { createInvoice } from "../../api/invoices";
 import { useJobDetail } from "../../api/jobs";
 import { ApiError } from "../../lib/apiClient";
 import { formatMoneyGBP } from "../../lib/format";
+import { useTenantVatRate } from "../../api/businesses";
 
 type EditableLine = {
   id: string;
@@ -68,6 +69,8 @@ export function InvoiceCreateScreen({
   const [sourceQuoteId, setSourceQuoteId] = useState<string | null>(null);
   const [generatedQuoteId, setGeneratedQuoteId] = useState<string | null>(null);
   const [vatRate, setVatRate] = useState<number | null>(null);
+  const tenantVatRate = useTenantVatRate();
+  const effectiveVatRate = vatRate ?? tenantVatRate ?? null;
   // Total of the quote the current (unedited) lines came from, incl. any
   // rounding uplift — shown instead of a locally recomputed total so the
   // footer matches what the backend will mirror onto the invoice.
@@ -330,15 +333,15 @@ export function InvoiceCreateScreen({
               <Text variant="caption" color="secondary">
                 {matchedQuoteTotal !== null
                   ? "Total as quoted"
-                  : vatRate !== null
-                    ? `Total incl. VAT (${(vatRate * 100).toFixed(0)}%)`
-                    : "VAT is applied per your registration"}
+                  : effectiveVatRate !== null && effectiveVatRate > 0
+                    ? `Total incl. VAT (${(effectiveVatRate * 100).toFixed(0)}%)`
+                    : "Total"}
               </Text>
               <Text variant="title" weight="bold">
                 {matchedQuoteTotal !== null
                   ? formatMoneyGBP(matchedQuoteTotal)
-                  : vatRate !== null
-                    ? formatMoneyGBP(subtotal * (1 + vatRate))
+                  : effectiveVatRate !== null
+                    ? formatMoneyGBP(subtotal * (1 + effectiveVatRate))
                     : formatMoneyGBP(subtotal)}
               </Text>
             </View>

@@ -376,3 +376,17 @@ async def test_non_vat_registered_tenant_cannot_raise_vat_on_update(
     response = await admin_client.patch(f"/quotes/{quote['id']}", json={"title": "No VAT change"})
     assert response.status_code == 200
     assert _rate(response.json()) == ZERO_VAT
+
+
+async def test_tenant_me_exposes_vat_registered(admin_client: AsyncClient) -> None:
+    """Mobile previews read /tenants/me to avoid labelling totals with VAT
+    for non-registered tenants (#697)."""
+    await _set_vat_registered(admin_client, False)
+    response = await admin_client.get("/tenants/me")
+    assert response.status_code == 200, response.text
+    assert response.json()["vatRegistered"] is False
+
+    await _set_vat_registered(admin_client, True)
+    response = await admin_client.get("/tenants/me")
+    assert response.status_code == 200, response.text
+    assert response.json()["vatRegistered"] is True
