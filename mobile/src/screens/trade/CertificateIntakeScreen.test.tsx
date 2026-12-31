@@ -50,7 +50,16 @@ vi.mock("../../stores/authStore", () => ({
 const mockJob = {
   id: "job-1",
   title: "EICR inspection",
-  customer: { id: "cust-1", name: "Demo Customer", address: "1 Test Lane" },
+  address: "2 Site Road",
+  postcode: "SK8 1AA",
+  customer: {
+    id: "cust-1",
+    name: "Demo Customer",
+    address: "1 Test Lane",
+    postcode: "SK8 2BB",
+    email: "demo@example.com",
+    phone: "07000000000",
+  },
 };
 
 const useJobDetail = vi.fn();
@@ -98,15 +107,23 @@ function baseCertificate() {
     standard: "BS 7671",
     status: "draft",
     generationError: null,
-    aiMetadata: {},
+    aiMetadata: { prefillSources: { clientName: "Customer record" } },
     issuedByName: null,
     issuedAt: null,
     payload: {
       clientName: "Demo Customer",
-      clientAddress: "1 Test Lane",
-      installationAddress: "1 Test Lane",
+      clientAddress: "1 Test Lane, SK8 2BB",
+      clientEmail: "demo@example.com",
+      clientPhone: "07000000000",
+      installationAddress: "2 Site Road, SK8 1AA",
+      jobReference: "EICR inspection",
+      reasonForReport: "",
+      premisesType: "",
       inspectionDate: null,
-      inspectorName: "",
+      inspectorName: "Demo Inspector",
+      inspectorCompany: "Demo Electrical",
+      inspectorAddress: "",
+      inspectorContact: "",
       qualificationReference: "",
       extent: "",
       limitations: "",
@@ -140,12 +157,16 @@ describe("CertificateIntakeScreen", () => {
     const { draftCertificate } = await import("../../api/certificates");
     (draftCertificate as ReturnType<typeof vi.fn>).mockResolvedValue(certificate);
 
+    expect(screen.getByTestId("certificate-prefill-summary")).toBeTruthy();
+    expect(screen.getByText(/Installation: 2 Site Road, SK8 1AA/)).toBeTruthy();
+
     changeText("certificate-transcript", "Circuit 1 has no RCD");
     press("certificate-generate");
 
     await waitFor(() =>
       expect(screen.queryByText("Draft: verify every field")).toBeTruthy()
     );
+    expect(screen.getByTestId("certificate-prefill-sources")).toBeTruthy();
 
     press("certificate-add-circuit");
     expect(screen.getByTestId("circuit-form-save")).toBeTruthy();

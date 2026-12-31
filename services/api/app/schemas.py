@@ -901,6 +901,11 @@ class JobCreate(BaseModel):
     notes: str | None = None
     measurements: list[MeasurementEntry] = Field(default_factory=list)
     assigned_user_id: UUID | None = None
+    # Site address when the work is not at the customer's address (e.g. a
+    # landlord's rental). Defaults to the contact address at creation;
+    # certificates prefill the installation address from here.
+    address: str | None = None
+    postcode: str | None = Field(default=None, max_length=20)
 
     _normalize_schedule = field_validator("scheduled_start", "scheduled_end", mode="after")(
         _strip_tz
@@ -2589,9 +2594,20 @@ class CertificateCircuitResult(BaseModel):
 class CertificatePayload(BaseModel):
     client_name: str = ""
     client_address: str = ""
+    client_email: str = ""
+    client_phone: str = ""
     installation_address: str = ""
+    # Prefilled from the job/contact/tenant record at draft time (see
+    # routers.certificates._prefill_payload); every field stays editable and
+    # ai_metadata["prefill_sources"] records where each value came from.
+    job_reference: str = ""
+    reason_for_report: str = ""
+    premises_type: str = ""
     inspection_date: date | None = None
     inspector_name: str = ""
+    inspector_company: str = ""
+    inspector_address: str = ""
+    inspector_contact: str = ""
     qualification_reference: str = ""
     extent: str = ""
     limitations: str = ""
