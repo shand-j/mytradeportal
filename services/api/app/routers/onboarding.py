@@ -6,12 +6,13 @@ from urllib.parse import urlparse
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import cast, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import CurrentUserDep, TenantDep
-from app.models import BusinessService
+from app.models import BusinessService, Tenant
 from app.rls import set_tenant_in_session
 from app.schemas import OnboardingStatusRead, OnboardingStepUpdate
 
@@ -158,11 +159,28 @@ async def update_onboarding_step(
                     detail="Review link must be a valid https:// URL.",
                 )
 
-    # Copy the JSONB dict so the reassignment below is a genuinely new object.
-    # Mutating the existing dict in place is not tracked by SQLAlchemy, which
-    # would silently drop every step after the first.
-    progress: dict[str, Any] = dict(tenant.onboarding_progress or {})
-    progress[step_name] = {"completed": True, "value": data.value}
+    # Merge this step into onboarding_progress atomically in SQL (#702).
+    # get_db commits after the response is sent, so the client's next step
+    # PATCH can read the blob before this step's commit lands; a whole-blob
+    # read-modify-write from that stale read silently dropped the earlier
+    # step (business_identity vanished, launch then failed "pending steps").
+    # The JSONB || merge applies to the latest row version once the row lock
+    # is granted, so overlapping step writes accumulate instead of clobbering.
+    step_entry = {step_name: {"completed": True, "value": data.value}}
+    progress: dict[str, Any] = (
+        await db.scalar(
+            update(Tenant)
+            .where(Tenant.id == tenant.id)
+            .values(
+                onboarding_progress=Tenant.onboarding_progress.op("||")(cast(step_entry, JSONB))
+            )
+            .returning(Tenant.onboarding_progress)
+        )
+        or {}
+    )
+    # The ORM object still holds the pre-merge blob; expire it so the flush
+    # below cannot write the stale value back over the merged one.
+    db.expire(tenant, ["onboarding_progress"])
 
     if step_name == "services":
         await _sync_business_services(db, tenant.id, data.value)
@@ -232,9 +250,18 @@ async def update_onboarding_step(
         tenant.status = "active"
         tenant.launched_at = datetime.utcnow()
 
-    tenant.onboarding_progress = progress
     await db.flush()
-    return await get_onboarding_status(tenant, current_user, db)
+    # Build the response from the merged progress returned above rather than
+    # re-reading the (expired) ORM attribute.
+    launch_enabled = tenant.status == "active" or (
+        len(pending_steps) == 0 and tenant.status in {"onboarding", "provisional"}
+    )
+    return OnboardingStatusRead(
+        status=tenant.status,
+        onboarding_progress=progress,
+        launch_enabled=launch_enabled,
+        pending_steps=pending_steps,
+    )
 
 
 @router.post("/launch", status_code=status.HTTP_200_OK, response_model=OnboardingStatusRead)

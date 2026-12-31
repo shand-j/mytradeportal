@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../lib/apiClient";
+import { api, ApiError } from "../lib/apiClient";
 import { loginWithToken } from "./auth";
 import { checkEmailAvailability, registerBusiness } from "./onboarding";
 
@@ -59,6 +59,40 @@ describe("onboarding public signup (#689)", () => {
       input.password,
       "volt-test-abc123"
     );
+  });
+
+  it("re-records steps and retries launch on pending-steps rejection (#702)", async () => {
+    let launchAttempts = 0;
+    vi.mocked(api.post).mockImplementation(async (path: string) => {
+      if (path === "/auth/signup") return { tenantSlug: "volt-test-abc123" };
+      if (path === "/onboarding/launch") {
+        launchAttempts += 1;
+        if (launchAttempts === 1) {
+          throw new ApiError(400, "Cannot launch; pending steps: business_identity");
+        }
+        return {};
+      }
+      return {};
+    });
+    vi.mocked(api.patch).mockResolvedValue({});
+    vi.mocked(loginWithToken).mockResolvedValue({
+      user: { id: "u1" } as never,
+      tenantSlug: "volt-test-abc123",
+    });
+
+    await registerBusiness({
+      ...input,
+      identity: { tradingName: input.tradingName },
+      compliance: { scheme: "niceic" },
+      services: ["eicr"],
+    });
+
+    expect(launchAttempts).toBe(2);
+    // Steps recorded twice: initial pass + recovery pass.
+    const identityCalls = vi
+      .mocked(api.patch)
+      .mock.calls.filter(([path]) => path === "/onboarding/step/business_identity");
+    expect(identityCalls).toHaveLength(2);
   });
 
   it("checks email availability via the public endpoint", async () => {

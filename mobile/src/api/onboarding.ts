@@ -59,6 +59,32 @@ async function completeStep(step: string, value: Record<string, unknown>): Promi
 }
 
 /**
+ * Launch, recovering once from a "pending steps" rejection (#702): the API
+ * commits each step after its response is sent, so the launch call can read
+ * progress before the last step's commit lands (or a step write was lost to
+ * an overlapping stale read). Re-recording the steps is idempotent, and by
+ * the retry the earlier commits have landed, so a fresh signup launches on
+ * the first attempt instead of bouncing the user back through the wizard.
+ */
+async function launchOnboarding(recordSteps: () => Promise<void>): Promise<void> {
+  await recordSteps();
+  try {
+    await api.post("/onboarding/launch");
+  } catch (err) {
+    if (
+      err instanceof ApiError &&
+      err.status === 400 &&
+      err.detail.toLowerCase().includes("pending steps")
+    ) {
+      await recordSteps();
+      await api.post("/onboarding/launch");
+      return;
+    }
+    throw err;
+  }
+}
+
+/**
  * The branding step can stage a picked logo (a local file URI) for upload
  * after registration. The URI is meaningless server-side, so it is stripped
  * before the branding step is recorded.
@@ -105,18 +131,19 @@ export async function completeOnboardingSteps(
   const services = (data.services ?? {}) as Record<string, unknown>;
   const branding = (data.branding ?? {}) as Record<string, unknown>;
   const tax = (data.tax ?? {}) as Record<string, unknown>;
-  await completeStep("business_identity", identity);
-  await completeStep("compliance", compliance);
-  await completeStep("services", {
-    services: (services.services as string[] | undefined) ?? [],
+  await launchOnboarding(async () => {
+    await completeStep("business_identity", identity);
+    await completeStep("compliance", compliance);
+    await completeStep("services", {
+      services: (services.services as string[] | undefined) ?? [],
+    });
+    if (!branding.skipped && Object.keys(branding).length > 0) {
+      await completeStep("branding", withoutLogoAsset(branding));
+    }
+    if (Object.keys(tax).length > 0) {
+      await completeStep("tax", tax);
+    }
   });
-  if (!branding.skipped && Object.keys(branding).length > 0) {
-    await completeStep("branding", withoutLogoAsset(branding));
-  }
-  if (Object.keys(tax).length > 0) {
-    await completeStep("tax", tax);
-  }
-  await api.post("/onboarding/launch");
 }
 
 /**
@@ -160,16 +187,17 @@ export async function registerBusiness(input: RegisterBusinessInput): Promise<Ap
     user = session.user;
   }
 
-  await completeStep("business_identity", input.identity ?? { tradingName: input.tradingName });
-  await completeStep("compliance", input.compliance ?? {});
-  await completeStep("services", { services: input.services ?? [] });
-  if (input.branding) {
-    await completeStep("branding", withoutLogoAsset(input.branding));
-  }
-  if (input.tax) {
-    await completeStep("tax", input.tax);
-  }
-  await api.post("/onboarding/launch");
+  await launchOnboarding(async () => {
+    await completeStep("business_identity", input.identity ?? { tradingName: input.tradingName });
+    await completeStep("compliance", input.compliance ?? {});
+    await completeStep("services", { services: input.services ?? [] });
+    if (input.branding) {
+      await completeStep("branding", withoutLogoAsset(input.branding));
+    }
+    if (input.tax) {
+      await completeStep("tax", input.tax);
+    }
+  });
 
   return user;
 }
