@@ -66,33 +66,38 @@ name: Create EICR certificate
 - tapOn:
     id: "certificate-add-circuit"
 
+- assertVisible: "Add circuit"
+
 - tapOn:
-    id: "certificate-circuit-0-reference"
+    id: "circuit-form-reference"
 - inputText: "Circuit 1"
 
 - tapOn:
-    id: "certificate-circuit-0-description"
+    id: "circuit-form-description"
 - inputText: "Kitchen sockets"
 
 - tapOn:
-    id: "certificate-circuit-0-device"
+    id: "circuit-form-device"
 - inputText: "RCBO"
 
 - tapOn:
-    id: "certificate-circuit-0-rating"
+    id: "circuit-form-rating"
 - inputText: "32"
 
 - tapOn:
-    id: "certificate-circuit-0-zs"
+    id: "circuit-form-zs"
 - inputText: "0.45"
 
 - tapOn:
-    id: "certificate-circuit-0-ir"
+    id: "circuit-form-ir"
 - inputText: "500"
 
 - tapOn:
-    id: "certificate-circuit-0-rcd"
+    id: "circuit-form-rcd"
 - inputText: "22"
+
+- tapOn:
+    id: "circuit-form-save"
 
 - scrollUntilVisible:
     element:

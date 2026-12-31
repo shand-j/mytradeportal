@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { Linking, Modal, Platform, ScrollView, Share, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  View,
+} from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { WebView } from "react-native-webview";
@@ -20,6 +29,7 @@ import { attachJobMedia, useJobDetail } from "../../api/jobs";
 import { uploadFileToApi } from "../../api/uploads";
 import { useAuthStore } from "../../stores/authStore";
 import { ApiError } from "../../lib/apiClient";
+import { CircuitFormModal } from "../../components/trade/CircuitFormModal";
 import { AiProcessingNotice } from "../../components/ui/AiProcessingNotice";
 import { Button } from "../../components/ui/Button";
 import { FormField } from "../../components/ui/FormField";
@@ -47,18 +57,6 @@ function displayDate(value: string | null): string {
   return match ? `${match[3]}-${match[2]}-${match[1]}` : value;
 }
 
-const emptyCircuit = (): CertificateCircuit => ({
-  circuitReference: "",
-  description: "",
-  protectiveDevice: "",
-  ratingAmps: "",
-  zsOhms: "",
-  insulationResistanceMegohms: "",
-  polarityVerified: null,
-  rcdTripMs: "",
-  notes: "",
-});
-
 const emptyObservation = (): CertificateObservation => ({
   code: "C3",
   description: "",
@@ -81,6 +79,10 @@ export function CertificateIntakeScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdfUri, setPdfUri] = useState<string | null>(null);
+  const [circuitModalOpen, setCircuitModalOpen] = useState(false);
+  const [editingCircuitIndex, setEditingCircuitIndex] = useState<number | null>(
+    null
+  );
 
   const generate = async () => {
     if (!jobId || transcript.trim().length < 5) return;
@@ -219,16 +221,6 @@ export function CertificateIntakeScreen() {
     }
   };
 
-  const updateCircuit = (index: number, patch: Partial<CertificateCircuit>) => {
-    if (!payload) return;
-    setField(
-      "circuits",
-      payload.circuits.map((circuit, position) =>
-        position === index ? { ...circuit, ...patch } : circuit
-      )
-    );
-  };
-
   const updateObservation = (index: number, patch: Partial<CertificateObservation>) => {
     if (!payload) return;
     setField(
@@ -239,12 +231,49 @@ export function CertificateIntakeScreen() {
     );
   };
 
+  const openAddCircuit = () => {
+    setEditingCircuitIndex(null);
+    setCircuitModalOpen(true);
+  };
+
+  const openEditCircuit = (index: number) => {
+    setEditingCircuitIndex(index);
+    setCircuitModalOpen(true);
+  };
+
+  const saveCircuit = (circuit: CertificateCircuit) => {
+    if (!payload) return;
+    if (editingCircuitIndex === null) {
+      setField("circuits", [...payload.circuits, circuit]);
+    } else {
+      setField(
+        "circuits",
+        payload.circuits.map((c, i) => (i === editingCircuitIndex ? circuit : c))
+      );
+    }
+    setCircuitModalOpen(false);
+    setEditingCircuitIndex(null);
+  };
+
+  const cancelCircuit = () => {
+    setCircuitModalOpen(false);
+    setEditingCircuitIndex(null);
+  };
+
   const issued = certificate?.status === "issued";
 
   return (
     <Screen>
       <Header title="Amendment 4 EICR" onBack={() => router.back()} />
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 pb-8">
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="gap-4 pb-8"
+          keyboardShouldPersistTaps="handled"
+        >
         <Text variant="body" color="secondary">
           {job?.title ?? (isLoading ? "Loading job…" : "Inspection report")}
         </Text>
@@ -339,23 +368,33 @@ export function CertificateIntakeScreen() {
             <View className="gap-3 rounded-2xl bg-slate-100 p-4">
               <Text variant="body" weight="semibold">Circuit details and test results</Text>
               {payload.circuits.map((circuit, index) => (
-                <View key={index} className="gap-2 border-b border-slate-200 pb-3">
-                  <FormField label="Circuit reference" value={circuit.circuitReference} onChangeText={(v) => updateCircuit(index, { circuitReference: v })} editable={!issued} testID={`certificate-circuit-${index}-reference`} />
-                  <FormField label="Circuit description" value={circuit.description} onChangeText={(v) => updateCircuit(index, { description: v })} editable={!issued} testID={`certificate-circuit-${index}-description`} />
-                  <FormField label="Protective device" value={circuit.protectiveDevice} onChangeText={(v) => updateCircuit(index, { protectiveDevice: v })} editable={!issued} testID={`certificate-circuit-${index}-device`} />
-                  <FormField label="Rating (A)" value={circuit.ratingAmps} onChangeText={(v) => updateCircuit(index, { ratingAmps: v })} editable={!issued} testID={`certificate-circuit-${index}-rating`} />
-                  <FormField label="Zs (ohms)" value={circuit.zsOhms} onChangeText={(v) => updateCircuit(index, { zsOhms: v })} editable={!issued} testID={`certificate-circuit-${index}-zs`} />
-                  <FormField label="Insulation resistance (Mohms)" value={circuit.insulationResistanceMegohms} onChangeText={(v) => updateCircuit(index, { insulationResistanceMegohms: v })} editable={!issued} testID={`certificate-circuit-${index}-ir`} />
-                  <FormField label="RCD trip time (ms)" value={circuit.rcdTripMs} onChangeText={(v) => updateCircuit(index, { rcdTripMs: v })} editable={!issued} testID={`certificate-circuit-${index}-rcd`} />
-                  <FormField label="Circuit notes" value={circuit.notes} onChangeText={(v) => updateCircuit(index, { notes: v })} editable={!issued} testID={`certificate-circuit-${index}-notes`} />
-                </View>
+                <Pressable
+                  key={index}
+                  testID={`certificate-circuit-${index}`}
+                  onPress={() => openEditCircuit(index)}
+                  disabled={issued}
+                >
+                  <View className="flex-row items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                    <View className="flex-1">
+                      <Text variant="body" weight="semibold" numberOfLines={1}>
+                        {circuit.circuitReference || `Circuit ${index + 1}`}
+                      </Text>
+                      {circuit.description ? (
+                        <Text variant="caption" color="secondary" numberOfLines={1}>
+                          {circuit.description}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text variant="caption" color="secondary">Edit</Text>
+                  </View>
+                </Pressable>
               ))}
               {!issued && (
                 <Button
                   testID="certificate-add-circuit"
                   title="Add circuit"
                   variant="outline"
-                  onPress={() => setField("circuits", [...payload.circuits, emptyCircuit()])}
+                  onPress={openAddCircuit}
                 />
               )}
             </View>
@@ -441,6 +480,18 @@ export function CertificateIntakeScreen() {
           </>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
+
+      <CircuitFormModal
+        visible={circuitModalOpen}
+        initial={
+          editingCircuitIndex !== null && payload
+            ? payload.circuits[editingCircuitIndex]
+            : null
+        }
+        onSave={saveCircuit}
+        onCancel={cancelCircuit}
+      />
 
       <Modal visible={!!pdfUri} animationType="slide" onRequestClose={() => setPdfUri(null)}>
         <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>

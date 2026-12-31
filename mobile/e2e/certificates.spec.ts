@@ -46,13 +46,14 @@ test("completed job drafts and issues a reviewed Amendment 4 EICR with remedial 
   await fill(page, "certificate-limitations", "No access above fixed loft insulation");
   await fill(page, "certificate-supply", "TN-C-S, 100A supply");
   await tap(page, "certificate-add-circuit");
-  await fill(page, "certificate-circuit-0-reference", "Circuit 1");
-  await fill(page, "certificate-circuit-0-description", "Kitchen sockets");
-  await fill(page, "certificate-circuit-0-device", "RCBO");
-  await fill(page, "certificate-circuit-0-rating", "32");
-  await fill(page, "certificate-circuit-0-zs", "0.45");
-  await fill(page, "certificate-circuit-0-ir", "500");
-  await fill(page, "certificate-circuit-0-rcd", "22");
+  await fill(page, "circuit-form-reference", "Circuit 1");
+  await fill(page, "circuit-form-description", "Kitchen sockets");
+  await fill(page, "circuit-form-device", "RCBO");
+  await fill(page, "circuit-form-rating", "32");
+  await fill(page, "circuit-form-zs", "0.45");
+  await fill(page, "circuit-form-ir", "500");
+  await fill(page, "circuit-form-rcd", "22");
+  await tap(page, "circuit-form-save");
   await tap(page, "certificate-assessment-unsatisfactory");
 
   const saveResponse = page.waitForResponse(
