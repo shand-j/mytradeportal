@@ -1060,3 +1060,65 @@ async def test_customer_lists_and_views_invoices(client: AsyncClient, db: AsyncS
     detail = await client.get(f"/customer/invoices/{invoice.id}", headers=auth)
     assert detail.status_code == 200, detail.text
     assert detail.json()["total"] == "120.00"
+
+
+async def test_register_capitalised_email_links_sent_quote_and_invoice(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    """#695: electrician sent a standalone quote/invoice to a CRM contact
+    captured with a lowercase email; the customer registers with the same
+    email capitalised (app auto-capitalises). Registration must reuse that
+    contact — not fork one — so the sent quote/invoice are visible and the
+    quote can be accepted."""
+    slug = f"cust-{uuid4().hex[:8]}"
+    tenant = await _create_tenant(db, slug)
+    email = f"jane-{uuid4().hex[:6]}@example.com"
+
+    await set_tenant_in_session(db, tenant.id)
+    contact = Contact(tenant_id=tenant.id, name="Jane Homeowner", email=email)
+    db.add(contact)
+    await db.flush()
+    quote = Quote(
+        tenant_id=tenant.id,
+        contact_id=contact.id,
+        title="Consumer unit replacement",
+        status="sent",
+        sent_at=datetime.utcnow(),
+    )
+    invoice = Invoice(
+        tenant_id=tenant.id,
+        contact_id=contact.id,
+        invoice_number=f"INV-{uuid4().hex[:6].upper()}",
+        status="sent",
+        issue_date=datetime.utcnow(),
+        due_date=datetime.utcnow() + timedelta(days=14),
+        subtotal=Decimal("100.00"),
+        vat_rate=Decimal("0.20"),
+        vat_amount=Decimal("20.00"),
+        total=Decimal("120.00"),
+    )
+    db.add_all([quote, invoice])
+    await db.commit()
+
+    capitalised = email[0].upper() + email[1:]
+    reg = await client.post("/customer/register", json=_register_payload(slug, capitalised))
+    assert reg.status_code == 201, reg.text
+    headers = {"Authorization": f"Bearer {reg.json()['accessToken']}"}
+
+    await bypass_rls_in_session(db)
+    contacts = (
+        (await db.execute(select(Contact).where(Contact.tenant_id == tenant.id))).scalars().all()
+    )
+    assert len(contacts) == 1
+    assert contacts[0].id == contact.id
+
+    quotes = await client.get("/customer/quotes", headers=headers)
+    assert quotes.status_code == 200, quotes.text
+    assert [row["id"] for row in quotes.json()] == [str(quote.id)]
+
+    invoices = await client.get("/customer/invoices", headers=headers)
+    assert invoices.status_code == 200, invoices.text
+    assert [row["id"] for row in invoices.json()] == [str(invoice.id)]
+
+    accept = await client.post(f"/customer/quotes/{quote.id}/accept", headers=headers)
+    assert accept.status_code == 200, accept.text

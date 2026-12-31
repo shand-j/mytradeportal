@@ -12,8 +12,8 @@ import { Text } from "../../components/ui/Text";
 import { CustomerQuoteRequestFlow } from "./CustomerQuoteRequestFlow";
 import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { useBusiness } from "../../theme/ThemeProvider";
-import { useMyRequests, CustomerRequest } from "../../api/quoteRequests";
-import { useAcceptCustomerQuote, useRejectCustomerQuote } from "../../api/quotes";
+import { useMyRequests, standaloneQuotes, CustomerRequest } from "../../api/quoteRequests";
+import { useAcceptCustomerQuote, useMyQuotes, useRejectCustomerQuote } from "../../api/quotes";
 import { useCreateCustomerAppointment } from "../../api/appointments";
 import { StagedPhoto, uploadCustomerPhotos } from "../../api/uploads";
 import { parseServerDate } from "../../lib/datetime";
@@ -731,7 +731,18 @@ export function RequestsScreen({ navigation }: RequestsScreenProps) {
   const { business, theme } = useBusiness();
   const router = useRouter();
 
-  const { requests: liveRequests, isConnected, isLoading } = useMyRequests();
+  const { requests: liveRequests, isConnected: requestsConnected, isLoading: requestsLoading } =
+    useMyRequests();
+  // Sent quotes that did not come from a customer request (electrician-created
+  // for a CRM contact) only exist on /customer/quotes — merge them in or the
+  // customer sees "No requests yet" and cannot view/accept (#695).
+  const { quotes: myQuotes, isConnected: quotesConnected, isLoading: quotesLoading } = useMyQuotes();
+  const isConnected = requestsConnected || quotesConnected;
+  const isLoading = requestsLoading || quotesLoading;
+  const extraQuotes = useMemo(
+    () => standaloneQuotes(liveRequests, myQuotes),
+    [liveRequests, myQuotes]
+  );
   const acceptMutation = useAcceptCustomerQuote();
   const rejectMutation = useRejectCustomerQuote();
   const createAppointmentMutation = useCreateCustomerAppointment();
@@ -747,11 +758,13 @@ export function RequestsScreen({ navigation }: RequestsScreenProps) {
 
   // Linked quotes from quote requests are the primary customer-facing view.
   const linkedQuotes = useMemo(
-    () =>
-      liveRequests
+    () => [
+      ...liveRequests
         .filter((req): req is CustomerRequest & { quote: Quote } => Boolean(req.quote))
         .map((req) => req.quote),
-    [liveRequests]
+      ...extraQuotes,
+    ],
+    [liveRequests, extraQuotes]
   );
 
   /** Quotes still being generated or awaiting the electrician's review. */
@@ -851,6 +864,7 @@ export function RequestsScreen({ navigation }: RequestsScreenProps) {
         onRequestChanges={() => {
           const requestId = selectedRequestId ?? liveRequests.find((r) => r.quote?.id === selectedQuoteId)?.id;
           if (requestId) openMessagesForRequest(requestId);
+          else router.push("/(customer)/messages");
         }}
         onBook={() => setView("booking")}
       />
@@ -972,7 +986,21 @@ export function RequestsScreen({ navigation }: RequestsScreenProps) {
             )
           )}
 
-        {isConnected && liveRequests.length === 0 && (
+        {isConnected &&
+          extraQuotes.map((quote) => (
+            <QuoteCard
+              key={`quote-${quote.id}`}
+              quote={quote}
+              status={effectiveStatus(quote)}
+              onPress={() => {
+                setAcceptanceNote(null);
+                setSelectedQuoteId(quote.id);
+                setView("detail");
+              }}
+            />
+          ))}
+
+        {isConnected && liveRequests.length === 0 && extraQuotes.length === 0 && (
           <View className="gap-2 rounded-2xl border border-slate-200 bg-white p-4">
             <Text variant="body" weight="semibold">
               No requests yet
