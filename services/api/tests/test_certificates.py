@@ -115,7 +115,7 @@ async def test_ai_draft_creates_reviewable_c1_c2_remedial_quote(
     assert certificate["status"] == "draft"
     assert certificate["standard"] == "BS 7671:2018+A4:2026"
     assert certificate["payload"]["overall_assessment"] == "unsatisfactory"
-    assert certificate["payload"]["inspection_date"] is None
+    assert certificate["payload"]["inspection_date"] is not None  # prefilled from job
     assert [item["code"] for item in certificate["payload"]["observations"]] == ["C2", "C1"]
     assert certificate["ai_metadata"]["source_transcript"]
     assert certificate["remedial_quote_id"] is not None
@@ -285,3 +285,72 @@ async def test_certificate_is_not_accessible_across_tenants(
     )
 
     assert response.status_code == 404, response.text
+
+
+async def test_draft_prefills_identity_from_job_contact_and_tenant(
+    uncomped_admin_client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "llm_provider_mode", "deterministic")
+    tenant_id = UUID(uncomped_admin_client.headers["X-Tenant-ID"])
+    db.add(Subscription(tenant_id=tenant_id, plan_key="pro", status="active"))
+    await db.commit()
+    contact = await uncomped_admin_client.post(
+        "/contacts",
+        json={
+            "name": "Prefill Customer",
+            "email": "prefill@example.com",
+            "phone": "07123456789",
+            "address": "1 Client Road",
+            "postcode": "SK8 2BB",
+            "property_type": "Detached house",
+        },
+    )
+    assert contact.status_code == 201, contact.text
+    job = await uncomped_admin_client.post(
+        "/jobs",
+        json={
+            "contact_id": contact.json()["id"],
+            "title": "EICR at rental",
+            "address": "9 Site Street",
+            "postcode": "SK8 1AA",
+        },
+    )
+    assert job.status_code == 201, job.text
+    response = await uncomped_admin_client.post(
+        "/certificates/draft",
+        json={"job_id": job.json()["id"], "transcript": "Circuit 1 polarity verified."},
+    )
+    assert response.status_code == 201, response.text
+    payload = response.json()["payload"]
+    assert payload["client_name"] == "Prefill Customer"
+    assert payload["client_address"] == "1 Client Road, SK8 2BB"
+    assert payload["client_email"] == "prefill@example.com"
+    assert payload["client_phone"] == "07123456789"
+    # Job site address wins over the customer address for the installation.
+    assert payload["installation_address"] == "9 Site Street, SK8 1AA"
+    assert payload["job_reference"] == "EICR at rental"
+    assert payload["premises_type"] == "Detached house"
+    assert payload["inspector_name"]
+    assert payload["inspector_company"]
+    assert payload["inspection_date"] is not None
+    sources = response.json()["ai_metadata"]["prefill_sources"]
+    assert sources["client_name"] == "Customer record"
+    assert sources["installation_address"] == "Job site address"
+
+
+async def test_ai_failure_still_prefills_identity(
+    uncomped_admin_client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "llm_provider_mode", "deterministic")
+    job = await _job(uncomped_admin_client, db)
+    with patch(
+        "app.routers.certificates.generate_certificate_draft",
+        new=AsyncMock(side_effect=RuntimeError("provider unavailable")),
+    ):
+        response = await uncomped_admin_client.post(
+            "/certificates/draft",
+            json={"job_id": job["id"], "transcript": "Circuit 1 polarity verified."},
+        )
+    assert response.status_code == 201, response.text
+    assert response.json()["payload"]["client_name"] == "Certificate Customer"
+    assert response.json()["payload"]["client_email"] == "certificate@example.com"

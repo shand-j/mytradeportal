@@ -41,6 +41,8 @@ export type ApiJob = {
   notes: string | null;
   /** Structured measurements recorded for the job (label + value pairs). */
   measurements: MeasurementEntry[];
+  address?: string | null;
+  postcode?: string | null;
   assignedUserId: string | null;
   /** Display name of the assignee, derived server-side. */
   assignedTo: string | null;

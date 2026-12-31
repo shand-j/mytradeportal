@@ -29,9 +29,17 @@ export type CertificateCircuit = {
 export type CertificatePayload = {
   clientName: string;
   clientAddress: string;
+  clientEmail: string;
+  clientPhone: string;
   installationAddress: string;
+  jobReference: string;
+  reasonForReport: string;
+  premisesType: string;
   inspectionDate: string | null;
   inspectorName: string;
+  inspectorCompany: string;
+  inspectorAddress: string;
+  inspectorContact: string;
   qualificationReference: string;
   extent: string;
   limitations: string;
@@ -58,6 +66,7 @@ export type ApiCertificate = {
     sourceTranscript?: string;
     photoObservations?: string[];
     reviewRequired?: boolean;
+    prefillSources?: Record<string, string>;
   };
   issuedByName: string | null;
   issuedAt: string | null;

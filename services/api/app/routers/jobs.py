@@ -282,12 +282,12 @@ async def create_job(
 
     job = Job(
         tenant_id=tenant.id,
-        # Denormalise the contact's current address for display stability;
-        # lat/lng stay null (no geocoding yet).
-        address=contact.address,
-        postcode=contact.postcode,
+        # Denormalise the contact's current address for display stability
+        # unless a site address was supplied; lat/lng stay null.
         **{
             **data.model_dump(),
+            "address": data.address or contact.address,
+            "postcode": data.postcode or contact.postcode,
             "assigned_user_id": assigned_user_id,
             "notes": merge_contact_notes(data.notes, contact.notes),
         },

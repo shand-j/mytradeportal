@@ -1,7 +1,7 @@
 """AI-assisted EICR drafts, remedial quotes and reviewed A4 issue."""
 
 import asyncio
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
 from typing import Annotated
@@ -190,6 +190,80 @@ async def _create_remedial_quote(
     await db.commit()
 
 
+def _join_address(address: str | None, postcode: str | None) -> str:
+    parts = [part.strip() for part in (address or "", postcode or "") if part and part.strip()]
+    # Avoid duplicating the postcode when it is already in the address text.
+    if len(parts) == 2 and parts[1].lower() in parts[0].lower():
+        return parts[0]
+    return ", ".join(parts)
+
+
+def _prefill_payload(
+    payload: CertificatePayload,
+    *,
+    job: Job,
+    contact: Contact | None,
+    tenant: Tenant,
+    current_user: User,
+) -> dict[str, str]:
+    """Fill identity fields from the job/contact/tenant record.
+
+    The journey is forced via a job, so everything already known upstream is
+    pulled in server-side and wins over anything the AI draft guessed for
+    identity fields. Technical fields (extent, circuits, observations) are
+    never touched. Returns field -> source provenance for display/audit;
+    every value remains editable before issue.
+    """
+    sources: dict[str, str] = {}
+
+    def put(field: str, value: str | None, source: str) -> None:
+        if value and value.strip():
+            setattr(payload, field, value.strip())
+            sources[field] = source
+
+    if contact is not None:
+        put("client_name", contact.name, "Customer record")
+        put("client_address", _join_address(contact.address, contact.postcode), "Customer record")
+        put("client_email", contact.email, "Customer record")
+        put("client_phone", contact.phone, "Customer record")
+        put("premises_type", contact.property_type, "Customer record")
+    # Installation address is the job site address; fall back to the
+    # customer's address only when the job carries no site address.
+    site = _join_address(job.address, job.postcode)
+    if site:
+        put("installation_address", site, "Job site address")
+    elif contact is not None:
+        put(
+            "installation_address",
+            _join_address(contact.address, contact.postcode),
+            "Customer record (no job site address)",
+        )
+    put("job_reference", job.title, "Job")
+    put("inspector_name", current_user.full_name, "Signed-in user")
+    put("inspector_company", tenant.name, "Business profile")
+    put(
+        "inspector_address",
+        _join_address(tenant.address, tenant.postcode),
+        "Business profile",
+    )
+    put(
+        "inspector_contact",
+        " | ".join(part for part in (tenant.phone, tenant.email) if part),
+        "Business profile",
+    )
+    if payload.inspection_date is None:
+        when = job.completed_at or job.scheduled_start
+        payload.inspection_date = when.date() if when else date.today()
+        sources["inspection_date"] = (
+            "Job completion date"
+            if job.completed_at
+            else "Job scheduled date"
+            if job.scheduled_start
+            else "Today (edit if inspected on another day)"
+        )
+    return sources
+
+
 def _issue_errors(certificate: ElectricalCertificate) -> list[str]:
     payload = CertificatePayload.model_validate(certificate.payload)
     errors: list[str] = []
@@ -275,10 +349,16 @@ async def draft_certificate(
                 user_id=current_user.id,
             ),
         )
-        certificate.payload = payload.model_dump(mode="json")
         certificate.ai_metadata = {**certificate.ai_metadata, **metadata}
     except RuntimeError:
+        payload = CertificatePayload()
         certificate.generation_error = "AI drafting failed. The source transcript is saved; retry or complete the report manually."
+    # Identity prefill applies whether or not AI drafting succeeded.
+    sources = _prefill_payload(
+        payload, job=job, contact=contact, tenant=tenant, current_user=current_user
+    )
+    certificate.payload = payload.model_dump(mode="json")
+    certificate.ai_metadata = {**certificate.ai_metadata, "prefill_sources": sources}
     db.add(certificate)
     await db.flush()
     await _create_remedial_quote(db, tenant, certificate, current_user)

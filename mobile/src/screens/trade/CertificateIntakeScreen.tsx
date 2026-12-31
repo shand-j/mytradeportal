@@ -91,13 +91,9 @@ export function CertificateIntakeScreen() {
     try {
       const result = await draftCertificate({ jobId, transcript: transcript.trim(), mediaAssetId });
       setCertificate(result);
-      setPayload({
-        ...result.payload,
-        clientName: result.payload.clientName || job?.customer.name || "",
-        clientAddress: result.payload.clientAddress || job?.customer.address || "",
-        installationAddress: result.payload.installationAddress || job?.customer.address || "",
-        inspectorName: result.payload.inspectorName || user?.fullName || "",
-      });
+      // Identity fields are prefilled server-side from the job, customer
+      // record and business profile (see aiMetadata.prefillSources).
+      setPayload(result.payload);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -284,6 +280,21 @@ export function CertificateIntakeScreen() {
           </Text>
         )}
 
+        {!certificate && job && (
+          <View className="gap-1 rounded-2xl bg-slate-100 p-4" testID="certificate-prefill-summary">
+            <Text variant="body" weight="semibold">Report details from this job</Text>
+            <Text variant="caption" color="secondary">
+              {`Client: ${job.customer.name}`}
+            </Text>
+            <Text variant="caption" color="secondary">
+              {`Installation: ${[job.address || job.customer.address, job.postcode || job.customer.postcode].filter(Boolean).join(", ") || "Not recorded on job or customer"}`}
+            </Text>
+            <Text variant="caption" color="secondary">
+              These are pulled into the report automatically and stay editable.
+            </Text>
+          </View>
+        )}
+
         {!certificate && (
           <>
             <View className="gap-2 rounded-2xl bg-slate-100 p-4">
@@ -343,8 +354,21 @@ export function CertificateIntakeScreen() {
             <FormField label="Client name" value={payload.clientName} onChangeText={(v) => setField("clientName", v)} editable={!issued} testID="certificate-client-name" />
             <FormField label="Client address" value={payload.clientAddress} onChangeText={(v) => setField("clientAddress", v)} editable={!issued} testID="certificate-client-address" />
             <FormField label="Installation address" value={payload.installationAddress} onChangeText={(v) => setField("installationAddress", v)} editable={!issued} testID="certificate-installation-address" />
+            <FormField label="Client email" value={payload.clientEmail} onChangeText={(v) => setField("clientEmail", v)} editable={!issued} testID="certificate-client-email" />
+            <FormField label="Client phone" value={payload.clientPhone} onChangeText={(v) => setField("clientPhone", v)} editable={!issued} testID="certificate-client-phone" />
+            <FormField label="Job reference" value={payload.jobReference} onChangeText={(v) => setField("jobReference", v)} editable={!issued} testID="certificate-job-reference" />
+            <FormField label="Reason for report" value={payload.reasonForReport} onChangeText={(v) => setField("reasonForReport", v)} editable={!issued} testID="certificate-reason" />
+            <FormField label="Premises type" value={payload.premisesType} onChangeText={(v) => setField("premisesType", v)} editable={!issued} testID="certificate-premises-type" />
+            {certificate.aiMetadata.prefillSources && (
+              <Text variant="caption" color="secondary" testID="certificate-prefill-sources">
+                {`Prefilled from job/customer/business records: ${Object.entries(certificate.aiMetadata.prefillSources).map(([field, source]) => `${field} (${source})`).join(", ")}. Check and edit anything that has changed.`}
+              </Text>
+            )}
             <FormField label="Inspection date (DD-MM-YYYY)" value={displayDate(payload.inspectionDate)} onChangeText={(v) => setField("inspectionDate", ukDateToIso(v))} editable={!issued} testID="certificate-inspection-date" />
             <FormField label="Inspector name" value={payload.inspectorName} onChangeText={(v) => setField("inspectorName", v)} editable={!issued} testID="certificate-inspector-name" />
+            <FormField label="Inspector company" value={payload.inspectorCompany} onChangeText={(v) => setField("inspectorCompany", v)} editable={!issued} testID="certificate-inspector-company" />
+            <FormField label="Company address" value={payload.inspectorAddress} onChangeText={(v) => setField("inspectorAddress", v)} editable={!issued} testID="certificate-inspector-address" />
+            <FormField label="Company contact" value={payload.inspectorContact} onChangeText={(v) => setField("inspectorContact", v)} editable={!issued} testID="certificate-inspector-contact" />
             <FormField label="Qualification / scheme reference" value={payload.qualificationReference} onChangeText={(v) => setField("qualificationReference", v)} editable={!issued} testID="certificate-qualification" />
             <FormField label="Extent covered" value={payload.extent} onChangeText={(v) => setField("extent", v)} editable={!issued} testID="certificate-extent" />
             <FormField label="Operational limitations" value={payload.limitations} onChangeText={(v) => setField("limitations", v)} editable={!issued} testID="certificate-limitations" />
