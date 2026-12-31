@@ -105,3 +105,48 @@ async def test_public_signup_rejects_unknown_plan(client: AsyncClient) -> None:
     response = await client.post("/auth/signup", json=_payload(plan_key="unknown"))
     assert response.status_code == 400
     assert response.json()["detail"] == "Unknown plan"
+
+
+async def test_native_signup_persists_address_postcode_and_source(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#689: native onboarding uses public signup; address/postcode persist."""
+    monkeypatch.setattr("app.routers.public_signup.send_event_email", AsyncMock(return_value=True))
+    payload = _payload(
+        address="1 Test Street, Manchester",
+        postcode="M1 1AA",
+        source="native_onboarding",
+    )
+
+    response = await client.post("/auth/signup", json=payload)
+
+    assert response.status_code == 201, response.text
+    tenant = await db.scalar(select(Tenant).where(Tenant.slug == response.json()["tenant_slug"]))
+    assert tenant is not None
+    assert tenant.settings["address"] == "1 Test Street, Manchester"
+    assert tenant.settings["postcode"] == "M1 1AA"
+    assert tenant.settings["email"] == payload["email"]
+
+
+async def test_public_signup_rejects_unknown_source(client: AsyncClient) -> None:
+    response = await client.post("/auth/signup", json=_payload(source="carrier_pigeon"))
+    assert response.status_code == 422
+
+
+async def test_email_availability_public_case_insensitive(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#689: pre-flight needs no setup token and matches login casing rules."""
+    monkeypatch.setattr("app.routers.public_signup.send_event_email", AsyncMock(return_value=True))
+    payload = _payload()
+
+    free = await client.get("/auth/email-availability", params={"email": payload["email"]})
+    assert free.status_code == 200, free.text
+    assert free.json() == {"email": payload["email"], "available": True}
+
+    created = await client.post("/auth/signup", json=payload)
+    assert created.status_code == 201, created.text
+
+    taken = await client.get("/auth/email-availability", params={"email": payload["email"].upper()})
+    assert taken.status_code == 200, taken.text
+    assert taken.json()["available"] is False

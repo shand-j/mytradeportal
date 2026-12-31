@@ -13,11 +13,6 @@ export const config = {
   /** Base URL of the FastAPI backend, e.g. http://localhost:8000. */
   apiBaseUrl: rawBaseUrl.replace(/\/$/, ""),
   /**
-   * Setup token for the bootstrap tenant-creation endpoint (POST /tenants).
-   * Required by the backend in production.
-   */
-  setupToken: process.env.EXPO_PUBLIC_SETUP_TOKEN?.trim() ?? "",
-  /**
    * Business slug this (white-label) build targets. When set, the app fetches
    * that business's public white-label config on launch and themes itself for
    * the tenant. Empty = generic/marketplace build.

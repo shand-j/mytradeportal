@@ -1121,7 +1121,6 @@ Key variables (see `.env.example` for the full template):
 - `VITE_API_BASE_URL` — web app backend URL
 - `EXPO_PUBLIC_API_BASE_URL` — mobile backend URL (required; there is no offline demo mode)
 - `EXPO_PUBLIC_BUSINESS_SLUG` — white-label target business
-- `EXPO_PUBLIC_SETUP_TOKEN` — tenant bootstrap token
 
 ---
 

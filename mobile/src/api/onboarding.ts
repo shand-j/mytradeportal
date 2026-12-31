@@ -1,5 +1,4 @@
 import { api, ApiError } from "../lib/apiClient";
-import { config } from "../lib/config";
 import { loginWithToken, ApiUser } from "./auth";
 import type { BillingPlanKey } from "./billing";
 
@@ -25,39 +24,34 @@ export type RegisterBusinessInput = {
   tax?: Record<string, unknown>;
 };
 
-function slugify(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-  return base.length >= 2 ? base : "business";
-}
+type SignupResponse = {
+  tenantSlug: string;
+};
 
-function randomSuffix(): string {
-  return Math.random().toString(36).slice(2, 7);
-}
-
-async function createTenant(slug: string, input: RegisterBusinessInput): Promise<void> {
-  await api.post(
-    "/tenants",
+/**
+ * Provision the tenant + admin via the public, rate-limited signup endpoint.
+ * The setup token is injected server-side there (#689) — the app must never
+ * carry that secret. Slug generation/collision retry is server-side too.
+ */
+async function signupBusiness(input: RegisterBusinessInput): Promise<string> {
+  const result = await api.post<SignupResponse>(
+    "/auth/signup",
     {
-      slug,
-      name: input.tradingName,
-      adminEmail: input.email,
-      adminName: input.fullName,
-      adminPassword: input.password,
-      termsAccepted: input.termsAccepted,
-      planKey: input.planKey,
-      // The wizard's "Work email" is also the business's public contact email
-      // (portal "Email us" chip, quote/invoice Reply-To).
+      businessName: input.tradingName,
+      fullName: input.fullName,
       email: input.email,
+      password: input.password,
       phone: input.phone,
       address: input.address,
       postcode: input.postcode,
+      planKey: input.planKey,
+      interval: "month",
+      termsAccepted: input.termsAccepted,
+      source: "native_onboarding",
     },
-    { auth: false, headers: { "X-Setup-Token": config.setupToken } }
+    { auth: false }
   );
+  return result.tenantSlug;
 }
 
 async function completeStep(step: string, value: Record<string, unknown>): Promise<void> {
@@ -88,8 +82,8 @@ export type OnboardingStatus = {
  */
 export async function checkEmailAvailability(email: string): Promise<boolean> {
   const result = await api.get<{ email: string; available: boolean }>(
-    `/tenants/email-availability?email=${encodeURIComponent(email)}`,
-    { auth: false, headers: { "X-Setup-Token": config.setupToken } }
+    `/auth/email-availability?email=${encodeURIComponent(email)}`,
+    { auth: false }
   );
   return result.available;
 }
@@ -126,50 +120,37 @@ export async function completeOnboardingSteps(
 }
 
 /**
- * Provision a real business from the wizard: create the tenant + admin user,
- * authenticate, record the launch-gate onboarding steps, then launch.
- * Retries on slug collisions, and resumes (rather than failing) when the
- * email conflict turns out to be this wizard's own earlier attempt (#225).
+ * Provision a real business from the wizard: create the tenant + admin user
+ * via public signup, authenticate, record the launch-gate onboarding steps,
+ * then launch. Resumes (rather than failing) when the email conflict turns
+ * out to be this wizard's own earlier attempt (#225).
  */
 export async function registerBusiness(input: RegisterBusinessInput): Promise<ApiUser> {
-  let slug = `${slugify(input.tradingName)}-${randomSuffix()}`;
+  let slug: string | undefined;
   let user: ApiUser | null = null;
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await createTenant(slug, input);
-      break;
-    } catch (err) {
-      // Retry only on slug collision.
-      if (
-        err instanceof ApiError &&
-        err.status === 409 &&
-        err.detail.toLowerCase().includes("slug") &&
-        attempt < 2
-      ) {
-        slug = `${slugify(input.tradingName)}-${randomSuffix()}`;
-        continue;
+  try {
+    slug = await signupBusiness(input);
+  } catch (err) {
+    // Email conflict: the account already exists. When it's THIS user's own
+    // account — an earlier attempt of this same wizard created the tenant
+    // but died before finishing (double-tap, dropped connection, app kill) —
+    // the wizard's credentials still log in, so resume below instead of
+    // bouncing back: the step recording and launch are idempotent. A failed
+    // login means the email genuinely belongs to someone else — rethrow the
+    // 409 so the wizard surfaces the duplicate inline on the account step.
+    if (
+      err instanceof ApiError &&
+      err.status === 409 &&
+      err.detail.toLowerCase().includes("email")
+    ) {
+      try {
+        const session = await loginWithToken(input.email, input.password);
+        user = session.user;
+      } catch {
+        throw err;
       }
-      // Email conflict: the account already exists. When it's THIS user's own
-      // account — an earlier attempt of this same wizard created the tenant
-      // but died before finishing (double-tap, dropped connection, app kill) —
-      // the wizard's credentials still log in, so resume below instead of
-      // bouncing back: the step recording and launch are idempotent. A failed
-      // login means the email genuinely belongs to someone else — rethrow the
-      // 409 so the wizard surfaces the duplicate inline on the account step.
-      if (
-        err instanceof ApiError &&
-        err.status === 409 &&
-        err.detail.toLowerCase().includes("email")
-      ) {
-        try {
-          const session = await loginWithToken(input.email, input.password);
-          user = session.user;
-          break;
-        } catch {
-          throw err;
-        }
-      }
+    } else {
       throw err;
     }
   }

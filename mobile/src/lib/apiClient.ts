@@ -59,7 +59,7 @@ type RequestOptions = {
   body?: unknown;
   /** Skip attaching the Authorization/X-Tenant-ID headers (e.g. public config). */
   auth?: boolean;
-  /** Extra headers to merge in (e.g. X-Setup-Token for tenant bootstrap). */
+  /** Extra headers to merge in. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
   /** Per-request timeout override (AI generation calls need minutes). */

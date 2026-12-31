@@ -47,7 +47,6 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       EXPO_PUBLIC_API_BASE_URL: API_BASE_URL,
-      EXPO_PUBLIC_SETUP_TOKEN: process.env.E2E_SETUP_TOKEN ?? "",
     },
   },
 });

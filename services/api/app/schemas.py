@@ -1918,16 +1918,26 @@ class PasswordResetConfirm(BaseModel):
 
 
 class PublicBusinessSignupCreate(BaseModel):
-    """Public, rate-limited web signup for a trade business and its owner."""
+    """Public, rate-limited signup for a trade business and its owner.
+
+    Used by web subscribe and native onboarding alike: the setup token is
+    injected server-side, so no client ever carries that secret (#689).
+    """
 
     business_name: str = Field(..., min_length=2, max_length=255)
     full_name: str = Field(..., min_length=2, max_length=255)
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     phone: str | None = Field(default=None, max_length=50)
+    # Trading address/postcode captured in native onboarding; persisted on
+    # the tenant settings exactly as the old POST /tenants path did.
+    address: str | None = Field(default=None, max_length=2000)
+    postcode: str | None = Field(default=None, max_length=20)
     plan_key: str = "pro"
     interval: Literal["month", "year"] = "month"
     terms_accepted: Literal[True]
+    # Where the signup happened, for legal-acceptance/analytics attribution.
+    source: Literal["web_signup", "native_onboarding"] = "web_signup"
 
 
 class TokenResponse(BaseModel):
