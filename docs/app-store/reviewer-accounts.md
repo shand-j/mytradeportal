@@ -11,6 +11,18 @@ All accounts run against the production API. Do not reuse these passwords outsid
 - [ ] Confirmation that Push / Photo library / Microphone permissions behave correctly for review.
 - [ ] A safe, owner-approved reset procedure for the production reviewer estate (do not reuse `scripts/seed_demo_estate.py` against a production database).
 
+## Local staging template
+
+The local demo estate (`scripts/seed_demo_estate.py`) already implements the
+reviewer shape: pre-verified staff and customer accounts, a valid 6-digit
+customer-lookup code, seeded leads/quotes/jobs/invoices/certificates, and an
+active subscription entitlement. The `sparks` tenant is Pro and
+certificate-enabled, so it is the recommended local template for the production
+reviewer estate.
+
+Use it to validate the review journey locally; then create the production
+reviewer tenant with review-only credentials (see below).
+
 ## Suggested demo accounts
 
 Use the seeded demo estate from `docs/testing-accounts.md` as a template, but create review-specific credentials on the production reviewer tenant and rotate the passwords after review.
@@ -50,11 +62,14 @@ Replace placeholders before submission.
 
 ## Review-only reset procedure
 
-Do **not** run the local development seed script against production. The owner must define and document a reviewer-tenant reset procedure that:
+Do **not** run the local development seed script against production. For local
+staging, re-run `scripts/seed_demo_estate.py` to wipe and re-create the demo
+tenants. For production, the owner must define and document a reviewer-tenant
+reset procedure that:
 
 1. Targets a dedicated review tenant (not live customer data).
 2. Cancels any prior App Store sandbox subscriptions for the reviewer Apple ID.
-3. Resets the tenant to a known-good state (subscription, quotes, jobs, invoices) via an owner-approved support runbook.
+3. Resets the tenant to a known-good state (subscription, quotes, jobs, invoices, certificates) via an owner-approved support runbook.
 4. Rotates review passwords after each review cycle.
 
 ## Notes

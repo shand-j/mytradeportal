@@ -9,7 +9,10 @@ My Trade Portal is a field-service management app for UK tradespeople using the 
 
 ## Sign-in and accounts
 
-Reviewer credentials are provided in the Demo Account section. Reviewers may also create a new business account through the in-app onboarding flow; no payment method is required during the 14-day trial.
+Reviewer credentials are provided in the Demo Account section. The supplied
+accounts are pre-verified and active; no email verification step is required.
+Reviewers may also create a new business account through the in-app onboarding
+flow; no payment method is required during the 14-day trial.
 
 ## In-app purchases
 
