@@ -32,14 +32,15 @@ Fill remaining `[OWNER: ...]` fields before submission. Legal URLs and public co
 
 ## App Store Screenshots
 
-Use `screenshot-inventory.md` as the required shot list, capture manifest and acceptance gate. Current-release captures are missing.
+Use `screenshot-inventory.md` as the required shot list, capture manifest and acceptance gate. Current-release iPhone assets are committed in-repo; the upload gate is placing each file in the correct App Store Connect display-size slot.
 
-| Device class | Current Apple target | Required scene set | Status |
-|------------|----------------------|--------------------|--------|
-| iPhone with Dynamic Island, medium | 1206 × 2622 px portrait from the paired iPhone 17 Pro; 1179 × 2556 px also accepted | Eight scenes in `screenshot-inventory.md` | [OWNER/QA: capture and upload] |
-| iPad 13-inch | Not required — `supportsTablet: false` in `mobile/app.json` | N/A | iPhone-only launch; verify rebuilt binary device family is iPhone-only before upload |
+| Device class | Current Apple target | Committed scene set | Repository path | Status |
+|------------|----------------------|--------------------|-----------------|--------|
+| iPhone 6.3" (Dynamic Island, medium) | 1179 × 2556 px portrait (`1206 × 2622` also accepted) | Six scenes: dashboard, AI quote, invoice, payments, chat, quote requests | `docs/app-store/screenshots/iphone-6.3/` (commit `550e45f`, #539) | **IN REPO** — upload to 6.3" slot |
+| iPhone 6.9" (Dynamic Island, large) | 1320 × 2868 px portrait | Same six scenes at large size | `docs/app-store/screenshots/iphone-6.9/` (commit `cfb1806`, #539) | **IN REPO** — upload to 6.9" slot |
+| iPad 13-inch | Not required — `supportsTablet: false` in `mobile/app.json` | N/A | Archived outside repo | iPhone-only launch; verify rebuilt binary device family is iPhone-only before upload |
 
-Apple allows one to ten PNG/JPEG screenshots per required device size and prohibits alpha/transparency. Historical 787 × 1635 mockups and September 2026 `docs/screenshots/` captures are not submission evidence.
+Apple allows one to ten PNG/JPEG screenshots per required device size and prohibits alpha/transparency. The committed PNGs are 8-bit RGB, non-interlaced, with no alpha channel. Historical 787 × 1635 mockups and September 2026 `docs/screenshots/` captures are not submission evidence.
 
 ## App Description (max 4,000 chars)
 

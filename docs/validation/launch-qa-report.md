@@ -17,6 +17,7 @@ These updates supersede the status of resolved findings without changing the his
 - The current rotating hero includes an interactive price comparison and a compact pricing calculator. Legal/ASA approval of comparison claims remains separate under #479.
 - Production AI demo verification is blocked by an expired OpenAI credential under #532 until rotation and live verification complete.
 - The current required screenshot list, Apple dimensions, existing-asset disposition and evidence manifest are in `docs/app-store/screenshot-inventory.md`.
+- Final edited iPhone 6.3" and 6.9" screenshot sets were committed to the repo on 2026-12-29 (commits `550e45f` and `cfb1806`, #539) after the #528 UK-only iPhone-only decision; the iPad set was archived and must not be submitted. The App Store Connect upload slot-verification gate remains open.
 - Human decisions and manual release actions are consolidated in #528.
 
 ## Reviewer Demo Accounts
@@ -156,7 +157,7 @@ Owner-only App Store Connect actions are marked **BLOCKED**. Proposed copy delib
 
 ### Screenshots and device support
 
-- [ ] **iPhone screenshots:** seven device-framed PNG assets exist under `public/assets/mockups`, but they are 787×1635 composites produced through a device-mockup pipeline, not final App Store screenshot evidence. **BLOCKED — OWNER/DESIGN + QA:** capture the current release UI with synthetic data at every currently required iPhone screenshot size, verify legibility/feature accuracy, and upload at least the core flow (dashboard, intake, AI review, quotes, customer chat, invoice).
+- [x] **iPhone screenshots:** final edited iPhone 6.3" (1179×2556) and iPhone 6.9" (1320×2868) sets are committed in `docs/app-store/screenshots/iphone-6.3/` and `docs/app-store/screenshots/iphone-6.9/` (2026-12-29, commits `550e45f` and `cfb1806`, #539). Six scenes are supplied (dashboard, AI quote, invoice, payments, chat, quote requests) per the #528 UK-only iPhone-only decision. **BLOCKED — OWNER/QA:** upload to the correct App Store Connect display-size slots and verify the rebuilt binary’s device family remains iPhone-only.
 - [x] **iPad screenshots:** `supportsTablet:false` (`mobile/app.json:11`). iPad support is deliberately disabled; only iPhone screenshots are required. **DONE — ENGINEERING:** updated `mobile/app.json` and documentation. **BLOCKED — OWNER/DESIGN + QA:** capture and upload the required iPhone scenes only; verify the rebuilt binary’s device family is iPhone-only.
 - [ ] **Help screenshots:** 14 `shot` placeholders remain. **BLOCKED — OWNER/DESIGN:** replace with current captures or remove the frames before using Help as the support URL.
 - [ ] **App icon/content rights:** icon is configured. **BLOCKED — OWNER:** confirm icon and all image/font/device-frame licences, including Mockuuups assets, permit App Store and marketing use.
