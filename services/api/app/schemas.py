@@ -403,6 +403,13 @@ class QuoteLineItemCreate(BaseModel):
         assert finite is not None
         return finite
 
+    @model_validator(mode="after")
+    def _line_total_within_storage(self) -> "QuoteLineItemCreate":
+        # Line total is stored Numeric(12,4); reject instead of 500 overflow (#733).
+        if self.quantity * self.unit_price > Decimal("99999999"):
+            raise ValueError("line item total is too large")
+        return self
+
 
 class QuoteLineItemRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -1133,6 +1140,13 @@ class InvoiceLineItemCreate(BaseModel):
         finite = _finite_decimal(value, field="line item numeric value")
         assert finite is not None
         return finite
+
+    @model_validator(mode="after")
+    def _line_total_within_storage(self) -> "InvoiceLineItemCreate":
+        # Line total is stored Numeric(12,4); reject instead of 500 overflow (#733).
+        if self.quantity * self.unit_price > Decimal("99999999"):
+            raise ValueError("line item total is too large")
+        return self
 
 
 class InvoiceLineItemRead(BaseModel):
@@ -2589,6 +2603,28 @@ class CertificateCircuitResult(BaseModel):
     polarity_verified: bool | None = None
     rcd_trip_ms: str = ""
     notes: str = ""
+
+    @field_validator(
+        "circuit_reference",
+        "description",
+        "protective_device",
+        "rating_amps",
+        "zs_ohms",
+        "insulation_resistance_megohms",
+        "rcd_trip_ms",
+        "notes",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_numbers_to_text(cls, value: Any) -> Any:
+        # AI drafting naturally emits numbers for amps/ohms/ms; the report
+        # stores them as text (">200", "0.85"). Coerce instead of failing
+        # the whole draft (#696).
+        if isinstance(value, bool) or value is None:
+            return value
+        if isinstance(value, (int, float, Decimal)):
+            return format(Decimal(str(value)).normalize(), "f")
+        return value
 
 
 class CertificatePayload(BaseModel):
