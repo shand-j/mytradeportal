@@ -129,10 +129,10 @@ export function useMarkAllNotificationsRead(role: NotificationRole) {
   });
 }
 
-/** Extract the quote id from a quote_ready link like `/quotes/{id}`. */
+/** Extract the quote id from a quote_ready link like `/quotes/{id}` (legacy `/quote/{id}` is also accepted). */
 export function quoteIdFromLink(link: string | null | undefined): string | null {
   if (!link) return null;
-  const match = link.match(/\/quotes\/([0-9a-f-]+)/i);
+  const match = link.match(/\/quotes?\/([0-9a-f-]+)/i);
   return match ? match[1] : null;
 }
 

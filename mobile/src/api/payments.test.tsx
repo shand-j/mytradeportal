@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { usePaymentsStatus, type PaymentsStatus } from "./payments";
+import { stripeBounceUrl, usePaymentsStatus, type PaymentsStatus } from "./payments";
 import { ApiError, NetworkError } from "../lib/apiClient";
 
 const mockGet = vi.fn();
@@ -97,4 +97,18 @@ describe("usePaymentsStatus", () => {
     expect(result.current.error).toBeInstanceOf(ApiError);
   });
 
+});
+
+describe("stripeBounceUrl", () => {
+  it("wraps an mtp:// deep link in the landing bounce page", () => {
+    expect(stripeBounceUrl("mtp://payments/stripe-return")).toBe(
+      "https://www.mytradeportal.co.uk/payments/stripe-bounce?next=mtp%3A%2F%2Fpayments%2Fstripe-return"
+    );
+  });
+
+  it("encodes query parameters in the deep link", () => {
+    expect(stripeBounceUrl("mtp://payments/stripe-return?result=success")).toBe(
+      "https://www.mytradeportal.co.uk/payments/stripe-bounce?next=mtp%3A%2F%2Fpayments%2Fstripe-return%3Fresult%3Dsuccess"
+    );
+  });
 });
