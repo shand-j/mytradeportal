@@ -201,9 +201,17 @@ export async function sendQuote(id: string): Promise<void> {
  * native share sheet. Returns the local `file://` URI.
  */
 export async function downloadQuotePdf(id: string): Promise<string> {
-  const token = await import("../lib/tokenStorage").then((m) => m.tokenStorage.getToken());
+  const { tokenStorage } = await import("../lib/tokenStorage");
+  const [token, tenantId] = await Promise.all([
+    tokenStorage.getToken(),
+    tokenStorage.getTenantId(),
+  ]);
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  // TenantDep resolves the tenant from X-Tenant-ID (or host subdomain);
+  // without it the API falls back to the default tenant and 401s (#695).
+  // Mirror downloadInvoicePdf / apiClient, which always send it.
+  if (tenantId) headers["X-Tenant-ID"] = tenantId;
   const url = `${(await import("../lib/config")).config.apiBaseUrl}/quotes/${id}/pdf`;
   const download = await FileSystem.downloadAsync(
     url,

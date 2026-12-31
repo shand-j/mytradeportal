@@ -232,6 +232,18 @@ function mapCustomerRequest(qr: ApiQuoteRequest): CustomerRequest {
   };
 }
 
+/**
+ * Sent quotes that did not originate from a customer quote request (e.g. an
+ * AI quote the electrician created for a CRM contact and sent). The customer
+ * portal list is request-led, so without these a sent standalone quote never
+ * appears and cannot be viewed/accepted (#695). Dedupes against quotes
+ * already shown via their request.
+ */
+export function standaloneQuotes(requests: CustomerRequest[], quotes: Quote[]): Quote[] {
+  const shown = new Set(requests.map((req) => req.quote?.id).filter(Boolean));
+  return quotes.filter((quote) => !shown.has(quote.id));
+}
+
 /** The logged-in customer's quote-request history. Returns mapped requests from the backend. */
 export function useMyRequests() {
   const query = useQuery({

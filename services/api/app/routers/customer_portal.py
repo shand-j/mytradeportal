@@ -295,8 +295,15 @@ async def register_customer(
     tenant = await _resolve_active_tenant(db, data.slug)
     await set_tenant_in_session(db, tenant.id)
 
+    # Case-insensitive: the app may capitalise the first letter of the email
+    # while the electrician captured it lowercase (and vice versa). An exact
+    # match forks a second contact/customer and orphans sent quotes/invoices
+    # attached to the original contact (#695).
     existing = await db.scalar(
-        select(Customer).where(Customer.tenant_id == tenant.id, Customer.email == str(data.email))
+        select(Customer).where(
+            Customer.tenant_id == tenant.id,
+            func.lower(Customer.email) == str(data.email).lower(),
+        )
     )
     if existing is not None and existing.password_hash:
         raise HTTPException(
@@ -312,7 +319,10 @@ async def register_customer(
     # Reuse the CRM contact created when the homeowner requested their quote —
     # registering must not fork a second contact for the same person.
     contact = await db.scalar(
-        select(Contact).where(Contact.tenant_id == tenant.id, Contact.email == str(data.email))
+        select(Contact).where(
+            Contact.tenant_id == tenant.id,
+            func.lower(Contact.email) == str(data.email).lower(),
+        )
     )
     if contact is None:
         contact = Contact(
@@ -1343,6 +1353,10 @@ async def list_my_quotes(
             or_(
                 Quote.contact_id == customer.contact_id,
                 Quote.quote_request.has(QuoteRequest.customer_id == customer.id),
+                # Heal forked contacts (#695): a quote sent to a CRM contact
+                # carrying this customer's email (any casing) in this tenant
+                # is theirs even if registration forked a second contact.
+                Quote.contact.has(func.lower(Contact.email) == (customer.email or "").lower()),
             ),
             Quote.status.in_(CUSTOMER_VISIBLE_QUOTE_STATUSES),
         )
@@ -1369,6 +1383,10 @@ async def _get_customer_quote(db: AsyncSession, customer: Customer, quote_id: UU
             or_(
                 Quote.contact_id == customer.contact_id,
                 Quote.quote_request.has(QuoteRequest.customer_id == customer.id),
+                # Heal forked contacts (#695): a quote sent to a CRM contact
+                # carrying this customer's email (any casing) in this tenant
+                # is theirs even if registration forked a second contact.
+                Quote.contact.has(func.lower(Contact.email) == (customer.email or "").lower()),
             ),
         )
     )
@@ -1481,7 +1499,11 @@ async def _get_customer_invoice(db: AsyncSession, customer: Customer, invoice_id
         .where(
             Invoice.tenant_id == customer.tenant_id,
             Invoice.id == invoice_id,
-            Invoice.contact_id == customer.contact_id,
+            or_(
+                Invoice.contact_id == customer.contact_id,
+                # Forked-contact healing, as for quotes (#695).
+                Invoice.contact.has(func.lower(Contact.email) == (customer.email or "").lower()),
+            ),
             Invoice.status.in_(CUSTOMER_VISIBLE_INVOICE_STATUSES),
         )
     )
@@ -1501,7 +1523,11 @@ async def list_my_invoices(
         .options(selectinload(Invoice.line_items))
         .where(
             Invoice.tenant_id == customer.tenant_id,
-            Invoice.contact_id == customer.contact_id,
+            or_(
+                Invoice.contact_id == customer.contact_id,
+                # Forked-contact healing, as for quotes (#695).
+                Invoice.contact.has(func.lower(Contact.email) == (customer.email or "").lower()),
+            ),
             Invoice.status.in_(CUSTOMER_VISIBLE_INVOICE_STATUSES),
         )
         .order_by(Invoice.issue_date.desc())
