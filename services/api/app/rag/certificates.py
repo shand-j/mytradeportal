@@ -135,6 +135,14 @@ async def generate_certificate_draft(
         parsed = json.loads(raw.strip().removeprefix("```json").removesuffix("```").strip())
         payload = CertificatePayload.model_validate(parsed)
     except (json.JSONDecodeError, ValueError) as exc:
+        # Locations/types only, never values (transcript may carry PII).
+        errors = getattr(exc, "errors", None)
+        detail = (
+            [(tuple(e.get("loc", ())), e.get("type")) for e in errors()]
+            if callable(errors)
+            else type(exc).__name__
+        )
+        logger.warning("certificate_draft_invalid", error_detail=str(detail)[:500])
         raise RuntimeError("Certificate AI returned an invalid draft") from exc
     from app.rag.generation import knowledge_citations
 

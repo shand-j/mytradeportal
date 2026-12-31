@@ -42,3 +42,20 @@ def test_huge_line_item_total_rejected_not_overflow(model: type) -> None:
     # Large but storable line still accepted.
     ok = model(description="x", quantity=10000, unit_price=9999)
     assert ok.quantity * ok.unit_price == 99990000
+
+
+def test_certificate_payload_tolerates_ai_variants() -> None:
+    payload = CertificatePayload.model_validate(
+        {
+            "overall_assessment": "Unsatisfactory - remedials required",
+            "inspection_date": "31 December 2026",
+            "next_inspection_date": "5 years",
+            "observations": [{"code": "c2", "description": "Cracked socket"}],
+            "circuits": [{"circuit_reference": "1", "polarity_verified": "yes"}],
+        }
+    )
+    assert payload.overall_assessment == "unsatisfactory"
+    assert payload.inspection_date is None
+    assert payload.next_inspection_date is None
+    assert payload.observations[0].code == "C2"
+    assert payload.circuits[0].polarity_verified is True
