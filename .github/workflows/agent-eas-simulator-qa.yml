@@ -68,13 +68,5 @@ jobs:
       reason: ${{ inputs.reason || 'agent-qa' }}
       eas_profile: ${{ inputs.eas_profile }}
       api_base: ${{ inputs.api_base }}
-      eas_profile:
-        description: 'Simulator EAS profile'
-        required: false
-        default: staging-simulator
-        type: choice
-        options:
-          - staging-simulator
-          - production-simulator
       flow_filter: ${{ inputs.flow_filter }}
     secrets: inherit
