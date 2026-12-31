@@ -86,6 +86,8 @@ minio_data/
 # Pipeline seed catalogue is source, not a local data volume
 !services/data-pipeline/src/data_pipeline/data/
 !services/data-pipeline/src/data_pipeline/data/**
+!services/api/app/rag/data/
+!services/api/app/rag/data/**
 
 # Agent/tooling local state
 .kimi-code/
