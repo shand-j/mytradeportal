@@ -16,7 +16,7 @@ const STOPS = [
   },
   {
     title: 'AI-drafted quotes',
-    body: 'Line items, VAT and a confidence score drafted in seconds. You check every number before it goes out — the AI does the typing, you do the pricing.',
+    body: 'Line items, VAT and a confidence score drafted from your description. You check every number before it goes out — the AI does the typing, you do the pricing.',
     img: '/assets/mockups/app-store-review-quote.png',
     alt: 'AI-drafted quote with line items and VAT',
   },

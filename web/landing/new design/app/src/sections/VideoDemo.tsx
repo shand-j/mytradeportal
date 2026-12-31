@@ -5,7 +5,7 @@ const SIDES = [
   {
     video: '/assets/customer.mp4',
     label: 'Recording 01 — customer side',
-    title: 'They request. In two minutes.',
+    title: 'They request. You see it.',
     body: 'Your customer opens your portal link, describes the job and picks a day — and it lands in your leads with photos, not a vague text. Track quotes and appointments without a single phone call.',
     points: ['Property profile & photos up front', 'Picks from your real availability', 'Tracks quotes and bookings in one place'],
   },

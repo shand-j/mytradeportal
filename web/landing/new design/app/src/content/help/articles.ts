@@ -94,7 +94,7 @@ export const articles: HelpArticle[] = [
     audience: 'electricians',
     title: 'Your first AI quote',
     summary:
-      'Describe the job in plain English, let the AI draft guide-priced line items, then review, refine and send — all in minutes.',
+      'Describe the job in plain English, let the AI draft guide-priced line items, then review, refine and send.',
     blocks: [
       {
         type: 'p',
@@ -600,7 +600,7 @@ export const articles: HelpArticle[] = [
     audience: 'customers',
     title: 'Paying an invoice by card',
     summary:
-      'Tap the link in your invoice email and pay securely by card in a couple of minutes.',
+      'Tap the link in your invoice email and pay securely by card.',
     blocks: [
       {
         type: 'p',
