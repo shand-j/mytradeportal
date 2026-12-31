@@ -863,7 +863,9 @@ test.describe.serial("G — Fresh business signup", () => {
     await page.locator('[data-testid="plan-team"]').waitFor({ state: "visible", timeout: 30000 });
     await waitText(page, "Subscription options are available after account setup.", 30000);
     await expect(page.getByTestId("plan-store-options")).toBeVisible();
-    await expect(page.getByTestId("plan-continue")).toHaveAttribute("aria-disabled", "true");
+    // Featured Pro is preselected (#690), so Continue is live on arrival —
+    // it must not be aria-disabled before any tap.
+    await expect(page.getByTestId("plan-continue")).not.toHaveAttribute("aria-disabled", "true");
     await tap(page, "plan-pro");
     await tap(page, "plan-continue");
 
