@@ -3,6 +3,7 @@ import {
   withXcodeProject,
   withEntitlementsPlist,
   withInfoPlist,
+  withPodfile,
 } from "@expo/config-plugins";
 import {
   addBuildSourceFileToGroup,
@@ -29,6 +30,7 @@ const withIosShareExtension: ConfigPlugin = (config) => {
   config = withShareExtensionEntitlements(config);
   config = withMainAppGroupEntitlement(config);
   config = withShareExtensionUrlScheme(config);
+  config = withResourceBundleSigning(config);
   return config;
 };
 
@@ -86,6 +88,23 @@ function withShareExtensionXcodeProject(config: any) {
       project,
       target.pbxNativeTarget.buildConfigurationList
     );
+    // Inherit the development team EAS/Expo set on the main app target so
+    // the extension can be signed in store builds. Without a team on every
+    // target, Xcode 14+ archive signing fails ("resource bundles are signed
+    // by default, which requires setting the development team..."). The team
+    // itself comes from EAS credentials; never hardcode it here. EAS also
+    // needs the extension declared in extra.eas.build.experimental.ios
+    // .appExtensions (app.json) to provision it.
+    const mainTarget = project.getFirstTarget();
+    const mainConfigs = mainTarget
+      ? getBuildConfigurationsForListId(
+          project,
+          mainTarget.firstTarget.buildConfigurationList
+        )
+      : [];
+    const developmentTeam = mainConfigs
+      .map(([, c]: any) => c.buildSettings?.DEVELOPMENT_TEAM)
+      .find((team: any) => typeof team === "string" && team.length > 0);
     const appVersion = config.version ?? "1.0.0";
     const buildNumber = config.ios?.buildNumber ?? "1";
     for (const [, buildConfig] of configs) {
@@ -96,7 +115,10 @@ function withShareExtensionXcodeProject(config: any) {
           `${EXTENSION_NAME}.entitlements`
         ),
         SWIFT_VERSION: "5.0",
-        TARGETED_DEVICE_FAMILY: ["1", "2"],
+        TARGETED_DEVICE_FAMILY: ["1"],
+        ...(developmentTeam
+          ? { DEVELOPMENT_TEAM: developmentTeam }
+          : {}),
         IPHONEOS_DEPLOYMENT_TARGET: "15.0",
         // Resolve the placeholder values used in the extension Info.plist so
         // the compiled .appex can be installed on a simulator/device.
@@ -162,6 +184,32 @@ function withShareExtensionUrlScheme(config: any) {
         CFBundleURLSchemes: ["mtp"],
       });
       config.modResults.CFBundleURLTypes = schemes;
+    }
+    return config;
+  });
+}
+
+/**
+ * CocoaPods resource bundle targets must not be code-signed (Xcode 14+
+ * signs them by default and demands a development team for each). Standard
+ * post_install guard; harmless for simulator builds.
+ */
+function withResourceBundleSigning(config: any) {
+  return withPodfile(config, (config) => {
+    const marker = "# mtp-resource-bundle-signing";
+    if (!config.modResults.contents.includes(marker)) {
+      config.modResults.contents += `
+${marker}
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    if target.respond_to?(:product_type) and target.product_type == "com.apple.product-type.bundle"
+      target.build_configurations.each do |config|
+        config.build_settings["CODE_SIGNING_ALLOWED"] = "NO"
+      end
+    end
+  end
+end
+`;
     }
     return config;
   });

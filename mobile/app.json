@@ -156,7 +156,24 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "9a36899b-76df-4faa-9067-8d6e3e8a5e76"
+        "projectId": "9a36899b-76df-4faa-9067-8d6e3e8a5e76",
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "MyTradePortalShareExtension",
+                  "bundleIdentifier": "com.mytradeportal.mobile.share-extension",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.mytradeportal.mobile"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
       },
       "storeKit": {
         "configurationFile": "./MyTradePortal.storekit",
