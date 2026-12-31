@@ -12,6 +12,8 @@ from typing import cast
 
 import schedule
 import structlog
+from mtp_shared.newrelic import record_deployment_marker
+from mtp_shared.redaction import redact_sensitive_processor
 
 from data_pipeline.config import settings
 from data_pipeline.loader import run_pipeline
@@ -119,6 +121,7 @@ def run_scheduler(run_on_start: bool = False) -> None:
             structlog.processors.TimeStamper(fmt="iso"),
             structlog.processors.StackInfoRenderer(),
             structlog.processors.format_exc_info,
+            redact_sensitive_processor,
             structlog.processors.JSONRenderer(),
         ],
         context_class=dict,
@@ -126,6 +129,10 @@ def run_scheduler(run_on_start: bool = False) -> None:
         wrapper_class=structlog.stdlib.BoundLogger,
         cache_logger_on_first_use=True,
     )
+
+    # Record a New Relic deployment marker when credentials are available.
+    # Fail-open: never block the scheduler if New Relic is unreachable.
+    record_deployment_marker(os.environ.get("NEW_RELIC_APP_NAME", "mytradeportal-data-pipeline"))
 
     _start_health_server()
 

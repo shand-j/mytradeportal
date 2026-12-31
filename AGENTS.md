@@ -489,6 +489,17 @@ bloating the default stack — `docker compose up` stays lean; start it with
   — 8123/9000 clash with MinIO). Named volumes `langfuse_postgres_data` and
   `clickhouse_data`. API-side emission is guarded and off unless
   `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` are set.
+- **New Relic APM** — the Python services run under `newrelic-admin` when
+  `NEW_RELIC_LICENSE_KEY` is set. Each service has a distinct app name
+  (`mytradeportal-api`, `mytradeportal-admin`, `mytradeportal-data-pipeline`)
+  and its own `newrelic.ini` with defense-in-depth PII redaction
+  (`strip_exception_messages.enabled`, `transaction_tracer.record_sql = obfuscated`,
+  `attributes.exclude = request.parameters.*`). Structured logs from all three
+  services pass through `mtp_shared.redaction.redact_sensitive_processor`, which
+  scrubs credentials, tokens, emails, phone numbers and card numbers.
+  Deployment markers are recorded automatically on API and data-pipeline startup,
+  and via the Django `record_newrelic_deployment` management command for admin,
+  when `NEW_RELIC_API_KEY` is configured (#26).
 
 Product analytics go through `app/analytics.py::track` (writes `analytics.*`
 rows to the existing `events` table, fail-open, with an optional PostHog
@@ -1099,6 +1110,10 @@ Key variables (see `.env.example` for the full template):
   reminders + inbound webhook
 - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_NO_REPLY_EMAIL`,
   `RESEND_WEBHOOK_SECRET` — transactional email + bounce/failure alerts
+- New Relic: `NEW_RELIC_LICENSE_KEY` enables APM; `NEW_RELIC_APP_NAME`
+  (per-service: `mytradeportal-api`, `mytradeportal-admin`, `mytradeportal-data-pipeline`)
+  is set in IaC; `NEW_RELIC_API_KEY` (user API key) and optional
+  `NEW_RELIC_API_BASE_URL` drive deployment markers (#26)
 - Public URL knobs: `APP_PUBLIC_URL` (back-office origin only),
   `PUBLIC_DOCS_BASE_URL`, `PASSWORD_RESET_BASE_URL`, `PORTAL_BASE_DOMAIN`,
   `CALENDAR_FEED_BASE_URL`, `PUBLIC_API_BASE_URL`

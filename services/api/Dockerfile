@@ -4,7 +4,8 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app/services/api
+    PYTHONPATH=/app/services/api \
+    NEW_RELIC_CONFIG_FILE=/app/services/api/newrelic.ini
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \

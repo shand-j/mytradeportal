@@ -12,8 +12,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY services/admin ./
 
-ENV PYTHONUNBUFFERED=1
-ENV DJANGO_SETTINGS_MODULE=admin_project.settings
+ENV PYTHONUNBUFFERED=1 \
+    DJANGO_SETTINGS_MODULE=admin_project.settings \
+    NEW_RELIC_CONFIG_FILE=/app/newrelic.ini
 
 EXPOSE 8001
 
