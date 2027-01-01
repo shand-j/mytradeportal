@@ -27,6 +27,7 @@ from app.rag.generation import (
     generate_followup,
     generate_quote_from_prompt,
     resolve_refine_route,
+    summarise_forwarded_messages,
 )
 from app.rag.retrieval import (
     _embedding_cache,
@@ -983,6 +984,26 @@ async def test_staging_provider_double_skips_external_quote(
     assert result["model"] == "staging-provider-double"
     assert result["line_items"]
     assert "consumer unit" in result["line_items"][0]["description"].lower()
+
+
+@pytest.mark.asyncio
+async def test_staging_provider_double_skips_external_summarise(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#741: share-in summarise must not 503 on staging (no LLM key there)."""
+    monkeypatch.setattr(generation_config.settings, "llm_provider_mode", "staging_double")
+    monkeypatch.setattr(generation_config.settings, "llm_api_key", "")
+    monkeypatch.setattr(generation_config.settings, "openai_api_key", "")
+
+    with patch("app.rag.generation.acompletion", new=AsyncMock()) as mock_acompletion:
+        result = await summarise_forwarded_messages(
+            ["The consumer unit is in the hallway", "It trips whenever the shower is running."]
+        )
+
+    mock_acompletion.assert_not_awaited()
+    assert result == (
+        "The consumer unit is in the hallway. It trips whenever the shower is running."
+    )
 
 
 @pytest.mark.asyncio
