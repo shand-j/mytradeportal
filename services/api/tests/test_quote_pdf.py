@@ -9,7 +9,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-from app.routers.quotes import _render_quote_pdf
+from app.routers.quotes import _quote_pdf_total_lines, _render_quote_pdf
 
 if TYPE_CHECKING:
     from httpx import AsyncClient
@@ -121,6 +121,53 @@ def test_render_quote_pdf_unit_snapshot_only() -> None:
     }
     pdf_bytes = _render_quote_pdf(snapshot)
     assert pdf_bytes.startswith(b"%PDF-")
+
+
+def _totals_snapshot(vat_rate: float, vat_amount: float, total: float) -> dict:  # type: ignore[type-arg]
+    return {
+        "id": "vat-1",
+        "tenant_name": "Acme Electrics",
+        "title": "Totals quote",
+        "status": "draft",
+        "created_at": __import__("datetime").datetime(2026, 12, 31),
+        "subtotal": 500.0,
+        "vat_rate": vat_rate,
+        "vat_amount": vat_amount,
+        "total": total,
+        "contact": {"name": "Test", "email": None, "phone": None},
+        "line_items": [
+            {
+                "description": "Labour",
+                "quantity": 1.0,
+                "unit_price": 500.0,
+                "total": 500.0,
+            }
+        ],
+    }
+
+
+def test_quote_pdf_totals_omit_vat_row_for_non_vat_tenant() -> None:
+    """#697 regression: a non-VAT-registered tenant is priced at 0%, and
+    the quote PDF must carry no VAT row (prod re-test rendered
+    "VAT (0%): £0.00" via this renderer, bypassing the #708 pdf.py guard).
+    """
+    snapshot = _totals_snapshot(vat_rate=0.0, vat_amount=0.0, total=500.0)
+    assert _quote_pdf_total_lines(snapshot) == [
+        "Subtotal: £500.00",
+        "Total: £500.00",
+    ]
+    assert _render_quote_pdf(snapshot).startswith(b"%PDF-")
+
+
+def test_quote_pdf_totals_show_vat_row_for_vat_registered_tenant() -> None:
+    """VAT-registered tenants at the standard rate keep the VAT row."""
+    snapshot = _totals_snapshot(vat_rate=0.2, vat_amount=100.0, total=600.0)
+    assert _quote_pdf_total_lines(snapshot) == [
+        "Subtotal: £500.00",
+        "VAT (20%): £100.00",
+        "Total: £600.00",
+    ]
+    assert _render_quote_pdf(snapshot).startswith(b"%PDF-")
 
 
 @pytest.mark.asyncio

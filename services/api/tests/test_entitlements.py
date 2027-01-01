@@ -131,7 +131,10 @@ def _paddle_event(
             "started_at": "2026-12-01T00:00:00Z",
             "current_billing_period": {
                 "starts_at": "2026-12-01T00:00:00Z",
-                "ends_at": "2027-01-01T00:00:00Z",
+                # Relative future expiry: a hard-coded 2027-01-01 ends_at
+                # time-bombed this fixture once that date passed, making
+                # the entitlement inactive and failing CI on every PR.
+                "ends_at": (datetime.now(UTC) + timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             },
         },
     }
@@ -270,7 +273,9 @@ async def test_paddle_activated_creates_entitlement(
     assert row.plan_key == "pro"
     assert row.status == "active"
     assert row.event_id == event["event_id"]
-    assert row.expires_at == datetime(2027, 1, 1)
+    assert row.expires_at == datetime.strptime(
+        event["data"]["current_billing_period"]["ends_at"], "%Y-%m-%dT%H:%M:%SZ"
+    )
     assert row.raw_event_json["id"] == event["data"]["id"]
     assert entitlement_is_active(row)
 
