@@ -2429,6 +2429,22 @@ def _quote_pdf_snapshot(quote: Quote, tenant_name: str) -> dict[str, Any]:
     }
 
 
+def _quote_pdf_total_lines(snapshot: dict[str, Any]) -> list[str]:
+    """Totals block for the quote PDF.
+
+    The VAT row is conditioned on a positive rate, matching the #708
+    guard in ``app/pdf.py``: non-VAT-registered tenants are priced at
+    0% (see ``tenant_vat_rate``) and must see no VAT label anywhere,
+    including this PDF (#697). VAT-registered tenants at a positive
+    rate keep the VAT row.
+    """
+    lines = [f"Subtotal: £{snapshot['subtotal']:,.2f}"]
+    if snapshot["vat_rate"]:
+        lines.append(f"VAT ({snapshot['vat_rate'] * 100:.0f}%): £{snapshot['vat_amount']:,.2f}")
+    lines.append(f"Total: £{snapshot['total']:,.2f}")
+    return lines
+
+
 def _render_quote_pdf(snapshot: dict[str, Any]) -> bytes:
     """Render a quote PDF from a pre-materialised snapshot.
 
@@ -2493,10 +2509,8 @@ def _render_quote_pdf(snapshot: dict[str, Any]) -> bytes:
 
     # Totals
     pdf.set_font("DejaVu", "B", 11)
-    pdf.cell(0, 8, f"Subtotal: £{snapshot['subtotal']:,.2f}", ln=True, align="R")  # type: ignore[arg-type]
-    vat_label = f"VAT ({snapshot['vat_rate'] * 100:.0f}%): £{snapshot['vat_amount']:,.2f}"
-    pdf.cell(0, 8, vat_label, ln=True, align="R")  # type: ignore[arg-type]
-    pdf.cell(0, 8, f"Total: £{snapshot['total']:,.2f}", ln=True, align="R")  # type: ignore[arg-type]
+    for line in _quote_pdf_total_lines(snapshot):
+        pdf.cell(0, 8, line, ln=True, align="R")  # type: ignore[arg-type]
 
     output = pdf.output(dest="S")  # type: ignore[call-overload]
     # fpdf2 returns bytearray; older fpdf returns str. Normalise to bytes.
