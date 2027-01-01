@@ -1119,6 +1119,14 @@ async def summarise_forwarded_messages(
     if not cleaned:
         raise ValueError("At least one message is required")
 
+    if _uses_deterministic_provider():
+        # Staging double (#741): quote/followup/certificate generation all
+        # short-circuit here; summarise must too, otherwise share-in always
+        # 503s on staging. Preserve every fact by joining the messages as
+        # prose, mirroring the real prompt's contract.
+        sentences = [m if m.endswith((".", "!", "?")) else f"{m}." for m in cleaned]
+        return " ".join(sentences)
+
     model, api_key, api_base = _resolve_followup_route()
     if not api_key:
         raise RuntimeError("LLM API key is not configured")
