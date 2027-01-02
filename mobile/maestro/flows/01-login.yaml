@@ -9,8 +9,14 @@ name: Login
     appId: com.mytradeportal.mobile
     clearState: true
 
-- assertVisible:
-    id: "role-electrician"
+# Select the role card by visible text, not testID: on the runner
+# simulator the accessibility ID lookup intermittently fails while the
+# card is clearly rendered (run 53333018924: role-electrician not found,
+# "I'm an Electrician" on screen in the artefact screenshot). Text
+# selection with an extended wait is the robust route (#741).
+- extendedWaitUntil:
+    visible: "I'm an Electrician"
+    timeout: 30000
 # Role tap was swallowed once on the runner build (run 53213099511: app
 # stayed on Get started, no login attempt reached staging). Retry the
 # tap + assertion together so a single missed tap cannot cascade (#741).
@@ -18,10 +24,12 @@ name: Login
     maxRetries: 2
     commands:
       - tapOn:
-          id: "role-electrician"
+          text: "I'm an Electrician"
           optional: true
-      - assertVisible:
-          id: "entry-trade-login"
+      - extendedWaitUntil:
+          visible:
+            id: "entry-trade-login"
+          timeout: 15000
 - tapOn:
     id: "entry-trade-login"
 
