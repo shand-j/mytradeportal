@@ -40,6 +40,7 @@
     "clsx": "^2.1.1",
     "expo": "~57.0.34",
     "expo-build-properties": "~57.0.24",
+    "expo-clipboard": "~57.0.2",
     "expo-constants": "~57.0.25",
     "expo-dev-client": "~57.0.22",
     "expo-file-system": "~57.0.7",

@@ -56,6 +56,8 @@ export type ApiQuote = {
   estimatedHours?: string | null;
   /** True when estimatedHours exceeds the tenant's daily working hours. */
   isMultiDay?: boolean;
+  /** True when sent/approved and not unlocked (409 quote_locked on edit). */
+  locked?: boolean;
 };
 
 export async function fetchQuotes(): Promise<ApiQuote[]> {
@@ -358,6 +360,22 @@ export function useConvertQuoteToInvoice() {
   });
 }
 
+/** Unlock a sent/accepted quote for editing (status preserved server-side). */
+export async function unlockQuote(id: string): Promise<ApiQuote> {
+  return api.post<ApiQuote>(`/quotes/${id}/unlock`, {});
+}
+
+export function useUnlockQuote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unlockQuote(id),
+    onSuccess: (_data, id) => {
+      qc.invalidateQueries({ queryKey: ["quotes"] });
+      qc.invalidateQueries({ queryKey: ["quote", id] });
+    },
+  });
+}
+
 /** Mutation: send a quote and refresh the quotes caches. */
 export function useSendQuote() {
   const qc = useQueryClient();
@@ -399,6 +417,7 @@ export function mapQuote(q: ApiQuote): Quote {
     title: q.title,
     postcode: q.customer?.postcode ?? "",
     status: STATUS_MAP[q.status] ?? "sent",
+    locked: q.locked ?? (q.status === "sent" || q.status === "approved"),
     lineItems: (q.lineItems ?? []).map((li) => ({
       id: li.id,
       kind: "labour" as const,

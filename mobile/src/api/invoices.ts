@@ -57,6 +57,7 @@ export function mapInvoice(a: ApiInvoice): Invoice {
   const isIssued = a.status !== "draft";
   return {
     id: a.id,
+    invoiceNumber: a.invoiceNumber,
     quoteId: a.quoteId ?? "",
     customerName: a.customer?.name ?? "Customer",
     title,

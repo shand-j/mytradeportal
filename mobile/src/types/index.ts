@@ -109,6 +109,8 @@ export type Quote = {
   title: string;
   postcode: string;
   status: QuoteStatus;
+  /** True when sent/accepted and not unlocked: edits locked server-side. */
+  locked?: boolean;
   lineItems: QuoteLineItem[];
   assumptions: string[];
   /** True when the quote was drafted by the AI pipeline. */
@@ -142,6 +144,7 @@ export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue" | "refunded";
 
 export type Invoice = {
   id: string;
+  invoiceNumber?: string;
   quoteId: string;
   customerName: string;
   title: string;

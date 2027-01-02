@@ -167,6 +167,40 @@ async def _get_quote(db: AsyncSession, tenant_id: UUID, quote_id: UUID) -> Quote
     return quote
 
 
+# Statuses in which a quote is locked against edits (John, 2 Jan 2027:
+# "lock on send but have an ability to unlock at any point"). The lock is
+# derived from status; an explicit unlock is recorded in extra_data so the
+# status itself (sent/approved) is never rewritten to fake editability.
+LOCKED_QUOTE_STATUSES = {"sent", "approved"}
+
+
+def quote_is_locked(quote: Quote) -> bool:
+    if quote.status not in LOCKED_QUOTE_STATUSES:
+        return False
+    return not bool((quote.extra_data or {}).get("unlocked"))
+
+
+def _set_quote_unlocked(quote: Quote, unlocked: bool) -> None:
+    extra = {**(quote.extra_data or {})}
+    if unlocked:
+        extra["unlocked"] = True
+        extra["unlocked_at"] = datetime.utcnow().isoformat()
+    else:
+        extra.pop("unlocked", None)
+        extra.pop("unlocked_at", None)
+    quote.extra_data = extra
+
+
+async def _assert_quote_editable(db: AsyncSession, tenant_id: UUID, quote: Quote) -> None:
+    """Reject edits to a locked (sent/approved, not unlocked) quote: 409."""
+    if quote_is_locked(quote):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="quote_locked",
+        )
+    await _assert_quote_not_invoiced(db, tenant_id, quote)
+
+
 async def _assert_quote_not_invoiced(db: AsyncSession, tenant_id: UUID, quote: Quote) -> None:
     """Reject edits once a sent invoice exists for the quote (409 ``quote_invoiced``).
 
@@ -339,7 +373,7 @@ async def update_quote(
 ) -> QuoteRead:
     """Update a quote's details, status, or line items."""
     quote = await _get_quote(db, tenant.id, quote_id)
-    await _assert_quote_not_invoiced(db, tenant.id, quote)
+    await _assert_quote_editable(db, tenant.id, quote)
     update_data = data.model_dump(exclude_unset=True)
 
     # Snapshot before mutating so the training event keeps the pre-edit state.
@@ -461,6 +495,7 @@ async def send_quote(
     quote = await _get_quote(db, tenant.id, quote_id)
     quote.status = "sent"
     quote.sent_at = datetime.utcnow()
+    _set_quote_unlocked(quote, False)
     _refresh_ai_feedback(quote)
     # Finalise the AI draft feedback row (when the quote has an open one) so
     # the background keep-rate worker can compare draft vs as-sent.
@@ -603,6 +638,7 @@ async def approve_quote(
     if data.approved:
         quote.status = "approved"
         quote.approved_at = datetime.utcnow()
+        _set_quote_unlocked(quote, False)
         action = Actions.QUOTE_APPROVED
     else:
         quote.status = "rejected"
@@ -640,6 +676,34 @@ async def approve_quote(
     return QuoteRead.model_validate(await _get_quote(db, tenant.id, quote.id))
 
 
+@router.post("/{quote_id}/unlock")
+async def unlock_quote(
+    quote_id: UUID,
+    tenant: TenantDep,
+    current_user: CurrentUserDep,
+    db: DbDep,
+) -> QuoteRead:
+    """Unlock a sent/approved quote for editing (status is preserved).
+
+    Sending or approving again re-locks it. A quote with a sent invoice
+    stays read-only regardless (409 ``quote_invoiced`` on edit).
+    """
+    quote = await _get_quote(db, tenant.id, quote_id)
+    _set_quote_unlocked(quote, True)
+    await db.flush()
+    await write_audit_log(
+        db,
+        tenant_id=tenant.id,
+        actor=current_user,
+        action=Actions.QUOTE_UPDATED,
+        entity_type="quote",
+        entity_id=quote.id,
+        payload={"unlocked": True, "status": quote.status},
+    )
+    await db.commit()
+    return QuoteRead.model_validate(await _get_quote(db, tenant.id, quote.id))
+
+
 @router.post("/{quote_id}/refine")
 @limiter.limit("10/minute", key_func=tenant_key)
 async def refine_quote(
@@ -658,7 +722,7 @@ async def refine_quote(
     ``/generate`` because it makes the same expensive LLM calls.
     """
     quote = await _get_quote(db, tenant.id, quote_id)
-    await _assert_quote_not_invoiced(db, tenant.id, quote)
+    await _assert_quote_editable(db, tenant.id, quote)
 
     # Snapshot pre-refine so the training event keeps the pre-edit state.
     lines_before = _line_items_snapshot(quote)
