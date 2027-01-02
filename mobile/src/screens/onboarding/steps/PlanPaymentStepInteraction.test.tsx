@@ -40,6 +40,25 @@ describe("PlanPaymentStep selection", () => {
     testQueryClient.clear();
   });
 
+  it("shows plan prices and trial-end price even without external purchase (UK)", async () => {
+    const onNext = vi.fn();
+    await renderWithProviders(<PlanPaymentStep onNext={onNext} />);
+
+    // Steering flag is mocked false: prices must still show (displaying a
+    // price is not steering), with annual and trial-end price per plan.
+    expect(screen.getByText("£39")).toBeTruthy();
+    expect(screen.getByText("£59")).toBeTruthy();
+    expect(screen.getByText("£119")).toBeTruthy();
+    expect(screen.getByText(/or £390\/year/)).toBeTruthy();
+    expect(screen.getByText(/or £590\/year/)).toBeTruthy();
+    expect(screen.getByText(/or £1190\/year/)).toBeTruthy();
+    expect(screen.getByText(/14-day free trial, then £59\/business\/mo/)).toBeTruthy();
+    // No VAT claim until Paddle tax treatment is confirmed.
+    expect(screen.queryByText(/no VAT/i)).toBeNull();
+    expect(screen.queryByText(/Purchase on mytradeportal/i)).toBeNull();
+    testQueryClient.clear();
+  });
+
   it("preserves the selected tier when opening App Store options", async () => {
     const onNext = vi.fn();
     await renderWithProviders(<PlanPaymentStep onNext={onNext} />);

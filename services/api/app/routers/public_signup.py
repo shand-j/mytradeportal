@@ -25,6 +25,7 @@ from app.limiter import limiter
 from app.models import Tenant, User
 from app.plans import get_plan
 from app.rls import bypass_rls_for_transaction
+from app.routers.public_leads import mark_lead_converted
 from app.routers.tenants import create_tenant
 from app.schemas import (
     EmailAvailabilityRead,
@@ -104,6 +105,7 @@ async def signup_business(
         price_gbp=price_gbp,
         source=data.source,
     )
+    await mark_lead_converted(db, email=admin.email, tenant_id=result.id)
     await track(
         "web_signup_completed" if data.source == "web_signup" else "native_signup_completed",
         tenant_id=result.id,

@@ -146,8 +146,8 @@ export function PlanPaymentStep({
         </Text>
         <Text variant="body" color="secondary">
           {allowExternalPurchase
-            ? `Every plan starts with a ${trialDays}-day free trial of the selected tier, with no card needed until the trial ends. You can subscribe in the app or on our website.`
-            : `Every plan starts with a ${trialDays}-day free trial of the selected tier, with no card needed until the trial ends. Continue to see App Store subscription options.`}
+            ? `Every plan starts with a ${trialDays}-day free trial, with no card needed until the trial ends. Prices below are per business — you can subscribe in the app or on our website.`
+            : `Every plan starts with a ${trialDays}-day free trial, with no card needed until the trial ends. Prices below are per business.`}
         </Text>
         {selectionLocked && (
           <Text variant="caption" color="secondary">
@@ -185,19 +185,21 @@ export function PlanPaymentStep({
                   </View>
                 )}
               </View>
-              {allowExternalPurchase && (
-                <View className="flex-row items-baseline">
-                  <Text variant="title" weight="bold" color="primary">
-                    {p.price}
-                  </Text>
-                  <Text variant="caption" color="secondary">
-                    {p.cadence}
-                  </Text>
-                </View>
-              )}
+              <View className="flex-row items-baseline">
+                <Text variant="title" weight="bold" color="primary">
+                  {p.price}
+                </Text>
+                <Text variant="caption" color="secondary">
+                  {p.cadence}
+                </Text>
+              </View>
             </View>
             <Text variant="caption" color="secondary">
-              {p.tagline}{allowExternalPurchase ? ` · or ${p.annualPrice}` : ""}
+              {p.tagline} · or {p.annualPrice}
+            </Text>
+            <Text variant="caption" color="secondary">
+              {trialDays}-day free trial, then {p.price}
+              {p.cadence}
             </Text>
             <View className="mt-3 gap-1.5">
               {p.features.map((f) => (
@@ -215,7 +217,7 @@ export function PlanPaymentStep({
         <View className="flex-row items-center justify-center gap-1">
           <Icon name="info" size={14} color="#6B7280" />
           <Text variant="caption" color="secondary" align="center">
-            Subscription options are available after account setup.
+            One subscription per business. App Store prices may differ.
           </Text>
         </View>
         {allowExternalPurchase && (
