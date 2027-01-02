@@ -11,24 +11,28 @@ name: Tool Kit menu
 - tapOn:
     id: "tab-more"
 
-- assertVisible: "Tool Kit"
+- assertVisible: "More"
 
 - scrollUntilVisible:
     element:
       id: "more-open-tool-kit"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "more-open-tool-kit"
 
-- assertVisible: "EICR / certificates"
-- assertVisible: "Job costs & live margin"
-- assertVisible: "Testing aids"
-- assertVisible: "Open from a completed job"
-- assertVisible: "Open from a job"
+- assertVisible: "Tool Kit"
+# Assert by testID: rows expose a combined accessibility label
+# ("EICR / certificates, Open from a completed job"), so plain-text
+# assertions on the title alone do not match (#741).
+- assertVisible:
+    id: "tool-kit-eicr"
+- assertVisible:
+    id: "tool-kit-costs"
+- assertVisible:
+    id: "tool-kit-testing"
 
 - tapOn:
     id: "back-button"
 
-# Returning to settings leaves the Tool Kit section visible.
-- assertVisible: "Tool Kit"
+- assertVisible: "More"

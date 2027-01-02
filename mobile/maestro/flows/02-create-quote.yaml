@@ -9,30 +9,41 @@ name: Create quote
 - launchApp:
     appId: com.mytradeportal.mobile
 
-- openLink: "mtp://quote-intake?contactId=${MAESTRO_CONTACT_ID}"
-
-- assertVisible: "Quote intake"
+# Deep-link navigation races the iOS "Open in ..." confirmation (#741):
+# retry the whole open until Quote intake is actually on screen.
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "mtp://quote-intake?contactId=${MAESTRO_CONTACT_ID}"
+      - tapOn:
+          text: "Open"
+          optional: true
+      - assertVisible: "Quote intake"
 
 # The contact should be pre-selected from the deep link.
 - assertVisible:
     id: "intake-selected-customer"
 
+- scrollUntilVisible:
+    element:
+      id: "intake-description"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "intake-description"
 - inputText: "Replace consumer unit in a 3-bed semi with driveway parking"
 
-# Scroll the generate button into view before tapping.
 - scrollUntilVisible:
     element:
       id: "intake-generate-quote"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "intake-generate-quote"
 
 # Generation is accepted asynchronously; the app returns to the quotes list
-# and shows a generation banner.
+# and shows a banner. On the staging double it may already be "ready".
 - assertVisible:
     text: "Quotes"
 - assertVisible:
-    text: "Quote is generating"
+    text: "Quote is generating|Your AI quote is ready"

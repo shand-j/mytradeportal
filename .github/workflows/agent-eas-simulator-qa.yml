@@ -1,25 +1,27 @@
 ---
-name: Agent EAS cloud simulator QA
+name: Agent simulator QA (GitHub Actions)
 
 permissions:
   contents: read
   actions: write
 
-# Agent-invokable EAS cloud-simulator QA for the My Trade Portal iOS app.
+# Agent-invokable simulator QA for the My Trade Portal iOS app.
+#
+# Pipeline (CTO 2027-01-01): Compile > Test > Build > Test > Sim > Test >
+# Expo > TestFlight. Default: build + simulate on the GitHub Actions macOS
+# runner, no EAS/Expo credits. EAS only if use_eas_build=true explicitly.
 #
 # Trigger rules:
-#   * workflow_dispatch only — agents (or humans) choose when to spend EAS quota.
+#   * workflow_dispatch only.
 #   * No automatic triggers on push, pull_request or schedule.
 #
 # Cost/quota guardrails:
-#   * Concurrency group cancels superseded agent QA runs so only one simulator
-#     build is in flight at a time.
-#   * Uses a simulator-only EAS profile (`staging-simulator` by default, or
-#     `production-simulator`): internal distribution, no TestFlight slot or
-#     store submission consumed.
-#   * Requires EXPO_TOKEN, MAESTRO_API_BASE and a seeded staging API target.
-#     If any prerequisite is missing, the reusable smoke workflow skips the E2E
-#     steps and reports the missing config name (never values).
+#   * Concurrency group cancels superseded agent QA runs.
+#   * eas_profile selects the target environment (staging-simulator default,
+#     or production-simulator synthetic-only pre-launch); it only spends an
+#     EAS build when use_eas_build=true.
+#   * Requires MAESTRO_API_BASE and a seeded API target. Missing
+#     MAESTRO_API_BASE fails the run so an unconfigured target is not green.
 #   * The `flow_filter` input lets agents run a single Maestro journey instead
 #     of the whole suite when validating one surface.
 #   * Build artefacts (screenshots, JUnit report, Maestro video logs) are kept
@@ -56,6 +58,11 @@ on:  # yamllint disable-line rule:truthy
         required: false
         default: ''
         type: string
+      use_eas_build:
+        description: 'Spend an EAS build (default: build on runner, no Expo credits)'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: agent-eas-simulator-qa
@@ -69,4 +76,5 @@ jobs:
       eas_profile: ${{ inputs.eas_profile }}
       api_base: ${{ inputs.api_base }}
       flow_filter: ${{ inputs.flow_filter }}
+      use_eas_build: ${{ inputs.use_eas_build }}
     secrets: inherit

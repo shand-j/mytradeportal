@@ -85,22 +85,29 @@ Items are enabled when the menu is opened from a job with the right context
 (EICR requires a completed job; costs require a job); from settings they are
 clearly labelled as unavailable.
 
-`.github/workflows/mobile-maestro-smoke.yml` runs the flows in CI: lint +
-unit tests, an EAS iOS simulator build, Maestro install, API data seed, then
-`maestro test maestro/flows`. It skips the E2E steps gracefully when
-`EXPO_TOKEN`, `MAESTRO_API_BASE` or `MAESTRO_EAS_PROFILE` are not configured.
-Set those repository variables/secrets to target a seeded staging environment.
+Pipeline order (CTO 2027-01-01): **Compile > Test > Build > Test > Sim >
+Test > Expo > TestFlight** — prove in the simulator before spending an
+Expo/EAS build. `.github/workflows/mobile-maestro-smoke.yml` runs the flows
+in CI on a macOS runner: typecheck + unit tests + Maestro lint, then
+`expo prebuild` + `pod install` + `xcodebuild` (Release, iphonesimulator,
+app pointed at `MAESTRO_API_BASE`), simulator install, API data seed, then
+Maestro flows from the workspace root. **PR smoke never calls EAS.** An EAS
+simulator build is opt-in only (`use_eas_build=true` on dispatch/reusable
+calls, for TestFlight-parity checks). Fork PRs skip (no secrets); a missing
+`MAESTRO_API_BASE` fails the run so an unconfigured target never reports
+green.
 The target API should use `LLM_PROVIDER_MODE=staging_double` so quote and
 certificate generation is deterministic, quota-free and safe for PR gates.
 The `05-create-certificate.yaml` flow requires a Pro or Team-tier tenant
 because certificates are a Pro capability.
 
-### Agent EAS cloud-simulator QA
+### Agent simulator QA (GitHub Actions)
 
-`.github/workflows/agent-eas-simulator-qa.yml` is the agent entry point for EAS
-cloud-simulator validation. It is `workflow_dispatch` only, uses the
-`staging-simulator` EAS profile (a simulator-only internal build pointing at the
-staging API), and calls `mobile-maestro-smoke.yml` with cost-tracking metadata.
+.github/workflows/agent-eas-simulator-qa.yml` is the agent entry point for
+simulator validation. It is `workflow_dispatch` only, builds on the GitHub
+Actions macOS runner by default (no Expo credits; `use_eas_build=true` opts
+into EAS), targets the staging API by default, and calls
+`mobile-maestro-smoke.yml` with cost-tracking metadata.
 A `flow_filter` input lets agents run a single Maestro journey instead of the
 whole suite. Concurrency is set to cancel superseded runs so only one simulator
 build is in flight at a time.
@@ -114,9 +121,9 @@ gh workflow run agent-eas-simulator-qa.yml \
   -f flow_filter=06-share-in-quote.yaml
 ```
 
-Required repository config: `EXPO_TOKEN` (secret), `MAESTRO_API_BASE`
-(variable), and synthetic trade credentials via `MAESTRO_TRADE_EMAIL` /
-`MAESTRO_TRADE_PASSWORD` (secrets). The full invocation runbook, evidence
+Required repository config: `MAESTRO_API_BASE` (variable) and synthetic
+trade credentials via `MAESTRO_TRADE_EMAIL` / `MAESTRO_TRADE_PASSWORD`
+(secrets). `EXPO_TOKEN` is only needed for the opt-in EAS path / TestFlight. The full invocation runbook, evidence
 capture rules and cost guardrails are in the `mtp-qa-eas-simulator` skill
 (`.agents/skills/mtp-qa-eas-simulator/SKILL.md`).
 

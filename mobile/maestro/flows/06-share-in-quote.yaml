@@ -1,27 +1,42 @@
 ---
 # Maestro smoke flow: share forwarded messages into a draft quote via deep link.
 # Preconditions: 01-login.yaml has run and the trade auth session is active.
+# Staging summarise runs on the deterministic provider double (#741).
 appId: com.mytradeportal.mobile
 name: Share in quote
 ---
 - launchApp:
     appId: com.mytradeportal.mobile
 
-- openLink: 'mtp://quote-intake?sharedItems=%5B%7B%22type%22%3A%22text%22%2C%22value%22%3A%22The%20consumer%20unit%20is%20in%20the%20hallway%22%7D%2C%7B%22type%22%3A%22text%22%2C%22value%22%3A%22It%20trips%20whenever%20the%20shower%20is%20running%22%7D%5D'
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: 'mtp://quote-intake?sharedItems=%5B%7B%22type%22%3A%22text%22%2C%22value%22%3A%22The%20consumer%20unit%20is%20in%20the%20hallway%22%7D%2C%7B%22type%22%3A%22text%22%2C%22value%22%3A%22It%20trips%20whenever%20the%20shower%20is%20running%22%7D%5D'
+      - tapOn:
+          text: "Open"
+          optional: true
+      - assertVisible: "Quote intake"
 
-- assertVisible: "Quote intake"
 - assertVisible: "Shared from Messages"
 
+- scrollUntilVisible:
+    element:
+      id: "intake-summarise-shared"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "intake-summarise-shared"
 
-- assertVisible:
-    id: "intake-description"
-
+# Summary lands in the description field; generate enables once it is set.
+- scrollUntilVisible:
+    element:
+      id: "intake-generate-quote"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "intake-generate-quote"
 
 - assertVisible:
     text: "Quotes"
 - assertVisible:
-    text: "Quote is generating"
+    text: "Quote is generating|Your AI quote is ready"

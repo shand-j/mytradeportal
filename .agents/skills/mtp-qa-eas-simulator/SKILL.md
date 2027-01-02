@@ -49,14 +49,18 @@ and runs the Maestro smoke suite on an EAS cloud simulator:
      flows that establish their own login.
 
 3. The dispatcher calls `.github/workflows/mobile-maestro-smoke.yml` with the
-   `staging-simulator` EAS profile. That profile is a simulator-only internal
-   build pointing at `https://api-staging-402432f9.up.railway.app`; no
-   TestFlight slot or store submission is used.
+   `staging-simulator` EAS profile by default (`production-simulator` is
+   available for synthetic-only prod exploratory pre-launch). The staging
+   profile is a simulator-only internal build pointing at
+   `https://api-staging-402432f9.up.railway.app`; no TestFlight slot or store
+   submission is used.
 
-4. Wait for the run to finish. If a required secret/variable is missing, the
-   reusable workflow skips the E2E steps and names the missing config (never
-   values). Do not fake a pass: report the missing item and land only safe
-   wiring/docs changes.
+4. Wait for the run to finish. A local iOS prebuild + xcodeproj parse check
+   runs before EAS to fail fast on native project generation errors. Missing
+   `EXPO_TOKEN` or `MAESTRO_EAS_PROFILE` skips the E2E steps and names the
+   missing config (never values); a missing `MAESTRO_API_BASE` fails the run so
+   an unconfigured target does not report green. Do not fake a pass: report the
+   missing item and land only safe wiring/docs changes.
 
 ## Required repository configuration
 

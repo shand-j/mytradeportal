@@ -2,6 +2,10 @@
 # Maestro smoke flow: settings navigation — each destination screen is reachable.
 # Preconditions: 01-login.yaml has run earlier in the same suite and the app
 # retains the trade auth session.
+# Items are visited in on-screen order (Tool Kit section first, #698) and
+# scrolled into view before tapping (#741). Customers/Messages have no
+# back button, so return via the More tab (used for every destination:
+# back-button presence varies by screen, tab bar does not).
 appId: com.mytradeportal.mobile
 name: Settings navigation
 ---
@@ -10,99 +14,176 @@ name: Settings navigation
 
 - tapOn:
     id: "tab-more"
-
 - assertVisible: "More"
 
-# Workspace > Customers
-- tapOn:
-    id: "more-customers"
-- assertVisible: "Customers"
-- tapOn:
-    id: "back-button"
-
-# Workspace > Messages
-- tapOn:
-    id: "more-messages"
-- assertVisible: "Messages"
-- tapOn:
-    id: "back-button"
-
-# Business > Revenue & costs
-- tapOn:
-    id: "more-revenue-costs"
-- assertVisible: "Revenue & costs"
-- tapOn:
-    id: "back-button"
-
-# Business > Business profile & branding
-- tapOn:
-    id: "more-business-profile-branding"
-- assertVisible: "Branding"
-- tapOn:
-    id: "back-button"
-
-# Business > Team
-- tapOn:
-    id: "more-team"
-- assertVisible: "Team"
-- tapOn:
-    id: "back-button"
-
 # Tool Kit > Open Tool Kit
+- scrollUntilVisible:
+    element:
+      id: "more-open-tool-kit"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "more-open-tool-kit"
 - assertVisible: "Tool Kit"
 - tapOn:
-    id: "back-button"
+    id: "tab-more"
+- assertVisible: "More"
+
+# Workspace > Customers (no back button; return via More tab)
+- scrollUntilVisible:
+    element:
+      id: "more-customers"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "more-customers"
+- assertVisible: "Customers"
+- tapOn:
+    id: "tab-more"
+- assertVisible: "More"
+
+# Workspace > Messages (no back button; return via More tab)
+- scrollUntilVisible:
+    element:
+      id: "more-messages"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "more-messages"
+- assertVisible: "Messages"
+- tapOn:
+    id: "tab-more"
+- assertVisible: "More"
+
+# Business > Revenue & costs
+- scrollUntilVisible:
+    element:
+      id: "more-revenue-costs"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "more-revenue-costs"
+- assertVisible: "Revenue & costs"
+- tapOn:
+    id: "tab-more"
+- assertVisible: "More"
+
+# Business > Business profile & branding
+- scrollUntilVisible:
+    element:
+      id: "more-business-profile-branding"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "more-business-profile-branding"
+- assertVisible: "Branding"
+- tapOn:
+    id: "tab-more"
+- assertVisible: "More"
+
+# Business > Team
+- scrollUntilVisible:
+    element:
+      id: "more-team"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "more-team"
+- assertVisible: "Team"
+- tapOn:
+    id: "tab-more"
+- assertVisible: "More"
 
 # Money > Invoices
+- scrollUntilVisible:
+    element:
+      id: "more-invoices"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "more-invoices"
 - assertVisible: "Invoices"
 - tapOn:
-    id: "back-button"
+    id: "tab-more"
+- assertVisible: "More"
 
 # Money > Payment details
+- scrollUntilVisible:
+    element:
+      id: "more-payment-details"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "more-payment-details"
 - assertVisible: "Payment details"
 - tapOn:
-    id: "back-button"
+    id: "tab-more"
+- assertVisible: "More"
 
 # Money > Payments
+- scrollUntilVisible:
+    element:
+      id: "more-payments"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "more-payments"
 - assertVisible: "Payments"
 - tapOn:
-    id: "back-button"
+    id: "tab-more"
+- assertVisible: "More"
 
 # Money > Accounting
+- scrollUntilVisible:
+    element:
+      id: "more-accounting"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "more-accounting"
 - assertVisible: "Accounting"
 - tapOn:
-    id: "back-button"
+    id: "tab-more"
+- assertVisible: "More"
 
 # Preferences > Follow-up settings
+- scrollUntilVisible:
+    element:
+      id: "more-follow-up-settings"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "more-follow-up-settings"
 - assertVisible: "Follow-ups"
 - tapOn:
-    id: "back-button"
+    id: "tab-more"
+- assertVisible: "More"
 
 # Preferences > Working hours
+- scrollUntilVisible:
+    element:
+      id: "more-working-hours"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "more-working-hours"
 - assertVisible: "Working hours"
 - tapOn:
-    id: "back-button"
+    id: "tab-more"
+- assertVisible: "More"
 
 # Preferences > Delete account
+- scrollUntilVisible:
+    element:
+      id: "more-delete-account"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "more-delete-account"
 - assertVisible: "Delete account"
 - tapOn:
-    id: "back-button"
+    id: "tab-more"
+- assertVisible: "More"
 
 # Final state back on More screen.
 - assertVisible: "More"

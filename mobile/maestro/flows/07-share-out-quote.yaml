@@ -8,14 +8,29 @@ name: Share out quote
 - launchApp:
     appId: com.mytradeportal.mobile
 
-- openLink: "mtp://quote/${MAESTRO_QUOTE_ID}"
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "mtp://quote/${MAESTRO_QUOTE_ID}"
+      - tapOn:
+          text: "Open"
+          optional: true
+      - assertVisible: "Review quote"
 
-- assertVisible: "Review quote"
+# Share lives behind the "More actions" toggle at the foot of the screen
+# (#741); expand it, then scroll the share button into view.
+- scrollUntilVisible:
+    element:
+      id: "quote-more-actions"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "quote-more-actions"
 
 - scrollUntilVisible:
     element:
       id: "quote-share"
     direction: DOWN
-
+    centerElement: true
 - assertVisible:
     id: "quote-share"
