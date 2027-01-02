@@ -47,3 +47,18 @@ export function isoWeekInfo(value: Date): { week: number; year: number } {
     year,
   };
 }
+
+/**
+ * Availability slots are tenant wall-clock datetimes ("2027-01-04T08:00:00",
+ * the working-day start in Europe/London), NOT UTC instants. Parsing them
+ * through parseServerDate pins them to UTC and re-renders in device-local
+ * time, which shifted the first free slot to 00:00 on a UTC-8 simulator and
+ * would show 09:00 in BST. Extract the wall-clock parts verbatim instead.
+ */
+export function wallClockSlotParts(
+  slot: string | null | undefined
+): { date: string; time: string } | null {
+  if (!slot) return null;
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(slot.trim());
+  return match ? { date: match[1], time: match[2] } : null;
+}

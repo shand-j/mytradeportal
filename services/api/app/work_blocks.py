@@ -83,6 +83,7 @@ def plan_working_blocks(
     start_day: date,
     total_hours: float,
     max_days: int = _MAX_BLOCK_DAYS,
+    first_day_hours: float | None = None,
 ) -> list[WorkBlock]:
     """Split ``total_hours`` into consecutive working-day blocks from ``start_day``.
 
@@ -90,7 +91,9 @@ def plan_working_blocks(
     skipped (a Friday start spills to Monday, not Saturday). Returns a single
     block when the work fits in one day. ``start_day`` itself is only used
     when it is a working day — otherwise the first block lands on the next
-    working day.
+    working day. ``first_day_hours`` caps day 1 at the working hours left
+    after a mid-day start, so a 37.5-hour job distributes across working
+    days instead of running as one continuous block past closing time.
     """
     _, _, working_days = working_hours(settings)
     daily = daily_working_hours(settings)
@@ -99,11 +102,19 @@ def plan_working_blocks(
     blocks: list[WorkBlock] = []
     remaining = float(total_hours)
     day = start_day
+    first_day_pending = first_day_hours is not None
     while remaining > 0 and len(blocks) < max_days:
         if day.weekday() in working_days:
-            hours = min(remaining, daily)
-            blocks.append(WorkBlock(day=day, hours=hours))
-            remaining -= hours
+            cap = daily
+            if first_day_pending:
+                # A start at/after closing leaves no day-1 capacity: the
+                # first block lands on the next working day, not today.
+                cap = min(daily, max(first_day_hours or 0.0, 0.0))
+                first_day_pending = False
+            if cap > 0:
+                hours = min(remaining, cap)
+                blocks.append(WorkBlock(day=day, hours=hours))
+                remaining -= hours
         day += timedelta(days=1)
     return blocks
 

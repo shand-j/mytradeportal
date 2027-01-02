@@ -93,7 +93,6 @@ from app.work_blocks import (
     WorkBlock,
     daily_working_hours,
     estimate_hours_from_lines,
-    is_multi_day,
     plan_working_blocks,
     wall_clock_to_utc_naive,
     working_hours,
@@ -167,9 +166,17 @@ def plan_job_blocks(
     appointments.
     """
     total_hours = (end - start).total_seconds() / 3600
-    if not is_multi_day(settings, total_hours):
+    _, work_end, _ = working_hours(settings)
+    # Day 1 only has the working hours left after the start time; work that
+    # cannot finish by closing spills to the next working day even when the
+    # total fits inside one full working day. The dispatch daily-hours cap
+    # still binds on the distributed day-1 span.
+    first_day_hours = (
+        (work_end.hour * 60 + work_end.minute) - (start.hour * 60 + start.minute)
+    ) / 60.0
+    if total_hours <= max(first_day_hours, 0.0):
         return []
-    return plan_working_blocks(settings, start.date(), total_hours)
+    return plan_working_blocks(settings, start.date(), total_hours, first_day_hours=first_day_hours)
 
 
 def block_appointment_span(

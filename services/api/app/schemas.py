@@ -2585,6 +2585,29 @@ class OnboardingStatusRead(BaseModel):
     pending_steps: list[str] = Field(default_factory=list)
 
 
+def _coerce_ai_text(value: Any) -> Any:
+    """Coerce AI-emitted values into certificate text fields (#696).
+
+    The drafting model emits null for unknown measurements, numbers for
+    amps/ohms/ms, ">200"-style strings, and occasionally {"value": ...}
+    objects or single-item lists. All of those must become text ("" for
+    unknown) instead of failing the whole draft with string_type errors.
+    """
+    if value is None or isinstance(value, bool):
+        return "" if value is None else value
+    if isinstance(value, (int, float, Decimal)):
+        return format(Decimal(str(value)).normalize(), "f")
+    if isinstance(value, dict):
+        for key in ("value", "amount", "reading", "text"):
+            if key in value:
+                return _coerce_ai_text(value[key])
+        return ""
+    if isinstance(value, (list, tuple)):
+        parts = [str(_coerce_ai_text(item)) for item in value]
+        return ", ".join(part for part in parts if part)
+    return value
+
+
 class CertificateObservation(BaseModel):
     code: Literal["C1", "C2", "C3", "FI"]
     description: str = ""
@@ -2602,11 +2625,7 @@ class CertificateObservation(BaseModel):
     )
     @classmethod
     def _coerce_text(cls, value: Any) -> Any:
-        if value is None:
-            return ""
-        if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
-            return format(Decimal(str(value)).normalize(), "f")
-        return value
+        return _coerce_ai_text(value)
 
 
 class CertificateCircuitResult(BaseModel):
@@ -2633,14 +2652,7 @@ class CertificateCircuitResult(BaseModel):
     )
     @classmethod
     def _coerce_numbers_to_text(cls, value: Any) -> Any:
-        # AI drafting naturally emits numbers for amps/ohms/ms; the report
-        # stores them as text (">200", "0.85"). Coerce instead of failing
-        # the whole draft (#696).
-        if isinstance(value, bool) or value is None:
-            return value
-        if isinstance(value, (int, float, Decimal)):
-            return format(Decimal(str(value)).normalize(), "f")
-        return value
+        return _coerce_ai_text(value)
 
     @field_validator("polarity_verified", mode="before")
     @classmethod
@@ -2681,6 +2693,30 @@ class CertificatePayload(BaseModel):
     observations: list[CertificateObservation] = Field(default_factory=list)
     circuits: list[CertificateCircuitResult] = Field(default_factory=list)
     notes: str = ""
+
+    @field_validator(
+        "client_name",
+        "client_address",
+        "client_email",
+        "client_phone",
+        "installation_address",
+        "job_reference",
+        "reason_for_report",
+        "premises_type",
+        "inspector_name",
+        "inspector_company",
+        "inspector_address",
+        "inspector_contact",
+        "qualification_reference",
+        "extent",
+        "limitations",
+        "supply_details",
+        "notes",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_text_fields(cls, value: Any) -> Any:
+        return _coerce_ai_text(value)
 
     @field_validator("inspection_date", "next_inspection_date", mode="before")
     @classmethod

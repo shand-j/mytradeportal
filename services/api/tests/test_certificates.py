@@ -354,3 +354,47 @@ async def test_ai_failure_still_prefills_identity(
     assert response.status_code == 201, response.text
     assert response.json()["payload"]["client_name"] == "Certificate Customer"
     assert response.json()["payload"]["client_email"] == "certificate@example.com"
+
+
+async def test_ai_payload_null_and_object_circuit_values_coerce() -> None:
+    """#696 regression: AI emits null/object/list for unknown measurements.
+
+    Production logs showed certificate_draft_invalid with string_type errors
+    at circuits[1].insulation_resistance_megohms / rcd_trip_ms — the model
+    returned null for the second circuit's unknown readings and validation
+    rejected the whole draft.
+    """
+    from app.schemas import CertificatePayload
+
+    payload = CertificatePayload.model_validate(
+        {
+            "client_name": None,
+            "circuits": [
+                {
+                    "circuit_reference": "1",
+                    "insulation_resistance_megohms": ">200",
+                    "rcd_trip_ms": 24,
+                    "rating_amps": 32,
+                    "zs_ohms": "0.42",
+                },
+                {
+                    "circuit_reference": 2,
+                    "insulation_resistance_megohms": None,
+                    "rcd_trip_ms": None,
+                    "rating_amps": {"value": 6},
+                    "zs_ohms": [0.85],
+                    "notes": None,
+                },
+            ],
+            "observations": [{"code": "c2", "description": None}],
+        }
+    )
+    assert payload.client_name == ""
+    assert payload.circuits[0].insulation_resistance_megohms == ">200"
+    assert payload.circuits[0].rcd_trip_ms == "24"
+    assert payload.circuits[1].insulation_resistance_megohms == ""
+    assert payload.circuits[1].rcd_trip_ms == ""
+    assert payload.circuits[1].rating_amps == "6"
+    assert payload.circuits[1].zs_ohms == "0.85"
+    assert payload.observations[0].code == "C2"
+    assert payload.observations[0].description == ""

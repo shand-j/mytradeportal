@@ -305,26 +305,45 @@ async def test_multi_day_job_rejects_when_a_later_block_conflicts(
 async def test_daily_cap_rejects_beyond_ten_hours(
     admin_client: AsyncClient, db: AsyncSession
 ) -> None:
-    """8h + 3h on one calendar day exceeds the 10h cap; 8h + 2h is allowed."""
+    """Work distributes across working days; the 10h cap still binds.
+
+    8h booked plus a 3h job starting 16:00 (18:00 close) no longer rejects:
+    day 1 takes the 2h left before closing (10h total, at cap) and the
+    remaining hour spills to the next working day. A further hour that day
+    via an appointment still hits the daily cap.
+    """
     me = await _me(admin_client)
+    # Hermetic working hours: other suites mutate tenant settings.
+    settings_response = await admin_client.patch(
+        "/tenants/me",
+        headers={"X-Tenant-ID": me["tenant_id"]},
+        json={
+            "settings": {
+                "working_day_start": "08:00",
+                "working_day_end": "18:00",
+                "working_days": [0, 1, 2, 3, 4, 5, 6],
+            }
+        },
+    )
+    assert settings_response.status_code == 200, settings_response.text
     contact = await _create_contact(admin_client, me["tenant_id"], "Cap Check")
 
     eight = await _create_job(admin_client, contact["id"], "Long job", DAY1.replace(hour=8), 8)
     assert eight.status_code == 201, eight.text
 
-    # Boundary-touching (16:00 start), so only the cap can reject this.
-    too_much = await _create_job(
+    distributed = await _create_job(
         admin_client, contact["id"], "Overtime job", DAY1.replace(hour=16), 3
+    )
+    assert distributed.status_code == 201, distributed.text
+    assert distributed.json()["scheduled_end"] == DAY1.replace(hour=18).isoformat()
+
+    too_much = await _create_appointment(
+        admin_client, contact["id"], "One more hour", DAY1.replace(hour=18), 1
     )
     assert too_much.status_code == 409, too_much.text
     detail = too_much.json()["detail"]
     assert detail["code"] == "daily_hours_cap"
     assert "10h" in detail["reason"]
-
-    exactly_ten = await _create_job(
-        admin_client, contact["id"], "Top-up job", DAY1.replace(hour=16), 2
-    )
-    assert exactly_ten.status_code == 201, exactly_ten.text
 
 
 async def test_daily_cap_counts_appointments_and_jobs_together(
