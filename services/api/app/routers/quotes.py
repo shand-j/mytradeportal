@@ -63,6 +63,7 @@ from app.email_templates import quote_ready as quote_ready_template
 from app.limiter import limiter, tenant_key
 from app.llm_privacy import direct_identifiers
 from app.models import (
+    Appointment,
     BillOfQuantities,
     Communication,
     Contact,
@@ -2161,6 +2162,29 @@ async def convert_quote_to_job(
 
     scheduled_start = schedule.scheduled_start
     scheduled_end = schedule.scheduled_end
+    # The customer's booked portal slot wins over the tentative draft and
+    # the accepted-dates 09:00 fallback: portal booking stores an
+    # Appointment whose notes carry the quote id. Adopting it (and linking
+    # it to the job below) stops conversion defaulting to tomorrow 00:00
+    # while the customer holds Mon 08:00.
+    booked_appointment: Appointment | None = None
+    if scheduled_start is None:
+        booked_appointment = await db.scalar(
+            select(Appointment)
+            .where(
+                Appointment.tenant_id == tenant.id,
+                Appointment.contact_id == quote.contact_id,
+                Appointment.job_id.is_(None),
+                Appointment.status.notin_({"cancelled", "no_show"}),
+                Appointment.notes.contains(str(quote.id)),
+                Appointment.start_at >= datetime.utcnow() - timedelta(days=1),
+            )
+            .order_by(Appointment.start_at)
+        )
+        if booked_appointment is not None:
+            scheduled_start = booked_appointment.start_at
+            if scheduled_end is None:
+                scheduled_end = booked_appointment.end_at
     if existing is not None and scheduled_start is None and existing.scheduled_start is not None:
         scheduled_start = existing.scheduled_start
         if scheduled_end is None:
@@ -2209,6 +2233,12 @@ async def convert_quote_to_job(
             tenant.id,
             assigned_user_id,
             scheduled_spans(scheduled_start, scheduled_end, blocks, tenant.settings),
+            exclude_job_id=existing.id if existing is not None else None,
+            exclude_appointment_ids=(
+                frozenset({booked_appointment.id})
+                if booked_appointment is not None
+                else frozenset()
+            ),
         )
 
     job = Job(
@@ -2244,6 +2274,9 @@ async def convert_quote_to_job(
     else:
         db.add(job)
     await db.flush()
+    if booked_appointment is not None:
+        booked_appointment.job_id = job.id
+        booked_appointment.assigned_user_id = assigned_user_id
     if blocks:
         await create_block_appointments(db, tenant.id, job, blocks, tenant.settings)
     # A converted quote that lands on a schedule confirms the booking to the

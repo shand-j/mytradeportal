@@ -261,16 +261,16 @@ async def test_convert_to_job_splits_multi_day_across_working_days(
     )
     assert response.status_code == 201, response.text
     job = response.json()
-    # Day 1 capped at the 8-hour working day.
+    # Day 1 capped at closing time (09:00 start, 16:00 close = 7 hours).
     assert job["scheduled_start"] == f"{friday.isoformat()}T09:00:00"
-    assert job["scheduled_end"] == f"{friday.isoformat()}T17:00:00"
+    assert job["scheduled_end"] == f"{friday.isoformat()}T16:00:00"
 
     appointments = await _list_appointments(client, tenant["id"])
     monday = friday + timedelta(days=3)
     tuesday = friday + timedelta(days=4)
     assert [(a["start_at"], a["end_at"]) for a in appointments] == [
         (f"{monday.isoformat()}T08:00:00", f"{monday.isoformat()}T16:00:00"),
-        (f"{tuesday.isoformat()}T08:00:00", f"{tuesday.isoformat()}T12:00:00"),
+        (f"{tuesday.isoformat()}T08:00:00", f"{tuesday.isoformat()}T13:00:00"),
     ]
     assert all(a["job_id"] == job["id"] for a in appointments)
     assert "day 2 of 3" in appointments[0]["title"]
@@ -358,11 +358,11 @@ async def test_create_job_with_long_span_splits_into_blocks(admin_client: AsyncC
     )
     assert response.status_code == 201, response.text
     job = response.json()
-    # 12h > 8h day → day 1 capped, remaining 4h booked on the next working day.
-    assert job["scheduled_end"] == f"{monday.isoformat()}T17:00:00"
+    # Day 1 capped at closing (7h from 09:00), remaining 5h next working day.
+    assert job["scheduled_end"] == f"{monday.isoformat()}T16:00:00"
     appointments = await _list_appointments(client, tenant["id"])
     assert [(a["start_at"], a["end_at"]) for a in appointments] == [
-        (f"{tuesday.isoformat()}T08:00:00", f"{tuesday.isoformat()}T12:00:00"),
+        (f"{tuesday.isoformat()}T08:00:00", f"{tuesday.isoformat()}T13:00:00"),
     ]
 
 
@@ -394,9 +394,12 @@ async def test_reschedule_multi_day_job_shifts_block_appointments(
     )
     assert moved.status_code == 200, moved.text
     appointments = await _list_appointments(client, tenant["id"])
-    assert len(appointments) == 1
+    # 16h from 09:00: day 1 capped at closing (7h), then 8h + 1h blocks.
+    assert len(appointments) == 2
     assert appointments[0]["start_at"] == f"{(new_start + timedelta(days=1)).isoformat()}T08:00:00"
     assert appointments[0]["end_at"] == f"{(new_start + timedelta(days=1)).isoformat()}T16:00:00"
+    assert appointments[1]["start_at"] == f"{(new_start + timedelta(days=2)).isoformat()}T08:00:00"
+    assert appointments[1]["end_at"] == f"{(new_start + timedelta(days=2)).isoformat()}T09:00:00"
 
 
 # ---------------------------------------------------------------------------
@@ -488,3 +491,106 @@ async def test_suggest_schedule_requires_hours(client: AsyncClient) -> None:
     tenant = await _create_tenant(client, f"md-{uuid4().hex[:8]}")
     response = await client.get("/jobs/suggest-schedule", headers={"X-Tenant-ID": tenant["id"]})
     assert response.status_code == 400
+
+
+async def test_plan_blocks_37_5_hours_distributes_across_working_days() -> None:
+    """John's case: 37.5h must not schedule as one continuous block."""
+    # 7.5-hour working days (08:30-16:00), Mon-Fri: exactly one working week.
+    settings = {
+        "working_day_start": "08:30",
+        "working_day_end": "16:00",
+        "working_days": [0, 1, 2, 3, 4],
+    }
+    monday = _next_weekday(0)
+    blocks = plan_working_blocks(settings, monday, 37.5)
+    assert [b.hours for b in blocks] == [7.5, 7.5, 7.5, 7.5, 7.5]
+    assert [b.day for b in blocks] == [monday + timedelta(days=i) for i in range(5)]
+
+    # 8-hour days starting Wednesday: 8/8/8, weekend skipped, 8/5.5.
+    wednesday = _next_weekday(2)
+    blocks = plan_working_blocks(WORKWEEK_SETTINGS, wednesday, 37.5)
+    assert [b.hours for b in blocks] == [8.0, 8.0, 8.0, 8.0, 5.5]
+    assert all(b.day.weekday() < 5 for b in blocks)
+    assert sum(b.hours for b in blocks) == 37.5
+
+
+async def test_plan_blocks_multi_week_and_first_day_cap() -> None:
+    monday = _next_weekday(0)
+    blocks = plan_working_blocks(WORKWEEK_SETTINGS, monday, 75.0)
+    assert len(blocks) == 10  # 9 x 8h + 3h, spanning two working weeks
+    assert blocks[-1].hours == 3.0
+    assert all(b.day.weekday() < 5 for b in blocks)
+    # Mid-day start: day 1 capped at hours left before closing.
+    blocks = plan_working_blocks(WORKWEEK_SETTINGS, monday, 20.0, first_day_hours=7.0)
+    assert [b.hours for b in blocks] == [7.0, 8.0, 5.0]
+    # Start at closing time: no day-1 capacity, first block next working day.
+    blocks = plan_working_blocks(WORKWEEK_SETTINGS, monday, 4.0, first_day_hours=0.0)
+    assert [(b.day, b.hours) for b in blocks] == [(monday + timedelta(days=1), 4.0)]
+
+
+async def test_convert_37_5_hours_never_one_continuous_block(
+    admin_client: AsyncClient,
+) -> None:
+    client = admin_client
+    tenant = {"id": client.headers["X-Tenant-ID"]}
+    await _set_workweek(client, tenant["id"])
+    contact = await _create_contact(client, tenant["id"], "Long Job")
+    quote = await _create_quote(client, tenant["id"], contact["id"], estimated_hours="37.5")
+    await _approve_quote(client, tenant["id"], quote["id"])
+
+    monday = _next_weekday(0)
+    response = await client.post(
+        f"/quotes/{quote['id']}/convert-to-job",
+        headers={"X-Tenant-ID": tenant["id"]},
+        json={"scheduled_start": f"{monday.isoformat()}T08:00:00"},
+    )
+    assert response.status_code == 201, response.text
+    job = response.json()
+    # Day 1 ends at closing (16:00), not 37.5 continuous hours later.
+    assert job["scheduled_end"] == f"{monday.isoformat()}T16:00:00"
+    appointments = await _list_appointments(client, tenant["id"])
+    assert len(appointments) == 4
+    spans = [
+        (
+            datetime.fromisoformat(a["end_at"]) - datetime.fromisoformat(a["start_at"])
+        ).total_seconds()
+        / 3600
+        for a in appointments
+    ]
+    assert spans == [8.0, 8.0, 8.0, 5.5]
+    assert all(datetime.fromisoformat(a["start_at"]).weekday() < 5 for a in appointments)
+
+
+async def test_convert_adopts_customer_booked_slot(admin_client: AsyncClient) -> None:
+    """Portal booking (Mon 08:00) must not be ignored for tomorrow 00:00."""
+    client = admin_client
+    tenant = {"id": client.headers["X-Tenant-ID"]}
+    await _set_workweek(client, tenant["id"])
+    contact = await _create_contact(client, tenant["id"], "Booked Slot")
+    quote = await _create_quote(client, tenant["id"], contact["id"], estimated_hours="4")
+    await _approve_quote(client, tenant["id"], quote["id"])
+
+    monday = _next_weekday(0)
+    booked = await client.post(
+        "/appointments",
+        headers={"X-Tenant-ID": tenant["id"]},
+        json={
+            "contact_id": contact["id"],
+            "title": quote["title"],
+            "start_at": f"{monday.isoformat()}T08:00:00",
+            "end_at": f"{monday.isoformat()}T10:00:00",
+            "notes": f"Booking from accepted quote {quote['id']}",
+        },
+    )
+    assert booked.status_code == 201, booked.text
+
+    response = await client.post(
+        f"/quotes/{quote['id']}/convert-to-job",
+        headers={"X-Tenant-ID": tenant["id"]},
+        json={},
+    )
+    assert response.status_code == 201, response.text
+    job = response.json()
+    assert job["scheduled_start"] == f"{monday.isoformat()}T08:00:00"
+    appointments = await _list_appointments(client, tenant["id"])
+    assert appointments[0]["job_id"] == job["id"]

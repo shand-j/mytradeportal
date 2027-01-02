@@ -22,7 +22,7 @@ import { ApiQuote, fetchQuotes, setQuoteApproval, useApiQuote } from "../../api/
 import { fetchAvailability, useAvailability } from "../../api/appointments";
 import { useUsersList } from "../../api/users";
 import { ApiError } from "../../lib/apiClient";
-import { parseServerDate, toLocalIsoDate } from "../../lib/datetime";
+import { toLocalIsoDate, wallClockSlotParts } from "../../lib/datetime";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -99,10 +99,10 @@ async function suggestFirstSlot(): Promise<{ date: string; time: string } | null
     const iso = toLocalIsoDate(day);
     try {
       const slots = await fetchAvailability(iso);
-      // Availability slots are server datetimes (naive UTC).
-      const first = slots.length > 0 ? parseServerDate(slots[0]) : null;
+      // Availability slots are tenant wall-clock times — never TZ-shift them.
+      const first = slots.length > 0 ? wallClockSlotParts(slots[0]) : null;
       if (first) {
-        return { date: iso, time: toHHMM(first) };
+        return { date: iso, time: first.time };
       }
     } catch {
       return null;
@@ -227,11 +227,17 @@ export function JobCreateScreen({ onClose, initialQuoteId }: JobCreateScreenProp
       } else {
         void fetchAvailability(firstChoice.date)
           .then((slots) => {
-            const first = slots.length > 0 ? parseServerDate(slots[0]) : null;
-            if (first) setTime(toHHMM(first));
+            const first = slots.length > 0 ? wallClockSlotParts(slots[0]) : null;
+            if (first) setTime(first.time);
           })
           .catch(() => {});
       }
+      return;
+    }
+    if ((selectedQuote.acceptedDates ?? []).length > 0) {
+      // Customer picked dates in a format we cannot parse (portal labels)
+      // and may have booked a slot: leave date/time blank so the server
+      // adopts the booked appointment / draft job instead of tomorrow 00:00.
       return;
     }
     void suggestFirstSlot().then((slot) => {
@@ -261,8 +267,8 @@ export function JobCreateScreen({ onClose, initialQuoteId }: JobCreateScreenProp
     }
     void fetchAvailability(parsed.date)
       .then((slots) => {
-        const first = slots.length > 0 ? parseServerDate(slots[0]) : null;
-        if (first) setTime(toHHMM(first));
+        const first = slots.length > 0 ? wallClockSlotParts(slots[0]) : null;
+        if (first) setTime(first.time);
       })
       .catch(() => {});
   };
@@ -281,8 +287,9 @@ export function JobCreateScreen({ onClose, initialQuoteId }: JobCreateScreenProp
     DATE_RE.test(date.trim()) ? date.trim() : null
   );
   const suggestedSlot = availableSlots[0] ?? null;
-  // Availability slots are server datetimes (naive UTC) — parse as UTC.
-  const suggestedSlotDate = suggestedSlot ? parseServerDate(suggestedSlot) : null;
+  // Availability slots are tenant wall-clock times — extract verbatim so
+  // the hint never renders 00:00 (or 09:00 in BST) for an 08:00 start.
+  const suggestedSlotParts = suggestedSlot ? wallClockSlotParts(suggestedSlot) : null;
 
   const openPicker = (kind: "date" | "time") => {
     const base =
@@ -893,13 +900,13 @@ export function JobCreateScreen({ onClose, initialQuoteId }: JobCreateScreenProp
                 <Pressable
                   testID="job-create-suggested-slot"
                   onPress={() => {
-                    if (suggestedSlotDate) setTime(toHHMM(suggestedSlotDate));
+                    if (suggestedSlotParts) setTime(suggestedSlotParts.time);
                   }}
                 >
                   <View className="rounded-xl border border-primary-100 bg-primary-50 p-3">
                     <Text variant="caption" color="secondary">
                       First free slot that day:{" "}
-                      {suggestedSlotDate ? toHHMM(suggestedSlotDate) : suggestedSlot} — tap to use
+                      {suggestedSlotParts ? suggestedSlotParts.time : suggestedSlot} — tap to use
                       it.
                     </Text>
                   </View>
