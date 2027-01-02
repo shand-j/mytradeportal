@@ -151,6 +151,12 @@ export function PaywallScreen() {
             Loading App Store plans…
           </Text>
         )}
+        {!loading && products.length === 0 && !error && (
+          <Text testID="paywall-no-products" variant="body" color="secondary" align="center">
+            App Store subscription options aren&apos;t available right now. Your free
+            trial still works — you can subscribe later from Settings.
+          </Text>
+        )}
         {error ? (
           <Text testID="paywall-error" variant="caption" color="warning" align="center">
             {error}

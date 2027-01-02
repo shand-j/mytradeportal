@@ -1262,6 +1262,33 @@ class MediaAsset(TenantScopedBase):
     )
 
 
+class AppLead(Base, TimestampMixin):
+    """Pre-signup email capture from the mobile app (not tenant-scoped).
+
+    Captured before native registration so people who download the app but
+    do not finish signing up can be contacted about getting started — only
+    with explicit consent (``consent`` + ``consent_version`` record what was
+    agreed and when, via ``created_at``). No marketing send may use this
+    table without that consent. Rows are deletable on request
+    (``DELETE /leads/app-download``) and marked converted when the same
+    email completes signup, so converted leads are never chased.
+    """
+
+    __tablename__ = "app_leads"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
+    source: Mapped[str] = mapped_column(String(50), nullable=False, default="ios_app")
+    consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    consent_version: Mapped[str] = mapped_column(String(50), nullable=False)
+    converted_tenant_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    converted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class Consent(TenantScopedBase):
     """A consent record from a customer or contact."""
 

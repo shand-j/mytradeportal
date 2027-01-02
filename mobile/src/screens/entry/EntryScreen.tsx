@@ -11,8 +11,10 @@ import {
   View,
 } from "react-native";
 import mtMark from "../../../assets/icon.png";
+import { captureAppLead } from "../../api/leads";
 import { Button } from "../../components/ui/Button";
 import { CodeInput } from "../../components/ui/CodeInput";
+import { FormField } from "../../components/ui/FormField";
 import { Header } from "../../components/ui/Header";
 import { Icon } from "../../components/ui/Icon";
 import { Screen } from "../../components/ui/Screen";
@@ -29,7 +31,7 @@ let splashConsumedThisSession = false;
 
 const SPLASH_DURATION_MS = 1800;
 
-type EntryView = "role" | "electrician" | "customer";
+type EntryView = "role" | "electrician" | "customer" | "capture";
 
 export function EntryScreen() {
   const { startRegistration } = useAuth();
@@ -38,6 +40,25 @@ export function EntryScreen() {
   const [loginRole, setLoginRole] = useState<AppRole | null>(null);
   const [requestingQuote, setRequestingQuote] = useState(false);
   const [view, setView] = useState<EntryView>("role");
+  const [captureEmail, setCaptureEmail] = useState("");
+  const [captureConsent, setCaptureConsent] = useState(false);
+  const [captureBusy, setCaptureBusy] = useState(false);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+
+  const submitCapture = () => {
+    void (async () => {
+      setCaptureBusy(true);
+      setCaptureError(null);
+      try {
+        await captureAppLead(captureEmail);
+        startRegistration("trade");
+      } catch {
+        setCaptureError("We couldn't save your email. Check your connection and try again.");
+      } finally {
+        setCaptureBusy(false);
+      }
+    })();
+  };
 
   const [showSplash, setShowSplash] = useState(!splashConsumedThisSession);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -183,13 +204,74 @@ export function EntryScreen() {
                   testID="entry-register-trade"
                   title="Register my business"
                   variant="outline"
-                  onPress={() => startRegistration("trade")}
+                  onPress={() => setView("capture")}
                 />
                 <Text variant="caption" color="secondary" align="center">
                   14-day free trial · no card required
                 </Text>
               </View>
             </View>
+          </>
+        ) : view === "capture" ? (
+          <>
+            <Header title="Register my business" onBack={() => setView("electrician")} />
+            <KeyboardAvoidingView
+              style={styles.flex}
+              behavior={Platform.OS === "ios" ? "padding" : undefined}
+            >
+              <View style={styles.container}>
+                <Image source={mtMark} style={styles.brandMarkSmall} accessibilityLabel="My Trade Portal" />
+                <Text variant="title" weight="bold" align="center">
+                  Where shall we send your setup link?
+                </Text>
+                <Text variant="subtitle" color="secondary" align="center">
+                  Tell us your email first. If you don&apos;t finish setting up, we can
+                  contact you to help you get started.
+                </Text>
+                <View style={styles.card}>
+                  <FormField
+                    testID="capture-email"
+                    label="Email"
+                    value={captureEmail}
+                    onChangeText={(value) => setCaptureEmail(value.toLowerCase())}
+                    placeholder="you@yourbusiness.co.uk"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+                  <Pressable
+                    testID="capture-consent"
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: captureConsent }}
+                    onPress={() => setCaptureConsent((value) => !value)}
+                    style={styles.consentRow}
+                  >
+                    <View style={[styles.checkbox, captureConsent && styles.checkboxChecked]}>
+                      {captureConsent ? <Icon name="checkmark" size={14} color="#FFFFFF" /> : null}
+                    </View>
+                    <Text variant="caption" color="secondary" style={styles.consentText}>
+                      Email me about getting started with My Trade Portal. No spam, and
+                      you can ask us to delete your email at any time.
+                    </Text>
+                  </Pressable>
+                  {captureError ? (
+                    <Text variant="caption" color="warning" align="center">
+                      {captureError}
+                    </Text>
+                  ) : null}
+                  <Button
+                    testID="capture-continue"
+                    title={captureBusy ? "Saving…" : "Continue"}
+                    disabled={
+                      captureBusy || !captureConsent || !captureEmail.includes("@")
+                    }
+                    onPress={submitCapture}
+                  />
+                  <Text variant="caption" color="secondary" align="center">
+                    14-day free trial · no card required
+                  </Text>
+                </View>
+              </View>
+            </KeyboardAvoidingView>
           </>
         ) : (
           <>
@@ -372,6 +454,29 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: 12,
+  },
+  consentRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#9CA3AF",
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  checkboxChecked: {
+    backgroundColor: "#0F1E26",
+    borderColor: "#0F1E26",
+  },
+  consentText: {
+    flex: 1,
   },
   divider: {
     height: 1,
