@@ -247,6 +247,7 @@ export function LoginScreen({ role, mode = "login", initialEmail, onBack }: Logi
           onChangeText={setEmail}
           placeholder="Email"
           autoCapitalize="none"
+          autoCorrect={false}
           keyboardType="email-address"
         />
         <TextInput
@@ -256,6 +257,8 @@ export function LoginScreen({ role, mode = "login", initialEmail, onBack }: Logi
           onChangeText={setPassword}
           placeholder={isRegister ? "Password (min 8 characters)" : "Password"}
           secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
         />
         {isRegister && role === "customer" && (
           <Button

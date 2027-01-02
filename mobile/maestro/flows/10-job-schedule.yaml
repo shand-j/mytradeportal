@@ -9,15 +9,29 @@ name: Job schedule
 - launchApp:
     appId: com.mytradeportal.mobile
 
-- openLink: "mtp://quote/${MAESTRO_QUOTE_ID}"
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "mtp://quote/${MAESTRO_QUOTE_ID}"
+      - tapOn:
+          text: "Open"
+          optional: true
+      - assertVisible: "Review quote"
 
-- assertVisible: "Quote"
+# Convert lives behind the "More actions" toggle (#741).
+- scrollUntilVisible:
+    element:
+      id: "quote-more-actions"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "quote-more-actions"
 
 - scrollUntilVisible:
     element:
       id: "quote-convert"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "quote-convert"
 
@@ -26,27 +40,24 @@ name: Job schedule
 
 - assertVisible: "New job"
 
-# The seed quote pre-fills customer and title.
-- tapOn:
-    id: "job-create-duration"
-- inputText: "2"
-
-# Use the native date/time spinners with today's defaults.
-- tapOn:
-    id: "job-create-date"
-- tapOn:
-    id: "job-create-date-done"
-
-- tapOn:
+# The seed quote pre-fills customer, title and duration; leave duration
+# as prefilled (typing would append to it) and accept today's date/time.
+# Date/time pickers are React Native Modals Maestro cannot see on iOS
+# (#741); the fields are optional and prefilled from the quote, so assert
+# they are present and submit with the defaults.
+- scrollUntilVisible:
+    element:
+      id: "job-create-date"
+    direction: DOWN
+    centerElement: true
+- assertVisible:
     id: "job-create-time"
-- tapOn:
-    id: "job-create-time-done"
 
 - scrollUntilVisible:
     element:
       id: "job-create-submit"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "job-create-submit"
 

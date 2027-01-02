@@ -10,19 +10,39 @@ name: Create EICR certificate
 - launchApp:
     appId: com.mytradeportal.mobile
 
-- openLink: "mtp://job/${MAESTRO_JOB_ID}"
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "mtp://job/${MAESTRO_JOB_ID}"
+      - tapOn:
+          text: "Open"
+          optional: true
+      - assertVisible: "Job detail"
 
-- assertVisible: "Job detail"
+# Tool Kit button is below the fold on Job detail (#741).
+- scrollUntilVisible:
+    element:
+      id: "job-tool-kit-button"
+    direction: DOWN
+    centerElement: true
+# The Tool Kit sheet is a React Native Modal whose content Maestro cannot
+# see on iOS (#741, two runs), so enter the certificate flow via its deep
+# link — the same route the sheet's EICR row pushes. Tool Kit menu itself
+# is covered by 04-tool-kit.yaml.
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "mtp://certificate/new?jobId=${MAESTRO_JOB_ID}"
+      - tapOn:
+          text: "Open"
+          optional: true
+      - assertVisible: "Amendment 4 EICR"
 
-- tapOn:
-    id: "job-tool-kit-button"
-
-- assertVisible: "Tool Kit"
-- tapOn:
-    id: "tool-kit-eicr"
-
-- assertVisible: "Amendment 4 EICR"
-
+- scrollUntilVisible:
+    element:
+      id: "certificate-transcript"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "certificate-transcript"
 - inputText: "Circuit 1 has no RCD protection, code C2. Circuit 2 has exposed live parts, code C1."
@@ -31,38 +51,65 @@ name: Create EICR certificate
     element:
       id: "certificate-generate"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "certificate-generate"
 
-# Generation is accepted asynchronously; the draft form appears once done.
+# Draft form appears once generation completes. Client/installation/
+# inspector/inspection-date are prefilled from the job (#725), so the
+# flow only fills the fields the draft leaves blank.
 - assertVisible: "Draft: verify every field"
 
-- tapOn:
-    id: "certificate-inspection-date"
-- inputText: "29-12-2026"
-
+- scrollUntilVisible:
+    element:
+      id: "certificate-qualification"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "certificate-qualification"
 - inputText: "CPS-MAESTRO-001"
 
+- scrollUntilVisible:
+    element:
+      id: "certificate-extent"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "certificate-extent"
 - inputText: "Whole installation, all final circuits"
 
+- scrollUntilVisible:
+    element:
+      id: "certificate-limitations"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "certificate-limitations"
 - inputText: "No access above fixed loft insulation"
 
+- scrollUntilVisible:
+    element:
+      id: "certificate-supply"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "certificate-supply"
 - inputText: "TN-C-S, 100A supply"
+
+# Overall assessment sits above the circuit section on screen.
+- scrollUntilVisible:
+    element:
+      id: "certificate-assessment-unsatisfactory"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "certificate-assessment-unsatisfactory"
 
 - scrollUntilVisible:
     element:
       id: "certificate-add-circuit"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "certificate-add-circuit"
 
@@ -84,37 +131,36 @@ name: Create EICR certificate
     id: "circuit-form-rating"
 - inputText: "32"
 
+- scrollUntilVisible:
+    element:
+      id: "circuit-form-zs"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "circuit-form-zs"
 - inputText: "0.45"
 
-- tapOn:
-    id: "circuit-form-ir"
-- inputText: "500"
-
-- tapOn:
-    id: "circuit-form-rcd"
-- inputText: "22"
-
+# Do not scrollUntilVisible inside the circuit modal: the swipe dismisses
+# the RN Modal and lands back on the report (#741 run 53169464387
+# screenshot). IR/RCD are optional in CircuitFormModal and covered by
+# CertificateIntakeScreen unit tests; the save button is a fixed footer,
+# always visible without scrolling.
 - tapOn:
     id: "circuit-form-save"
 
 - scrollUntilVisible:
     element:
-      id: "certificate-assessment-unsatisfactory"
-    direction: DOWN
-
-- tapOn:
-    id: "certificate-assessment-unsatisfactory"
-
-- scrollUntilVisible:
-    element:
       id: "certificate-save-review"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "certificate-save-review"
 
+- scrollUntilVisible:
+    element:
+      id: "certificate-attestation"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "certificate-attestation"
 
@@ -122,13 +168,18 @@ name: Create EICR certificate
     element:
       id: "certificate-issue"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "certificate-issue"
 
 # Successful issue shows the certificate number in the header.
 - assertVisible: "Issued"
 
+- scrollUntilVisible:
+    element:
+      id: "certificate-view-pdf"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "certificate-view-pdf"
 

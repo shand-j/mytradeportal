@@ -14,9 +14,14 @@ name: Vision photo quote intake
 - launchApp:
     appId: com.mytradeportal.mobile
 
-- openLink: "mtp://quote-intake?contactId=${MAESTRO_CONTACT_ID}"
-
-- assertVisible: "Quote intake"
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "mtp://quote-intake?contactId=${MAESTRO_CONTACT_ID}"
+      - tapOn:
+          text: "Open"
+          optional: true
+      - assertVisible: "Quote intake"
 
 # The contact should be pre-selected from the deep link.
 - assertVisible:
@@ -26,6 +31,7 @@ name: Vision photo quote intake
     element:
       text: "Photos"
     direction: DOWN
+    centerElement: true
 
 - assertVisible:
     id: "intake-photo-picker"
@@ -37,6 +43,7 @@ name: Vision photo quote intake
     element:
       id: "intake-generate-quote"
     direction: DOWN
+    centerElement: true
 
 - assertVisible:
     id: "intake-generate-quote"

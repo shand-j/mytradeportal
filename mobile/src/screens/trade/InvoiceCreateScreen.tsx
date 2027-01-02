@@ -23,7 +23,10 @@ type EditableLine = {
 };
 
 function blankLine(): EditableLine {
-  return { id: Date.now().toString(), description: "", qty: "1", unitPrice: "0.00" };
+  // Price starts blank (placeholder shows 0.00): a prefilled "0.00" forces
+  // the electrician to delete it before typing, and typed digits append
+  // after it on the decimal pad (#741).
+  return { id: Date.now().toString(), description: "", qty: "1", unitPrice: "" };
 }
 
 export type InvoiceCreateScreenProps = {
@@ -292,6 +295,7 @@ export function InvoiceCreateScreen({
                     className="h-9 rounded-lg border border-slate-200 px-3 text-sm text-slate-900"
                     value={line.unitPrice}
                     onChangeText={(value) => updateLine(line.id, "unitPrice", value)}
+                    placeholder="0.00"
                     keyboardType="decimal-pad"
                   />
                 </View>
@@ -337,7 +341,7 @@ export function InvoiceCreateScreen({
                     ? `Total incl. VAT (${(effectiveVatRate * 100).toFixed(0)}%)`
                     : "Total"}
               </Text>
-              <Text variant="title" weight="bold">
+              <Text variant="title" weight="bold" testID="invoice-create-total">
                 {matchedQuoteTotal !== null
                   ? formatMoneyGBP(matchedQuoteTotal)
                   : effectiveVatRate !== null

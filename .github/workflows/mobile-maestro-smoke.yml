@@ -6,13 +6,21 @@ permissions:
   actions: write
 
 # PR gate for mobile paths + manual dispatch + reusable entry point for the
-# agent EAS cloud-simulator QA workflow (`.github/workflows/agent-eas-simulator-qa.yml`).
+# agent simulator QA workflow (`.github/workflows/agent-eas-simulator-qa.yml`).
+#
+# Pipeline order (CTO, 2027-01-01): Compile > Test > Build > Test > Sim >
+# Test > Expo > TestFlight. The simulator app is built on this macOS runner
+# (expo prebuild + pod install + xcodebuild) and proven in the simulator
+# before any Expo/EAS build is spent. PR smoke never calls EAS.
 #
 # Cost guardrails:
-#   * The E2E steps are skipped unless EXPO_TOKEN, MAESTRO_API_BASE and
-#     MAESTRO_EAS_PROFILE (or caller-provided overrides) are configured.
-#   * The reusable path defaults to the `staging-simulator` EAS profile so the
-#     build points at the staging API and never consumes TestFlight slots.
+#   * Default path uses no EAS/Expo build at all. An EAS simulator build is
+#     only used when a dispatch/reusable caller explicitly sets
+#     use_eas_build=true (TestFlight-parity checks), never on pull_request.
+#   * MAESTRO_API_BASE must be set; an unset value fails the run instead of
+#     skipping green. Fork PRs (no secrets) skip before that check.
+#   * The app points at MAESTRO_API_BASE (seeded staging by default) via
+#     EXPO_PUBLIC_API_BASE_URL inlined at bundle time.
 #   * Artifact retention is capped at 14 days.
 on:  # yamllint disable-line rule:truthy
   pull_request:
@@ -44,6 +52,11 @@ on:  # yamllint disable-line rule:truthy
         required: false
         default: ''
         type: string
+      use_eas_build:
+        description: 'Spend an EAS build instead of building on this runner'
+        required: false
+        default: false
+        type: boolean
   workflow_call:
     inputs:
       reason:
@@ -66,6 +79,11 @@ on:  # yamllint disable-line rule:truthy
         required: false
         default: ''
         type: string
+      use_eas_build:
+        description: 'Spend an EAS build instead of building on this runner'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: mobile-maestro-smoke-${{ github.ref }}
@@ -86,11 +104,18 @@ env:
   MAESTRO_TRADE_EMAIL: ${{ secrets.MAESTRO_TRADE_EMAIL || 'owner@demo.trade' }}
   MAESTRO_TRADE_PASSWORD: ${{ secrets.MAESTRO_TRADE_PASSWORD || 'demo123' }}
   RUN_REASON: ${{ inputs.reason || 'pr-smoke' }}
+  # EAS is opt-in only and impossible on pull_request (no such input there).
+  USE_EAS_BUILD: ${{ inputs.use_eas_build || false }}
+  IS_FORK_PR: >-
+    ${{
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name != github.repository
+    }}
 
 jobs:
   smoke:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: mobile
@@ -129,39 +154,141 @@ jobs:
           echo '::notice::reason="${{ env.RUN_REASON }}"' \
             'profile="${{ env.MAESTRO_EAS_PROFILE }}"' \
             'api_base="${{ env.MAESTRO_API_BASE }}"' \
+            'use_eas_build="${{ env.USE_EAS_BUILD }}"' \
             'flow_filter="${{ env.MAESTRO_FLOW_FILTER }}"'
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo '::notice::EXPO_TOKEN is not configured; skipping Maestro E2E.'
+          if [ "$IS_FORK_PR" = "true" ]; then
+            echo '::notice::Fork PR has no secrets; skipping Maestro E2E.'
             echo "SKIP_E2E=true" >> "$GITHUB_ENV"
             exit 0
           fi
           if [ -z "$MAESTRO_API_BASE" ]; then
-            echo '::notice::MAESTRO_API_BASE is not configured;' \
-              'skipping Maestro E2E. Set a repository variable to a' \
-              'seeded staging API (or http://localhost:8002 for a local' \
-              'stack started outside this runner).'
-            echo "SKIP_E2E=true" >> "$GITHUB_ENV"
-            exit 0
+            echo '::error::MAESTRO_API_BASE is not configured. Set a' \
+              'repository variable to a seeded staging API (or' \
+              'http://localhost:8002 for a local stack started outside' \
+              'this runner).'
+            exit 1
           fi
-          if [ -z "$MAESTRO_EAS_PROFILE" ]; then
-            echo '::notice::MAESTRO_EAS_PROFILE is not configured;' \
-              'skipping Maestro E2E. Set a repository variable to an' \
-              'EAS build profile whose EXPO_PUBLIC_API_BASE_URL' \
-              'points at MAESTRO_API_BASE.'
-            echo "SKIP_E2E=true" >> "$GITHUB_ENV"
-            exit 0
+          if [ "$USE_EAS_BUILD" = "true" ] && [ -z "$EXPO_TOKEN" ]; then
+            echo '::error::use_eas_build=true but EXPO_TOKEN is not set.'
+            exit 1
+          fi
+          if [ "$USE_EAS_BUILD" = "true" ] && [ -z "$MAESTRO_EAS_PROFILE" ]; then
+            echo '::error::use_eas_build=true but no EAS profile given.'
+            exit 1
           fi
           echo "SKIP_E2E=false" >> "$GITHUB_ENV"
 
-      - name: Set up EAS
+      - name: Local iOS prebuild and project parse check
         if: env.SKIP_E2E != 'true'
+        env:
+          EXPO_PUBLIC_API_BASE_URL: ${{ env.MAESTRO_API_BASE }}
+          EXPO_PUBLIC_APP_ENV: >-
+            ${{ contains(env.MAESTRO_EAS_PROFILE, 'production')
+                && 'production' || 'staging' }}
+        run: |
+          # Compile > Test already ran above. Build step starts here:
+          # generate the native project on this runner (no EAS).
+          npx expo prebuild --platform ios --clean --no-install
+          project=$(find ios -maxdepth 1 -name "*.xcodeproj" -type d | head -1)
+          if [ -z "$project" ]; then
+            echo '::error::No .xcodeproj found after local prebuild'
+            exit 1
+          fi
+          echo "::notice::Parsing $project locally before EAS"
+          if ! ruby -e "require 'xcodeproj'" 2>/dev/null; then
+            gem install xcodeproj --no-document
+          fi
+          ruby -e "require 'xcodeproj'; Xcodeproj::Project.open('$project')"
+          echo '::notice::Local iOS project parsed successfully'
+          if [ "$USE_EAS_BUILD" = "true" ]; then
+            # EAS generates its own managed project.
+            rm -rf ios
+          fi
+
+      - name: Restore CocoaPods and DerivedData cache
+        if: env.SKIP_E2E != 'true' && env.USE_EAS_BUILD != 'true'
+        id: ios-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+            mobile/ios/DerivedData
+          key: >-
+            ios-sim-${{ runner.os }}-${{
+              hashFiles('pnpm-lock.yaml', 'mobile/package.json') }}
+          restore-keys: |
+            ios-sim-${{ runner.os }}-
+
+      - name: Build iOS simulator app on runner (no EAS)
+        if: env.SKIP_E2E != 'true' && env.USE_EAS_BUILD != 'true'
+        env:
+          EXPO_PUBLIC_API_BASE_URL: ${{ env.MAESTRO_API_BASE }}
+          EXPO_PUBLIC_APP_ENV: >-
+            ${{ contains(env.MAESTRO_EAS_PROFILE, 'production')
+                && 'production' || 'staging' }}
+        run: |
+          # Build > Sim: current JS bundle included, zero Expo credits.
+          echo "::notice::Building simulator app locally; no EAS build"
+          (cd ios && pod install)
+          workspace=$(find ios -maxdepth 1 -name "*.xcworkspace" -type d | head -1)
+          if [ -z "$workspace" ]; then
+            echo '::error::No .xcworkspace after pod install'
+            exit 1
+          fi
+          # First scheme is often EASClient/Pods; the app scheme matches
+          # the workspace name (e.g. MyTradePortalStaging).
+          app_name=$(basename "$workspace" .xcworkspace)
+          scheme=$(xcodebuild -list -json -workspace "$workspace" \
+            | jq -r --arg app "$app_name" '
+                .workspace.schemes as $s
+                | if ($s | index($app)) then $app
+                  else ($s | map(select(. != "EASClient"
+                    and (startswith("Pods-") | not))) | .[0]) end')
+          echo "::notice::xcodebuild workspace=$workspace scheme=$scheme"
+          # Ad-hoc signing ("-") is required: an unsigned simulator build
+          # cannot use the Keychain, so expo-secure-store token save throws
+          # after a successful login and the app reports invalid
+          # credentials (#741 RCA 2027-01-01).
+          xcodebuild \
+            -workspace "$workspace" \
+            -scheme "$scheme" \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY="-" \
+            DEVELOPMENT_TEAM="" \
+            build
+          app_path=$(find ios/DerivedData/Build/Products/Release-iphonesimulator \
+            -maxdepth 1 -name "*.app" -type d | head -1)
+          if [ -z "$app_path" ]; then
+            echo '::error::No .app in DerivedData after xcodebuild'
+            find ios/DerivedData/Build/Products -maxdepth 3 | head -50
+            exit 1
+          fi
+          echo "APP_PATH=$(pwd)/$app_path" >> "$GITHUB_ENV"
+          echo "Built app: $(pwd)/$app_path"
+          # Prove EXPO_PUBLIC_API_BASE_URL was inlined into the JS bundle;
+          # an empty base URL makes every API call fail in-app (#741).
+          bundle=$(find "$app_path" -name "main.jsbundle" | head -1)
+          api_host=$(echo "$MAESTRO_API_BASE" | sed 's|https\?://||;s|/.*||')
+          if [ -n "$bundle" ] && grep -q "$api_host" "$bundle"; then
+            echo "::notice::Bundle contains API host $api_host"
+          else
+            echo "::error::Bundle $bundle does not contain API host $api_host"
+            exit 1
+          fi
+
+      - name: Set up EAS
+        if: env.SKIP_E2E != 'true' && env.USE_EAS_BUILD == 'true'
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Build iOS simulator app
-        if: env.SKIP_E2E != 'true'
+      - name: Build iOS simulator app via EAS (opt-in only)
+        if: env.SKIP_E2E != 'true' && env.USE_EAS_BUILD == 'true'
         id: eas_build
         run: |
           build_json=$(eas build \
@@ -176,7 +303,7 @@ jobs:
           echo "build_id=$build_id" >> "$GITHUB_OUTPUT"
 
       - name: Download iOS simulator build
-        if: env.SKIP_E2E != 'true'
+        if: env.SKIP_E2E != 'true' && env.USE_EAS_BUILD == 'true'
         run: |
           mkdir -p build-artifact
           cd build-artifact
@@ -268,7 +395,9 @@ jobs:
         if: env.SKIP_E2E != 'true'
         run: |
           mkdir -p maestro-artefacts
-          flow_path="maestro/flows"
+          # Workspace root (contains config.yaml with flowsOrder); passing
+          # maestro/flows would skip the workspace config and shuffle order.
+          flow_path="maestro"
           if [ -n "$MAESTRO_FLOW_FILTER" ]; then
             flow_path="maestro/flows/$MAESTRO_FLOW_FILTER"
           fi
@@ -279,6 +408,19 @@ jobs:
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 120000
 
+      - name: Save CocoaPods and DerivedData cache
+        if: >-
+          always() && env.SKIP_E2E != 'true' &&
+          env.USE_EAS_BUILD != 'true' &&
+          steps.ios-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+            mobile/ios/DerivedData
+          key: ${{ steps.ios-cache.outputs.cache-primary-key }}
+
       - name: Collect Maestro artefacts
         if: always() && env.SKIP_E2E != 'true'
         run: |
@@ -287,6 +429,16 @@ jobs:
           if [ -d "$src" ]; then
             cp -R "$src"/* maestro-artefacts/videos/ 2>/dev/null || true
           fi
+          # Maestro commands.json records every MAESTRO_* env var and
+          # logs/maestro.log records typed text, both including the seeded
+          # tenant credentials; screen hierarchy can carry field values.
+          # Never upload any of them (#741).
+          find maestro-artefacts -name commands.json -delete
+          find maestro-artefacts -type d \( -name logs -o -name screen-hierarchy \) -prune -exec rm -rf {} +
+          find maestro-artefacts -name "*.log" -delete
+          # Login screenshots are kept: password field is masked and the
+          # account is synthetic; they are needed to diagnose typed-input
+          # mangling (#741). Manifests/logs above are still stripped.
           find maestro-artefacts -type f | head -100
 
       - name: Upload Maestro artefacts

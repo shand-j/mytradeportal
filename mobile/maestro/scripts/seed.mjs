@@ -119,6 +119,9 @@ async function createSmokeQuote(auth, contact) {
       ],
     },
   });
+  // Convert-to-job is only offered for sent/accepted quotes (#741), so
+  // mark the smoke quote sent. Email to the .test contact is non-fatal.
+  await api(`/quotes/${quote.id}/send`, { method: "POST", auth });
   return quote;
 }
 

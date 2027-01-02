@@ -180,17 +180,19 @@ Local runs need:
 - Maestro CLI (`curl -fsSL https://get.maestro.mobile.dev | bash`).
 
 CI runs in `.github/workflows/mobile-maestro-smoke.yml` on `macos-latest`.
-The E2E steps only run when `EXPO_TOKEN`, `MAESTRO_API_BASE` and
-`MAESTRO_EAS_PROFILE` are configured so the simulator app points at the seeded
-API rather than production. The seeded API should run with
-`LLM_PROVIDER_MODE=staging_double` for deterministic, quota-free quote generation.
+Pipeline order: Compile > Test > Build > Test > Sim > Test > Expo >
+TestFlight. The simulator app is built on the runner (`expo prebuild` +
+`pod install` + `xcodebuild`, pointed at `MAESTRO_API_BASE`) and proven in
+the simulator before any Expo/EAS build is spent; PR smoke never calls EAS
+(`use_eas_build=true` on dispatch is the explicit opt-in).
 
-### Agent EAS cloud-simulator QA
+### Agent simulator QA (GitHub Actions)
 
-`.github/workflows/agent-eas-simulator-qa.yml` is the agent entry point for EAS
-cloud-simulator validation. It is `workflow_dispatch` only, uses the
-`staging-simulator` EAS profile (simulator-only, internal distribution, staging
-API), and calls `mobile-maestro-smoke.yml`. A `flow_filter` input lets agents
+.github/workflows/agent-eas-simulator-qa.yml` is the agent entry point for
+simulator validation. It is `workflow_dispatch` only, builds on the macOS
+runner by default (no Expo credits; `use_eas_build=true` opts into EAS),
+targets staging by default (`production-simulator` = production API,
+synthetic tenants only pre-launch), and calls `mobile-maestro-smoke.yml`. A `flow_filter` input lets agents
 run a single Maestro journey instead of the whole suite, and concurrency cancels
 superseded runs so only one simulator build is in flight at a time.
 

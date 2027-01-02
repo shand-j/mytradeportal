@@ -11,11 +11,17 @@ name: Login
 
 - assertVisible:
     id: "role-electrician"
-- tapOn:
-    id: "role-electrician"
-
-- assertVisible:
-    id: "entry-trade-login"
+# Role tap was swallowed once on the runner build (run 53213099511: app
+# stayed on Get started, no login attempt reached staging). Retry the
+# tap + assertion together so a single missed tap cannot cascade (#741).
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: "role-electrician"
+          optional: true
+      - assertVisible:
+          id: "entry-trade-login"
 - tapOn:
     id: "entry-trade-login"
 
@@ -25,13 +31,43 @@ name: Login
     id: "login-email"
 - inputText: ${MAESTRO_TRADE_EMAIL}
 
+- assertVisible: ${MAESTRO_TRADE_EMAIL}
 - tapOn:
     id: "login-password"
 - inputText: ${MAESTRO_TRADE_PASSWORD}
 
+# Successful login lands on the trade dashboard. First auth on staging is
+# slow and the submit tap can be swallowed by the keyboard (run
+# 53178474739: login never landed, all 10 flows cascaded), so dismiss the
+# keyboard via the title, scroll submit into view, then retry the tap +
+# assertion together with a longer wait (#741).
+- tapOn:
+    text: "Electrician login"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "login-submit"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "login-submit"
-
-# Successful login lands on the trade dashboard.
-- assertVisible:
-    id: "tab-dashboard"
+# Surface the in-app error in the failure message instead of a bare
+# dashboard timeout (invalid credentials vs network vs rate limit).
+- assertNotVisible: "Invalid email or password."
+- assertNotVisible: "Can't reach the server. Check your connection and try again."
+- assertNotVisible: "Too many sign-in attempts. Please wait a minute and try again."
+# iOS shows a system "Save Password?" prompt over the dashboard after a
+# successful login (reproduced run 53326828375: login succeeded,
+# /tenants/me 200, dashboard visible behind the prompt, but
+# tab-dashboard is not accessibility-visible until it is dismissed).
+# This is a test-environment prompt, not an app failure (#741).
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          text: "Not Now"
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "tab-dashboard"
+          timeout: 20000

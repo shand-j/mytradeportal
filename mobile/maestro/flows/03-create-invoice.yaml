@@ -9,26 +9,51 @@ name: Create invoice
 - launchApp:
     appId: com.mytradeportal.mobile
 
-- openLink: "mtp://invoice/new?contactId=${MAESTRO_CONTACT_ID}"
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: "mtp://invoice/new?contactId=${MAESTRO_CONTACT_ID}"
+      - tapOn:
+          text: "Open"
+          optional: true
+      - assertVisible: "New invoice"
 
-- assertVisible: "New invoice"
-
+- scrollUntilVisible:
+    element:
+      id: "invoice-line-description-0"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "invoice-line-description-0"
 - inputText: "E2E callout and repair"
 
+# Price field sits below the keyboard fold after typing the description;
+# scroll it into view first or the tap lands back in the description and
+# the price digits append to it (#741 run 53169464387 screenshot).
+- scrollUntilVisible:
+    element:
+      id: "invoice-line-price-0"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "invoice-line-price-0"
+# Price starts blank with a 0.00 placeholder (#741); just type.
 - inputText: "120.00"
 
-# Dismiss the keyboard so the submit button is tappable.
-- tapOn: "New invoice"
+# Footer total proves the price registered before submitting.
+# (hideKeyboard is unsupported in this app, #741 run 53159717871.)
+- assertVisible:
+    id: "invoice-create-total"
+- assertVisible: "£120.00"
+- tapOn:
+    text: "New invoice"
+    optional: true
 
 - scrollUntilVisible:
     element:
       id: "invoice-create-submit"
     direction: DOWN
-
+    centerElement: true
 - tapOn:
     id: "invoice-create-submit"
 

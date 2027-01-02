@@ -4,9 +4,25 @@
 extensions:
   - react-native
 
-# Fail fast on missing selectors so artefacts capture the actual failure point.
+flows:
+  - "flows/*.yaml"
+
+# Run every flow so one failure does not hide the rest of the suite.
 executionOrder:
-  continueOnFailure: false
+  continueOnFailure: true
+  # Flows depend on 01-login establishing the trade session first; without an
+  # explicit order Maestro does not guarantee filename order.
+  flowsOrder:
+    - Login
+    - Create quote
+    - Create invoice
+    - Tool Kit menu
+    - Create EICR certificate
+    - Share in quote
+    - Share out quote
+    - Vision photo quote intake
+    - Job schedule
+    - Settings navigation
 
 # Default timeouts are generous because the dev-client build cold-boots Metro.
 # Individual flows can override these with explicit `timeout` keys.
