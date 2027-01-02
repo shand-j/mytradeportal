@@ -54,7 +54,19 @@ export function CircuitFormModal({
     setCircuit((current) => ({ ...current, ...patch }));
   };
 
+  const [error, setError] = useState<string | null>(null);
+
   const handleSave = () => {
+    const texts = [
+      circuit.circuitReference, circuit.description, circuit.protectiveDevice,
+      circuit.ratingAmps, circuit.zsOhms, circuit.insulationResistanceMegohms,
+      circuit.rcdTripMs, circuit.notes,
+    ];
+    if (!texts.some((t) => t.trim()) && circuit.polarityVerified == null) {
+      setError("Enter at least the circuit reference or description — an empty circuit can't be saved.");
+      return;
+    }
+    setError(null);
     onSave(circuit);
     setCircuit(emptyCircuit());
   };
@@ -143,6 +155,11 @@ export function CircuitFormModal({
               testID="circuit-form-notes"
             />
           </ScrollView>
+          {error && (
+            <Text testID="circuit-form-error" variant="caption" color="warning">
+              {error}
+            </Text>
+          )}
           <View className="gap-3 pt-2">
             <Button
               testID="circuit-form-save"

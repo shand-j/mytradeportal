@@ -676,6 +676,9 @@ class QuoteRead(BaseModel):
     # hours, attached transiently by the router as ``_tenant_daily_hours``.
     estimated_hours: Decimal | None = None
     is_multi_day: bool = False
+    # True when sent/approved and not explicitly unlocked: edits reject
+    # with 409 quote_locked (unlock via POST /quotes/{id}/unlock).
+    locked: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -701,6 +704,12 @@ class QuoteRead(BaseModel):
                 return bool(item.get("ai_generated"))
             return bool(getattr(item, "ai_generated", False))
 
+        status_value = (
+            value.get("status") if isinstance(value, dict) else getattr(value, "status", None)
+        )
+        locked = status_value in {"sent", "approved"} and not (
+            isinstance(extra_data, dict) and extra_data.get("unlocked")
+        )
         multi_day = False
         if daily_hours and estimated is not None:
             try:
@@ -719,6 +728,7 @@ class QuoteRead(BaseModel):
             "ai_refine_summary": rag.get("refine_summary"),
             "ai_refine_rating": rag.get("refine_rating"),
             "is_multi_day": multi_day,
+            "locked": locked,
         }
         if isinstance(value, dict):
             merged = {**ai_fields, **value}
@@ -2680,6 +2690,31 @@ class CertificatePayload(BaseModel):
     supply_details: str = ""
     observations: list[CertificateObservation] = Field(default_factory=list)
     circuits: list[CertificateCircuitResult] = Field(default_factory=list)
+
+    @field_validator("circuits", mode="after")
+    @classmethod
+    def _drop_empty_circuits(
+        cls, circuits: list[CertificateCircuitResult]
+    ) -> list[CertificateCircuitResult]:
+        # An entirely empty circuit carries no information and must never
+        # be persisted (UI pass 1 Jan: empty circuit accepted). The mobile
+        # form rejects it with a message; server-side we drop it so an AI
+        # draft emitting a blank circuit doesn't fail the whole draft.
+        def _empty(c: CertificateCircuitResult) -> bool:
+            texts = [
+                c.circuit_reference,
+                c.description,
+                c.protective_device,
+                c.rating_amps,
+                c.zs_ohms,
+                c.insulation_resistance_megohms,
+                c.rcd_trip_ms,
+                c.notes,
+            ]
+            return not any(t.strip() for t in texts) and c.polarity_verified is None
+
+        return [c for c in circuits if not _empty(c)]
+
     notes: str = ""
 
     @field_validator("inspection_date", "next_inspection_date", mode="before")

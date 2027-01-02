@@ -14,7 +14,7 @@ import { Text } from "../../components/ui/Text";
 import { VoiceInputButton } from "../../components/ui/VoiceInputButton";
 import { ContactCustomerCard } from "../../components/trade/ContactCustomerCard";
 import { Lead, Quote, QuoteLineItem } from "../../types";
-import { downloadQuotePdf, updateQuote, useRateQuoteRefinement, useRefineQuote, useSendQuote, useUpdateQuote } from "../../api/quotes";
+import { downloadQuotePdf, updateQuote, useRateQuoteRefinement, useRefineQuote, useSendQuote, useUnlockQuote, useUpdateQuote } from "../../api/quotes";
 import { useQuoteRoundingIncrement } from "../../api/businesses";
 import { useLead } from "../../api/quoteRequests";
 import { startDirectThread } from "../../api/communications";
@@ -171,8 +171,25 @@ export function QuoteEditScreen({
   const [actionsExpanded, setActionsExpanded] = useState(false);
 
   const isRealQuote = !!seedQuote && UUID_RE.test(seedQuote.id);
-  // A sent/paid invoice locks the quote server-side (409 quote_invoiced).
-  const readOnly = !!invoicedReadOnly;
+  // Lock on send (John, 2 Jan 2027): sent/accepted quotes are read-only
+  // until explicitly unlocked; the server enforces it (409 quote_locked).
+  // A sent/paid invoice locks permanently (409 quote_invoiced).
+  const unlockQuoteMutation = useUnlockQuote();
+  const [unlockedLocally, setUnlockedLocally] = useState(false);
+  const locked = !!seedQuote?.locked && !unlockedLocally;
+  const readOnly = !!invoicedReadOnly || locked;
+  const handleUnlock = async () => {
+    if (!seedQuote) return;
+    try {
+      await unlockQuoteMutation.mutateAsync(seedQuote.id);
+      setUnlockedLocally(true);
+    } catch (err) {
+      Alert.alert(
+        "Couldn't unlock quote",
+        err instanceof ApiError ? err.detail : "Please try again."
+      );
+    }
+  };
 
   // --- Debounced auto-save of line-item edits (real backend quotes only) ---
   const queryClient = useQueryClient();
@@ -590,6 +607,14 @@ export function QuoteEditScreen({
           <Text variant="caption" color="secondary">
             {customerName} · {postcode}
           </Text>
+          {seedQuote?.status && (
+            <View className="self-start rounded-md bg-slate-200 px-2 py-1 mt-1">
+              <Text testID="quote-status" variant="caption" weight="semibold" color="secondary">
+                {seedQuote.status.toUpperCase()}
+                {locked ? " · LOCKED" : ""}
+              </Text>
+            </View>
+          )}
           {confidence != null && (
             <View className="self-start rounded-md bg-accent-100 px-2 py-1 mt-1">
               <Text variant="caption" color="secondary">
@@ -607,6 +632,25 @@ export function QuoteEditScreen({
             <Text variant="caption" color="secondary" align="center">
               Invoiced — read-only. The invoice has been sent, so this quote can no longer be edited.
             </Text>
+          </View>
+        )}
+
+        {locked && !invoicedReadOnly && (
+          <View
+            testID="quote-locked"
+            className="rounded-xl border border-slate-200 bg-slate-100 p-3 gap-2"
+          >
+            <Text variant="caption" color="secondary" align="center">
+              This quote has been {seedQuote?.status === "accepted" ? "accepted" : "sent"} and is
+              locked. Unlock it to make changes — sending again re-locks it.
+            </Text>
+            <Button
+              testID="quote-unlock"
+              title={unlockQuoteMutation.isPending ? "Unlocking…" : "Unlock quote"}
+              variant="outline"
+              disabled={unlockQuoteMutation.isPending || !isRealQuote}
+              onPress={() => void handleUnlock()}
+            />
           </View>
         )}
 

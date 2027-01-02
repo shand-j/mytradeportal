@@ -68,6 +68,7 @@ export function InvoicesScreen({ onBack }: InvoicesScreenProps) {
                 </View>
               </View>
               <Text variant="caption" color="secondary">
+                {invoice.invoiceNumber ? `${invoice.invoiceNumber} · ` : ""}
                 {invoice.customerName}
               </Text>
               <Text variant="body" weight="semibold">

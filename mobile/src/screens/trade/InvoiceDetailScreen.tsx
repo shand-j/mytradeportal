@@ -290,6 +290,7 @@ export function InvoiceDetailScreen({
       >
         <View style={[styles.card, styles.totalCard]}>
           <Text variant="caption" color="secondary">
+            {invoice.invoiceNumber ? `${invoice.invoiceNumber} · ` : ""}
             {invoice.title}
           </Text>
           <Text variant="title" weight="bold" testID="invoice-total">

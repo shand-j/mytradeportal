@@ -1,4 +1,6 @@
-import { Modal, Pressable, Share, View } from "react-native";
+import { useState } from "react";
+import { Modal, Pressable, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { useQuery } from "@tanstack/react-query";
 import { fetchCurrentTenant } from "../../api/businesses";
 import { Button } from "../ui/Button";
@@ -24,11 +26,12 @@ export function PortalQrSheet({ visible, onClose }: PortalQrSheetProps) {
   const tenantSlug = tenantQuery.data?.slug ?? business?.slug ?? null;
   const portalUrl = tenantSlug ? `https://${tenantSlug}.mytradeportal.co.uk` : null;
 
-  const sharePortalLink = () => {
+  const [copied, setCopied] = useState(false);
+  // John, 2 Jan 2027: the share button simply copies the URL.
+  const copyPortalLink = async () => {
     if (!portalUrl) return;
-    void Share.share({
-      message: `Get a quote from ${tenantQuery.data?.name ?? business?.name ?? "us"}: ${portalUrl}`,
-    });
+    await Clipboard.setStringAsync(portalUrl);
+    setCopied(true);
   };
 
   return (
@@ -63,10 +66,15 @@ export function PortalQrSheet({ visible, onClose }: PortalQrSheetProps) {
           )}
           <Button
             testID="qr-share-link"
-            title="Share link"
+            title={copied ? "Link copied" : "Copy link"}
             disabled={!portalUrl}
-            onPress={sharePortalLink}
+            onPress={() => void copyPortalLink()}
           />
+          {copied && (
+            <Text testID="qr-link-copied" variant="caption" color="secondary" align="center">
+              Booking page link copied to clipboard.
+            </Text>
+          )}
           <Button title="Close" variant="outline" onPress={onClose} />
         </Pressable>
       </Pressable>
